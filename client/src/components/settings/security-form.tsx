@@ -1,0 +1,64 @@
+import { useAppForm } from '@/components/form/form-context'
+import { Card, CardContent } from '@/components/ui/card'
+import { Lock } from 'reicon-react'
+import { z } from 'zod'
+
+const securitySchema = z
+    .object({
+        currentPassword: z.string().min(1, 'Enter your current password'),
+        newPassword: z.string().min(8, 'Password must be at least 8 characters'),
+        confirmPassword: z.string().min(1, 'Confirm your new password'),
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+        message: 'Passwords do not match',
+        path: ['confirmPassword'],
+    })
+
+export function SecurityForm() {
+    const form = useAppForm({
+        defaultValues: {
+            currentPassword: '',
+            newPassword: '',
+            confirmPassword: '',
+        },
+        validators: {
+            onSubmit: securitySchema,
+        },
+        onSubmit: async ({ value }) => {
+            // TODO: wire up api to change password
+            console.log('change password', value)
+        },
+    })
+
+    return (
+        <Card className="[--card-spacing:--spacing(6)]">
+            <CardContent>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="grid gap-4"
+                >
+                    <form.AppField name="currentPassword">
+                        {(field) => <field.FormInput type="password" label="Current Password" prefix={Lock} />}
+                    </form.AppField>
+
+                    <div className="grid gap-6 sm:grid-cols-2">
+                        <form.AppField name="newPassword">
+                            {(field) => <field.FormInput type="password" label="New Password" prefix={Lock} />}
+                        </form.AppField>
+                        <form.AppField name="confirmPassword">
+                            {(field) => <field.FormInput type="password" label="Confirm Password" prefix={Lock} />}
+                        </form.AppField>
+                    </div>
+
+                    <form.AppForm>
+                        <form.FormSubmit label="Save Changes" className="mt-2 w-full" />
+                    </form.AppForm>
+                </form>
+            </CardContent>
+        </Card>
+    )
+}
