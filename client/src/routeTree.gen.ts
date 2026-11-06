@@ -20,6 +20,7 @@ import { Route as _mainSettingsRouteImport } from './routes/__main/settings'
 import { Route as _mainTemplatesRouteImport } from './routes/__main/templates'
 import { Route as _mainProjectsIndexRouteImport } from './routes/__main/projects/index'
 import { Route as _mainServersIndexRouteImport } from './routes/__main/servers/index'
+import { Route as _mainServersServerIdRouteImport } from './routes/__main/servers/$serverId'
 import { Route as _mainProjectsProjectIdIndexRouteImport } from './routes/__main/projects/$projectId/index'
 import { Route as _mainProjectsProjectIdServicesServiceIdRouteImport } from './routes/__main/projects/$projectId/services/$serviceId'
 
@@ -77,6 +78,11 @@ const _mainServersIndexRoute = _mainServersIndexRouteImport.update({
   path: '/servers/',
   getParentRoute: () => _mainRouteRoute,
 } as any)
+const _mainServersServerIdRoute = _mainServersServerIdRouteImport.update({
+  id: '/servers/$serverId',
+  path: '/servers/$serverId',
+  getParentRoute: () => _mainRouteRoute,
+} as any)
 const _mainProjectsProjectIdIndexRoute =
   _mainProjectsProjectIdIndexRouteImport.update({
     id: '/projects/$projectId/',
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/deployments': typeof _mainDeploymentsRoute
   '/settings': typeof _mainSettingsRoute
   '/templates': typeof _mainTemplatesRoute
+  '/servers/$serverId': typeof _mainServersServerIdRoute
   '/projects/': typeof _mainProjectsIndexRoute
   '/servers/': typeof _mainServersIndexRoute
   '/projects/$projectId/': typeof _mainProjectsProjectIdIndexRoute
@@ -113,6 +120,7 @@ export interface FileRoutesByTo {
   '/settings': typeof _mainSettingsRoute
   '/templates': typeof _mainTemplatesRoute
   '/': typeof _mainIndexRoute
+  '/servers/$serverId': typeof _mainServersServerIdRoute
   '/projects': typeof _mainProjectsIndexRoute
   '/servers': typeof _mainServersIndexRoute
   '/projects/$projectId': typeof _mainProjectsProjectIdIndexRoute
@@ -129,6 +137,7 @@ export interface FileRoutesById {
   '/__main/settings': typeof _mainSettingsRoute
   '/__main/templates': typeof _mainTemplatesRoute
   '/__main/': typeof _mainIndexRoute
+  '/__main/servers/$serverId': typeof _mainServersServerIdRoute
   '/__main/projects/': typeof _mainProjectsIndexRoute
   '/__main/servers/': typeof _mainServersIndexRoute
   '/__main/projects/$projectId/': typeof _mainProjectsProjectIdIndexRoute
@@ -145,6 +154,7 @@ export interface FileRouteTypes {
     | '/deployments'
     | '/settings'
     | '/templates'
+    | '/servers/$serverId'
     | '/projects/'
     | '/servers/'
     | '/projects/$projectId/'
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/templates'
     | '/'
+    | '/servers/$serverId'
     | '/projects'
     | '/servers'
     | '/projects/$projectId'
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/__main/settings'
     | '/__main/templates'
     | '/__main/'
+    | '/__main/servers/$serverId'
     | '/__main/projects/'
     | '/__main/servers/'
     | '/__main/projects/$projectId/'
@@ -267,6 +279,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainServersIndexRouteImport
       parentRoute: typeof _mainRouteRoute
     }
+    '/__main/servers/$serverId': {
+      id: '/__main/servers/$serverId'
+      path: '/servers/$serverId'
+      fullPath: '/servers/$serverId'
+      preLoaderRoute: typeof _mainServersServerIdRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
     '/__main/projects/$projectId/': {
       id: '/__main/projects/$projectId/'
       path: '/projects/$projectId'
@@ -289,6 +308,7 @@ interface _mainRouteRouteChildren {
   _mainSettingsRoute: typeof _mainSettingsRoute
   _mainTemplatesRoute: typeof _mainTemplatesRoute
   _mainIndexRoute: typeof _mainIndexRoute
+  _mainServersServerIdRoute: typeof _mainServersServerIdRoute
   _mainProjectsIndexRoute: typeof _mainProjectsIndexRoute
   _mainServersIndexRoute: typeof _mainServersIndexRoute
   _mainProjectsProjectIdIndexRoute: typeof _mainProjectsProjectIdIndexRoute
@@ -300,6 +320,7 @@ const _mainRouteRouteChildren: _mainRouteRouteChildren = {
   _mainSettingsRoute: _mainSettingsRoute,
   _mainTemplatesRoute: _mainTemplatesRoute,
   _mainIndexRoute: _mainIndexRoute,
+  _mainServersServerIdRoute: _mainServersServerIdRoute,
   _mainProjectsIndexRoute: _mainProjectsIndexRoute,
   _mainServersIndexRoute: _mainServersIndexRoute,
   _mainProjectsProjectIdIndexRoute: _mainProjectsProjectIdIndexRoute,
