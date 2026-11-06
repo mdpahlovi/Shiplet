@@ -20,6 +20,8 @@ import { Route as _mainSettingsRouteImport } from './routes/__main/settings'
 import { Route as _mainTemplatesRouteImport } from './routes/__main/templates'
 import { Route as _mainProjectsIndexRouteImport } from './routes/__main/projects/index'
 import { Route as _mainServersIndexRouteImport } from './routes/__main/servers/index'
+import { Route as _mainProjectsProjectIdIndexRouteImport } from './routes/__main/projects/$projectId/index'
+import { Route as _mainProjectsProjectIdServicesServiceIdRouteImport } from './routes/__main/projects/$projectId/services/$serviceId'
 
 const _mainRouteRoute = _mainRouteRouteImport.update({
   id: '/__main',
@@ -75,6 +77,18 @@ const _mainServersIndexRoute = _mainServersIndexRouteImport.update({
   path: '/servers/',
   getParentRoute: () => _mainRouteRoute,
 } as any)
+const _mainProjectsProjectIdIndexRoute =
+  _mainProjectsProjectIdIndexRouteImport.update({
+    id: '/projects/$projectId/',
+    path: '/projects/$projectId/',
+    getParentRoute: () => _mainRouteRoute,
+  } as any)
+const _mainProjectsProjectIdServicesServiceIdRoute =
+  _mainProjectsProjectIdServicesServiceIdRouteImport.update({
+    id: '/projects/$projectId/services/$serviceId',
+    path: '/projects/$projectId/services/$serviceId',
+    getParentRoute: () => _mainRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof _mainIndexRoute
@@ -87,6 +101,8 @@ export interface FileRoutesByFullPath {
   '/templates': typeof _mainTemplatesRoute
   '/projects/': typeof _mainProjectsIndexRoute
   '/servers/': typeof _mainServersIndexRoute
+  '/projects/$projectId/': typeof _mainProjectsProjectIdIndexRoute
+  '/projects/$projectId/services/$serviceId': typeof _mainProjectsProjectIdServicesServiceIdRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof _authForgotPasswordRoute
@@ -99,6 +115,8 @@ export interface FileRoutesByTo {
   '/': typeof _mainIndexRoute
   '/projects': typeof _mainProjectsIndexRoute
   '/servers': typeof _mainServersIndexRoute
+  '/projects/$projectId': typeof _mainProjectsProjectIdIndexRoute
+  '/projects/$projectId/services/$serviceId': typeof _mainProjectsProjectIdServicesServiceIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -113,6 +131,8 @@ export interface FileRoutesById {
   '/__main/': typeof _mainIndexRoute
   '/__main/projects/': typeof _mainProjectsIndexRoute
   '/__main/servers/': typeof _mainServersIndexRoute
+  '/__main/projects/$projectId/': typeof _mainProjectsProjectIdIndexRoute
+  '/__main/projects/$projectId/services/$serviceId': typeof _mainProjectsProjectIdServicesServiceIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,6 +147,8 @@ export interface FileRouteTypes {
     | '/templates'
     | '/projects/'
     | '/servers/'
+    | '/projects/$projectId/'
+    | '/projects/$projectId/services/$serviceId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -139,6 +161,8 @@ export interface FileRouteTypes {
     | '/'
     | '/projects'
     | '/servers'
+    | '/projects/$projectId'
+    | '/projects/$projectId/services/$serviceId'
   id:
     | '__root__'
     | '/__main'
@@ -152,6 +176,8 @@ export interface FileRouteTypes {
     | '/__main/'
     | '/__main/projects/'
     | '/__main/servers/'
+    | '/__main/projects/$projectId/'
+    | '/__main/projects/$projectId/services/$serviceId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -241,6 +267,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainServersIndexRouteImport
       parentRoute: typeof _mainRouteRoute
     }
+    '/__main/projects/$projectId/': {
+      id: '/__main/projects/$projectId/'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId/'
+      preLoaderRoute: typeof _mainProjectsProjectIdIndexRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
+    '/__main/projects/$projectId/services/$serviceId': {
+      id: '/__main/projects/$projectId/services/$serviceId'
+      path: '/projects/$projectId/services/$serviceId'
+      fullPath: '/projects/$projectId/services/$serviceId'
+      preLoaderRoute: typeof _mainProjectsProjectIdServicesServiceIdRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
   }
 }
 
@@ -251,6 +291,8 @@ interface _mainRouteRouteChildren {
   _mainIndexRoute: typeof _mainIndexRoute
   _mainProjectsIndexRoute: typeof _mainProjectsIndexRoute
   _mainServersIndexRoute: typeof _mainServersIndexRoute
+  _mainProjectsProjectIdIndexRoute: typeof _mainProjectsProjectIdIndexRoute
+  _mainProjectsProjectIdServicesServiceIdRoute: typeof _mainProjectsProjectIdServicesServiceIdRoute
 }
 
 const _mainRouteRouteChildren: _mainRouteRouteChildren = {
@@ -260,6 +302,9 @@ const _mainRouteRouteChildren: _mainRouteRouteChildren = {
   _mainIndexRoute: _mainIndexRoute,
   _mainProjectsIndexRoute: _mainProjectsIndexRoute,
   _mainServersIndexRoute: _mainServersIndexRoute,
+  _mainProjectsProjectIdIndexRoute: _mainProjectsProjectIdIndexRoute,
+  _mainProjectsProjectIdServicesServiceIdRoute:
+    _mainProjectsProjectIdServicesServiceIdRoute,
 }
 
 const _mainRouteRouteWithChildren = _mainRouteRoute._addFileChildren(
