@@ -1,185 +1,39 @@
-Welcome to your new TanStack Start app!
+# Shiplet — Self-Hosted PaaS Frontend
 
-# Getting Started
+Shiplet is an open-source, self-hosted Platform-as-a-Service (inspired by **Dokploy** and **Coolify**) for deploying applications, managed databases, and Docker Compose stacks on your own Linux servers.
 
-To run this application:
+## Key Features
+
+- **Dashboard**: Platform KPIs, 14-day deployment volume chart, live server fleet resource utilization (CPU, RAM, Disk), recent builds, and activity stream.
+- **Projects & Shared Environment**: Organize workloads by project with inherited project-level environment variables.
+- **Applications**:
+  - **Sources**: GitHub App, custom Git repository, or OCI Docker Registry image.
+  - **Build Packs**: Nixpacks, Dockerfile, Static Site (Nginx), and Cloud Native Buildpacks.
+  - **Environment Editor**: Dual-mode Key/Value table (with secret masking) and raw `.env` bulk editor.
+  - **Domains & Routing**: Traefik reverse proxy rules, Let's Encrypt HTTPS certificates, and 1-click `.sslip.io` domain generator.
+  - **Live Build & Runtime Logs**: Terminal console with level filtering, search, copy, and auto-follow.
+  - **Resources & Scaling**: CPU/Memory limits, horizontal replica scaling, health check path, and host port bindings.
+- **Managed Databases**: PostgreSQL, MySQL, MariaDB, MongoDB, and Redis with internal/external connection URIs, external port exposure toggle, and automated S3/R2 backup schedules + manual snapshots.
+- **Docker Compose Stacks**: Full `docker-compose.yml` editor with parsed service badges, domains, environment variables, and live logs.
+- **Multi-Server Management**: Connect remote VPS nodes over SSH, run Docker/Swarm/Traefik diagnostics, and inspect historical CPU & RAM telemetry.
+- **One-Click Templates**: 16 curated open-source templates (Ghost, WordPress, Strapi, Plausible, Umami, n8n, Gitea, Uptime Kuma, Grafana, MinIO, Nextcloud, PocketBase, Supabase, Open WebUI, Ollama, Metabase).
+- **Platform Settings**: Profile, Security, Git Providers, SSH Keys, Container Registries, S3 Backup Destinations, Notification Webhooks, and Demo Sandbox Reset.
+- **Command Palette (`⌘K` / `Ctrl+K`)**: Instant search across services, projects, servers, and pages.
+
+## Getting Started
 
 ```bash
+cd client
 bun install
 bun --bun run dev
 ```
 
-# Building For Production
+### Demo Credentials (Mock Mode)
 
-To build this application for production:
+By default, the client runs with an in-memory + `localStorage` mock REST adapter and `better-auth` emulator so all flows work without a backend server:
 
-```bash
-bun --bun run build
-```
+- **Email**: `admin@shiplet.dev`
+- **Password**: `Password123`
+- **Verification OTP**: `123456`
 
-## Styling
-
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
-
-### Removing Tailwind CSS
-
-If you prefer not to use Tailwind CSS:
-
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `pluginTailwindcss()` from the plugins array in `rsbuild.config.ts`
-4. Remove `@rsbuild/plugin-tailwindcss` and `tailwindcss` from `package.json`
-
-## Linting & Formatting
-
-This project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:
-
-```bash
-bun --bun run lint
-bun --bun run format
-bun --bun run check
-```
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from '@tanstack/react-router'
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-
-export const Route = createRootRoute({
-    head: () => ({
-        meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: 'My App' }],
-    }),
-    shellComponent: ({ children }) => (
-        <html lang="en">
-            <head>
-                <HeadContent />
-            </head>
-            <body>
-                <header>
-                    <nav>
-                        <Link to="/">Home</Link>
-                        <Link to="/about">About</Link>
-                    </nav>
-                </header>
-                {children}
-                <Scripts />
-            </body>
-        </html>
-    ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-    method: 'GET',
-}).handler(async () => {
-    return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-    const [time, setTime] = useState('')
-
-    useEffect(() => {
-        getServerTime().then(setTime)
-    }, [])
-
-    return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-    server: {
-        handlers: {
-            GET: () => json({ message: 'Hello, World!' }),
-        },
-    },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-    loader: async () => {
-        const response = await fetch('https://swapi.dev/api/people')
-        return response.json()
-    },
-    component: PeopleComponent,
-})
-
-function PeopleComponent() {
-    const data = Route.useLoaderData()
-    return (
-        <ul>
-            {data.results.map((person) => (
-                <li key={person.name}>{person.name}</li>
-            ))}
-        </ul>
-    )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+To connect to a live backend server, set `PUBLIC_API_MOCK=false` and `PUBLIC_APP_SERVER=http://localhost:4000`.
