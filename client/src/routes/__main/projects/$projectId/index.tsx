@@ -27,22 +27,9 @@ import { api } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import {
-    Code2,
-    CpuBolt,
-    Database,
-    Globe,
-    Layers,
-    Play,
-    Plus,
-    Rocket2,
-    Search,
-    Server,
-    Stop,
-    Trash,
-} from 'reicon-react'
+import { Code2, CpuBolt, Database, Globe, Layers, Play, Plus, Rocket2, Search, Server, Stop, Trash } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/projects/$projectId/')({
     component: ProjectDetailPage,
@@ -80,9 +67,7 @@ function ProjectDetailPage() {
     const [buildType, setBuildType] = useState<BuildType>('nixpacks')
     const [engine, setEngine] = useState<DatabaseEngine>('postgres')
     const [version, setVersion] = useState('16')
-    const [composeFile, setComposeFile] = useState(
-        'services:\n  web:\n    image: nginx:alpine\n    restart: unless-stopped\n',
-    )
+    const [composeFile, setComposeFile] = useState('services:\n  web:\n    image: nginx:alpine\n    restart: unless-stopped\n')
 
     const { data: project, isLoading } = useQuery({
         queryKey: ['project', projectId],
@@ -227,7 +212,6 @@ function ProjectDetailPage() {
                     <div className="flex flex-wrap items-center gap-2">
                         <Button
                             variant="outline"
-                            size="sm"
                             onClick={() => {
                                 setProjectEnv(project.env)
                                 setEnvOpen(true)
@@ -236,7 +220,7 @@ function ProjectDetailPage() {
                             <Code2 data-icon="inline-start" />
                             Shared Env
                         </Button>
-                        <Button size="sm" onClick={() => openCreateModal('application')}>
+                        <Button onClick={() => openCreateModal('application')}>
                             <Plus data-icon="inline-start" />
                             Create Service
                         </Button>
@@ -269,7 +253,7 @@ function ProjectDetailPage() {
                             type="button"
                             onClick={() => setKindFilter(item.value)}
                             className={cn(
-                                'flex h-8 items-center rounded-full px-4 text-xs font-semibold transition-colors',
+                                'flex h-8 items-center rounded-full px-4 text-sm font-semibold transition-colors',
                                 kindFilter === item.value
                                     ? 'bg-primary text-primary-foreground shadow-xs'
                                     : 'text-muted-foreground hover:text-foreground',
@@ -284,11 +268,10 @@ function ProjectDetailPage() {
                     <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
                     <Input
                         type="search"
-                        size="sm"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search services..."
-                        className="bg-card pl-9"
+                        className="bg-card pl-10"
                     />
                 </div>
             </div>
@@ -330,10 +313,10 @@ function ProjectDetailPage() {
                     {filteredServices.map((svc) => {
                         const srv = serverMap.get(svc.serverId)
                         return (
-                            <Card key={svc.id} className="justify-between transition-shadow hover:shadow-sm">
+                            <Card key={svc.id} className="transition-shadow hover:shadow-sm">
                                 <CardHeader>
-                                    <div className="flex items-start gap-3">
-                                        <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-xl">
+                                    <div className="flex items-center gap-3">
+                                        <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
                                             {svc.kind === 'database' ? (
                                                 <Database size={18} />
                                             ) : svc.kind === 'compose' ? (
@@ -343,7 +326,7 @@ function ProjectDetailPage() {
                                             )}
                                         </div>
                                         <div className="min-w-0">
-                                            <CardTitle className="truncate text-base font-semibold">
+                                            <CardTitle className="truncate">
                                                 <Link
                                                     to="/projects/$projectId/services/$serviceId"
                                                     params={{ projectId, serviceId: svc.id }}
@@ -352,7 +335,7 @@ function ProjectDetailPage() {
                                                     {svc.name}
                                                 </Link>
                                             </CardTitle>
-                                            <CardDescription className="truncate font-mono text-xs">{svc.appName}</CardDescription>
+                                            <CardDescription className="truncate font-mono">{svc.appName}</CardDescription>
                                         </div>
                                     </div>
                                     <CardAction>
@@ -360,8 +343,10 @@ function ProjectDetailPage() {
                                     </CardAction>
                                 </CardHeader>
 
-                                <CardContent className="gap-3">
-                                    {svc.description ? <p className="text-muted-foreground line-clamp-2 text-xs">{svc.description}</p> : null}
+                                <CardContent className="flex-1 gap-3">
+                                    {svc.description ? (
+                                        <p className="text-muted-foreground -mt-1 line-clamp-2 text-sm">{svc.description}</p>
+                                    ) : null}
 
                                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                         <Badge variant="outline" className="capitalize">
@@ -536,7 +521,7 @@ function ProjectDetailPage() {
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         <Field>
                                             <FieldLabel>Source Type</FieldLabel>
-                                            <Select value={sourceType} onValueChange={(v) => v && setSourceType(v as SourceType)}>
+                                            <Select value={sourceType} onValueChange={(v) => v && setSourceType(v)}>
                                                 <SelectTrigger>
                                                     <SelectValue />
                                                 </SelectTrigger>
@@ -554,7 +539,7 @@ function ProjectDetailPage() {
                                             <FieldLabel>Build Pack</FieldLabel>
                                             <Select
                                                 value={buildType}
-                                                onValueChange={(v) => v && setBuildType(v as BuildType)}
+                                                onValueChange={(v) => v && setBuildType(v)}
                                                 disabled={sourceType === 'docker'}
                                             >
                                                 <SelectTrigger>
@@ -615,7 +600,7 @@ function ProjectDetailPage() {
                                             value={engine}
                                             onValueChange={(v) => {
                                                 if (!v) return
-                                                const next = v as DatabaseEngine
+                                                const next = v
                                                 setEngine(next)
                                                 setVersion(ENGINE_VERSIONS[next][0])
                                             }}
@@ -664,7 +649,9 @@ function ProjectDetailPage() {
                                         rows={5}
                                         className="font-mono text-xs"
                                     />
-                                    <FieldDescription>You can edit the full stack and environment variables after creation.</FieldDescription>
+                                    <FieldDescription>
+                                        You can edit the full stack and environment variables after creation.
+                                    </FieldDescription>
                                 </Field>
                             ) : null}
 
@@ -696,9 +683,7 @@ function ProjectDetailPage() {
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>Project Shared Environment</DialogTitle>
-                        <DialogDescription>
-                            Variables defined here are inherited by all services inside {project.name}.
-                        </DialogDescription>
+                        <DialogDescription>Variables defined here are inherited by all services inside {project.name}.</DialogDescription>
                     </DialogHeader>
                     <div className="flex flex-col gap-4 pt-2">
                         <Field>
@@ -730,8 +715,8 @@ function ProjectDetailPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete {deletingService?.name}?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Container <code className="font-mono">{deletingService?.appName}</code>, its volumes and deployment history
-                            will be permanently removed.
+                            Container <code className="font-mono">{deletingService?.appName}</code>, its volumes and deployment history will
+                            be permanently removed.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

@@ -115,7 +115,6 @@ function ServiceDetailPage() {
                         {primaryDomain ? (
                             <Button
                                 variant="outline"
-                                size="sm"
                                 render={
                                     <a
                                         href={`${primaryDomain.https ? 'https' : 'http'}://${primaryDomain.host}`}
@@ -133,37 +132,25 @@ function ServiceDetailPage() {
                             <>
                                 <Button
                                     variant="outline"
-                                    size="sm"
                                     onClick={() => actionMutation.mutate('restart')}
                                     disabled={actionMutation.isPending}
                                 >
                                     <Refresh data-icon="inline-start" />
                                     Restart
                                 </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => actionMutation.mutate('stop')}
-                                    disabled={actionMutation.isPending}
-                                >
+                                <Button variant="outline" onClick={() => actionMutation.mutate('stop')} disabled={actionMutation.isPending}>
                                     <Stop data-icon="inline-start" />
                                     Stop
                                 </Button>
                             </>
                         ) : service.lastDeployedAt ? (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => actionMutation.mutate('start')}
-                                disabled={actionMutation.isPending}
-                            >
+                            <Button variant="outline" onClick={() => actionMutation.mutate('start')} disabled={actionMutation.isPending}>
                                 <Play data-icon="inline-start" />
                                 Start
                             </Button>
                         ) : null}
 
                         <Button
-                            size="sm"
                             onClick={() => actionMutation.mutate('deploy')}
                             disabled={service.status === 'deploying' || actionMutation.isPending}
                         >

@@ -94,8 +94,8 @@ function VerificationPage() {
         if (!error) {
             toast.add({
                 type: 'info',
-                title: 'Code resent',
-                description: `Sent a new verification code to ${user}.`,
+                title: 'Code re-issued',
+                description: `A new verification code was emailed to ${user}.`,
             })
             startCooldown()
         }
@@ -126,9 +126,9 @@ function VerificationPage() {
                         <button
                             type="button"
                             onClick={() => setOtp(DEMO_OTP)}
-                            className="text-muted-foreground hover:text-foreground font-mono text-xs underline-offset-4 hover:underline"
+                            className="text-muted-foreground hover:text-foreground font-mono text-xs whitespace-nowrap underline-offset-4 hover:underline"
                         >
-                            Demo code: {DEMO_OTP} (click to fill)
+                            Fill demo OTP ({DEMO_OTP})
                         </button>
                     ) : (
                         <span />

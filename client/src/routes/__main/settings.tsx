@@ -36,15 +36,17 @@ function RouteComponent() {
         <div className="flex flex-col gap-4">
             <PageHeader title="Settings" subtitle="Manage your account, Git providers, SSH keys, registries and S3 backup buckets." />
 
-            <div className="bg-card flex w-full flex-wrap items-center gap-1 rounded-2xl p-1 sm:w-max">
+            <div className="bg-card flex w-max flex-wrap items-center gap-1 rounded-full p-1">
                 {TABS.map((item) => (
                     <button
                         key={item.value}
                         type="button"
                         onClick={() => setTab(item.value)}
                         className={cn(
-                            'flex h-9 items-center rounded-xl px-4 text-xs font-semibold transition-colors sm:text-sm',
-                            tab === item.value ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                            'flex h-8 items-center rounded-full px-4 text-sm font-semibold transition-colors',
+                            tab === item.value
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground',
                         )}
                     >
                         {item.label}

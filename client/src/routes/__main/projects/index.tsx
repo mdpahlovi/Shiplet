@@ -32,7 +32,7 @@ import type { ProjectSummary } from '@/lib/api'
 import { api } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { CpuBolt, Database, Edit2, Folder2, FolderAdd, Layers, More, Plus, Search, Trash } from 'reicon-react'
 
@@ -173,7 +173,7 @@ function ProjectsPage() {
                                 </EmptyDescription>
                             </EmptyHeader>
                             <EmptyContent>
-                                <Button onClick={openCreate}>
+                                <Button size="sm" onClick={openCreate}>
                                     <FolderAdd data-icon="inline-start" />
                                     Create Project
                                 </Button>
@@ -189,27 +189,18 @@ function ProjectsPage() {
                         const compose = project.services.filter((s) => s.kind === 'compose').length
 
                         return (
-                            <Card key={project.id} className="justify-between transition-shadow hover:shadow-sm">
+                            <Card key={project.id} className="transition-shadow hover:shadow-sm">
                                 <CardHeader>
-                                    <div className="flex items-center gap-3">
-                                        <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-xl">
-                                            <Folder2 size={18} />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <CardTitle className="truncate text-base font-semibold">
-                                                <Link
-                                                    to="/projects/$projectId"
-                                                    params={{ projectId: project.id }}
-                                                    className="hover:text-primary transition-colors"
-                                                >
-                                                    {project.name}
-                                                </Link>
-                                            </CardTitle>
-                                            <CardDescription className="truncate">
-                                                {project.description || 'No description provided'}
-                                            </CardDescription>
-                                        </div>
-                                    </div>
+                                    <CardTitle>
+                                        <Link
+                                            to="/projects/$projectId"
+                                            params={{ projectId: project.id }}
+                                            className="hover:text-primary transition-colors"
+                                        >
+                                            {project.name}
+                                        </Link>
+                                    </CardTitle>
+                                    <CardDescription>{project.description || 'No description provided'}</CardDescription>
                                     <CardAction>
                                         <DropdownMenu>
                                             <DropdownMenuTrigger
@@ -236,7 +227,7 @@ function ProjectsPage() {
                                     </CardAction>
                                 </CardHeader>
 
-                                <CardContent className="gap-3">
+                                <CardContent className="flex-1 gap-3">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                         <Badge variant="outline">
                                             <CpuBolt /> {apps} {apps === 1 ? 'App' : 'Apps'}
@@ -250,27 +241,27 @@ function ProjectsPage() {
                                     </div>
 
                                     {project.services.length > 0 ? (
-                                        <div className="bg-muted/50 flex flex-col gap-1.5 rounded-xl p-2.5">
+                                        <div className="bg-muted/50 flex flex-col gap-2 rounded-lg p-2">
                                             {project.services.slice(0, 3).map((svc) => (
                                                 <Link
                                                     key={svc.id}
                                                     to="/projects/$projectId/services/$serviceId"
                                                     params={{ projectId: project.id, serviceId: svc.id }}
-                                                    className="hover:bg-card flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-xs transition-colors"
+                                                    className="flex items-center justify-between gap-2 rounded-lg pr-1 pl-2 text-xs first:pt-1 last:pb-1"
                                                 >
                                                     <span className="text-foreground truncate font-medium">{svc.name}</span>
                                                     <ServiceStatusBadge status={svc.status} />
                                                 </Link>
                                             ))}
                                             {project.services.length > 3 ? (
-                                                <p className="text-muted-foreground px-2 pt-0.5 text-[11px]">
+                                                <p className="text-muted-foreground px-2 pb-1 text-[11px]">
                                                     +{project.services.length - 3} more services
                                                 </p>
                                             ) : null}
                                         </div>
                                     ) : (
-                                        <p className="text-muted-foreground bg-muted/40 rounded-xl p-3 text-center text-xs">
-                                            Empty project — click to add your first service.
+                                        <p className="text-muted-foreground bg-muted/50 rounded-lg px-4 py-3 text-center text-xs">
+                                            Empty project. Click to add your first service.
                                         </p>
                                     )}
                                 </CardContent>
@@ -282,7 +273,7 @@ function ProjectsPage() {
                                         size="xs"
                                         render={<Link to="/projects/$projectId" params={{ projectId: project.id }} />}
                                     >
-                                        Open project →
+                                        Open project
                                     </Button>
                                 </CardFooter>
                             </Card>

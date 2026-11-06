@@ -10,9 +10,9 @@ import { api } from '@/lib/api'
 import { formatDuration, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, CloseCircle, CpuBolt, Database, Layers, TerminalSquare } from 'reicon-react'
+import { ArrowUpRight, CloseCircle, CpuBolt, Database, Layers } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/deployments')({
     component: GlobalDeploymentsPage,
@@ -47,7 +47,7 @@ function GlobalDeploymentsPage() {
         }
     }, [deployments, selectedId])
 
-    const activeId = selectedId ?? deployments[0]?.id ?? null
+    const activeId = selectedId ?? deployments.at(0)?.id ?? null
 
     const { data: detail } = useQuery({
         queryKey: ['deployment', activeId],
@@ -70,10 +70,7 @@ function GlobalDeploymentsPage() {
 
     return (
         <div className="flex flex-col gap-4">
-            <PageHeader
-                title="Deployments"
-                subtitle="Real-time build queue, commit logs and container rollouts across every project."
-            />
+            <PageHeader title="Deployments" subtitle="Real-time build queue, commit logs and container rollouts across every project." />
 
             <div className="bg-card flex w-max flex-wrap items-center gap-1 rounded-full p-1">
                 {STATUS_FILTERS.map((f) => (
@@ -82,7 +79,7 @@ function GlobalDeploymentsPage() {
                         type="button"
                         onClick={() => setStatusFilter(f.value)}
                         className={cn(
-                            'flex h-8 items-center rounded-full px-4 text-xs font-semibold transition-colors',
+                            'flex h-8 items-center rounded-full px-4 text-sm font-semibold transition-colors',
                             statusFilter === f.value
                                 ? 'bg-primary text-primary-foreground shadow-xs'
                                 : 'text-muted-foreground hover:text-foreground',
@@ -96,11 +93,11 @@ function GlobalDeploymentsPage() {
             <div className="grid gap-4 lg:grid-cols-12">
                 <Card className="lg:col-span-5">
                     <CardHeader>
-                        <CardTitle className="text-base font-semibold">Build Queue & History</CardTitle>
+                        <CardTitle>Build Queue & History</CardTitle>
                         <CardDescription>Click any deployment to inspect its build output</CardDescription>
                     </CardHeader>
                     <CardContent className="max-h-128 overflow-y-auto">
-                        <div className="flex flex-col gap-2">
+                        <div className="flex flex-col gap-2.5">
                             {deployments.map((dep) => {
                                 const selected = dep.id === activeId
                                 return (
@@ -110,9 +107,7 @@ function GlobalDeploymentsPage() {
                                         onClick={() => setSelectedId(dep.id)}
                                         className={cn(
                                             'flex flex-col gap-2 rounded-xl border p-3 text-left transition-colors',
-                                            selected
-                                                ? 'border-primary bg-primary/5'
-                                                : 'border-border bg-muted/30 hover:bg-muted/60',
+                                            selected ? 'border-primary bg-primary/5' : 'border-border bg-muted/30 hover:bg-muted/60',
                                         )}
                                     >
                                         <div className="flex items-start justify-between gap-2">
@@ -159,28 +154,19 @@ function GlobalDeploymentsPage() {
                 <div className="flex flex-col gap-3 lg:col-span-7">
                     {detail ? (
                         <>
-                            <Card size="sm">
+                            <Card>
                                 <CardHeader>
-                                    <div className="flex items-center gap-2.5">
-                                        <TerminalSquare size={18} className="text-primary" />
-                                        <div>
-                                            <CardTitle className="text-sm font-semibold">
-                                                {detail.serviceName} — {detail.title}
-                                            </CardTitle>
-                                            <CardDescription className="font-mono text-xs">
-                                                {detail.id} · {formatDuration(detail.startedAt, detail.finishedAt)}
-                                            </CardDescription>
-                                        </div>
-                                    </div>
+                                    <CardTitle>
+                                        {detail.serviceName}: {detail.title}
+                                    </CardTitle>
+                                    <CardDescription>
+                                        <code>{detail.id}</code>, {formatDuration(detail.startedAt, detail.finishedAt)}
+                                    </CardDescription>
                                     <CardAction>
                                         <div className="flex items-center gap-2">
                                             <DeploymentStatusBadge status={detail.status} />
                                             {detail.status === 'queued' || detail.status === 'building' ? (
-                                                <Button
-                                                    variant="destructive"
-                                                    size="xs"
-                                                    onClick={() => cancelMutation.mutate(detail.id)}
-                                                >
+                                                <Button variant="destructive" size="xs" onClick={() => cancelMutation.mutate(detail.id)}>
                                                     <CloseCircle data-icon="inline-start" />
                                                     Cancel
                                                 </Button>

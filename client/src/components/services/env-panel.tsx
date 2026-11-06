@@ -79,7 +79,7 @@ export function EnvPanel({
             <Card>
                 <CardHeader>
                     <div>
-                        <CardTitle className="text-base font-semibold">Environment Variables</CardTitle>
+                        <CardTitle>Environment Variables</CardTitle>
                         <CardDescription>
                             Injected at build time and container runtime. Redeploy the service for changes to take effect.
                         </CardDescription>
@@ -87,12 +87,7 @@ export function EnvPanel({
                     <CardAction>
                         <div className="flex items-center gap-2">
                             {mode === 'table' ? (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="xs"
-                                    onClick={() => setRevealSecrets((r) => !r)}
-                                >
+                                <Button type="button" variant="ghost" size="xs" onClick={() => setRevealSecrets((r) => !r)}>
                                     {revealSecrets ? <EyeOff2 data-icon="inline-start" /> : <Eye data-icon="inline-start" />}
                                     {revealSecrets ? 'Mask values' : 'Reveal values'}
                                 </Button>
@@ -105,7 +100,9 @@ export function EnvPanel({
                                         onClick={() => switchMode(m)}
                                         className={cn(
                                             'rounded-full px-3 py-1 text-xs font-semibold capitalize transition-colors',
-                                            mode === m ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                                            mode === m
+                                                ? 'bg-card text-foreground shadow-xs'
+                                                : 'text-muted-foreground hover:text-foreground',
                                         )}
                                     >
                                         {m === 'table' ? 'Key / Value' : 'Raw .env'}

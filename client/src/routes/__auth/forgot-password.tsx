@@ -31,8 +31,8 @@ function ForgotPasswordPage() {
 
             toast.add({
                 type: 'success',
-                title: 'Verification code sent',
-                description: `We sent a 6-digit code to ${value.email}.`,
+                title: 'Verification code dispatched',
+                description: `Enter the 6-digit code emailed to ${value.email}.`,
             })
             await navigate({
                 to: '/verification',

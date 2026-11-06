@@ -12,9 +12,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
 import { api } from '@/lib/api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { CheckCircle, CloseCircle, CpuBolt, Plus, Server as ServerIcon, ShieldCheck } from 'reicon-react'
+import { CheckCircle, CloseCircle, CpuBolt, Plus, ShieldCheck } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/servers/')({
     component: ServersPage,
@@ -107,30 +107,23 @@ function ServersPage() {
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {servers.map((srv) => (
-                        <Card key={srv.id} className="justify-between">
+                        <Card key={srv.id}>
                             <CardHeader>
-                                <div className="flex items-start gap-3">
-                                    <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-xl">
-                                        <ServerIcon size={18} />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <CardTitle className="truncate text-base font-semibold">
-                                                <Link
-                                                    to="/servers/$serverId"
-                                                    params={{ serverId: srv.id }}
-                                                    className="hover:text-primary transition-colors"
-                                                >
-                                                    {srv.name}
-                                                </Link>
-                                            </CardTitle>
-                                            {srv.isLocal ? <Badge variant="outline">Primary</Badge> : null}
-                                        </div>
-                                        <CardDescription className="truncate font-mono text-xs">
-                                            {srv.username}@{srv.ip}:{srv.port}
-                                        </CardDescription>
-                                    </div>
+                                <div className="flex items-center gap-2">
+                                    <CardTitle className="truncate">
+                                        <Link
+                                            to="/servers/$serverId"
+                                            params={{ serverId: srv.id }}
+                                            className="hover:text-primary transition-colors"
+                                        >
+                                            {srv.name}
+                                        </Link>
+                                    </CardTitle>
+                                    {srv.isLocal ? <Badge variant="outline">Primary</Badge> : null}
                                 </div>
+                                <CardDescription className="truncate font-mono">
+                                    {srv.username}@{srv.ip}:{srv.port}
+                                </CardDescription>
                                 <CardAction>
                                     <ServerStatusBadge status={srv.status} />
                                 </CardAction>
@@ -171,10 +164,10 @@ function ServersPage() {
                                     </div>
                                 </div>
 
-                                <div className="bg-muted/50 flex items-center justify-between rounded-xl px-3 py-2 font-mono text-xs">
+                                <div className="bg-muted/50 flex items-center justify-between rounded-xl px-3 py-2 text-xs tabular-nums">
                                     <span className="text-muted-foreground">Network I/O</span>
                                     <span>
-                                        ↓ {srv.metrics.networkIn} KB/s · ↑ {srv.metrics.networkOut} KB/s
+                                        ↓ {srv.metrics.networkIn} KB/s, ↑ {srv.metrics.networkOut} KB/s
                                     </span>
                                 </div>
                             </CardContent>
@@ -189,12 +182,8 @@ function ServersPage() {
                                     <ShieldCheck data-icon="inline-start" />
                                     Validate SSH
                                 </Button>
-                                <Button
-                                    variant="outline"
-                                    size="xs"
-                                    render={<Link to="/servers/$serverId" params={{ serverId: srv.id }} />}
-                                >
-                                    Inspect Node →
+                                <Button variant="outline" size="xs" render={<Link to="/servers/$serverId" params={{ serverId: srv.id }} />}>
+                                    Inspect Node
                                 </Button>
                             </CardFooter>
                         </Card>
@@ -310,7 +299,7 @@ function ServersPage() {
             <Dialog open={Boolean(diagnostics)} onOpenChange={(open) => !open && setDiagnostics(null)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Node Verification — {diagnostics?.serverName}</DialogTitle>
+                        <DialogTitle>Node Verification: {diagnostics?.serverName}</DialogTitle>
                         <DialogDescription> automated health and connectivity checks</DialogDescription>
                     </DialogHeader>
                     <div className="flex flex-col gap-2 py-2">

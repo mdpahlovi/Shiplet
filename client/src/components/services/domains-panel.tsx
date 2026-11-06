@@ -74,7 +74,7 @@ export function DomainsPanel({
         <Card>
             <CardHeader>
                 <div>
-                    <CardTitle className="text-base font-semibold">Domains & Routing</CardTitle>
+                    <CardTitle>Domains & Routing</CardTitle>
                     <CardDescription>
                         Expose your container via Traefik reverse proxy with automatic Let&apos;s Encrypt TLS certificates.
                     </CardDescription>

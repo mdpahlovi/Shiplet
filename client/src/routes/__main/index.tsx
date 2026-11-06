@@ -75,20 +75,17 @@ function DashboardPage() {
                         <CardDescription>Projects & Services</CardDescription>
                         <CardTitle className="text-3xl font-bold tabular-nums">{totalServices}</CardTitle>
                         <CardAction>
-                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-xl">
+                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
                                 <Folder2 size={18} />
                             </div>
                         </CardAction>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+                        <div className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
                             <Badge variant="secondary">{data.counts.projects} projects</Badge>
-                            <span>·</span>
-                            <span>{data.counts.applications} apps</span>
-                            <span>·</span>
-                            <span>{data.counts.databases} DBs</span>
-                            <span>·</span>
-                            <span>{data.counts.compose} compose</span>
+                            <Badge variant="outline">{data.counts.applications} apps</Badge>
+                            <Badge variant="outline">{data.counts.databases} DBs</Badge>
+                            <Badge variant="outline">{data.counts.compose} compose</Badge>
                         </div>
                     </CardContent>
                 </Card>
@@ -123,7 +120,7 @@ function DashboardPage() {
                         <CardDescription>Deploy Success Rate (30d)</CardDescription>
                         <CardTitle className="text-3xl font-bold tabular-nums">{data.successRate}%</CardTitle>
                         <CardAction>
-                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-xl">
+                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
                                 <Rocket2 size={18} />
                             </div>
                         </CardAction>
@@ -144,16 +141,14 @@ function DashboardPage() {
                             <span className="text-muted-foreground text-lg font-normal">/{data.counts.servers}</span>
                         </CardTitle>
                         <CardAction>
-                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-xl">
+                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
                                 <Server size={18} />
                             </div>
                         </CardAction>
                     </CardHeader>
                     <CardContent>
                         <div className="text-muted-foreground flex items-center gap-2 text-xs">
-                            <Badge variant={onlineServers === data.counts.servers ? 'secondary' : 'outline'}>
-                                {onlineServers} online
-                            </Badge>
+                            <Badge variant={onlineServers === data.counts.servers ? 'secondary' : 'outline'}>{onlineServers} online</Badge>
                             <span>· Docker Engine + Traefik</span>
                         </div>
                     </CardContent>
@@ -164,10 +159,8 @@ function DashboardPage() {
             <div className="grid gap-4 lg:grid-cols-3">
                 <Card className="lg:col-span-2">
                     <CardHeader>
-                        <div>
-                            <CardTitle className="text-base font-semibold">Server Nodes & Resource Load</CardTitle>
-                            <CardDescription>Live CPU, RAM and disk utilization across connected nodes</CardDescription>
-                        </div>
+                        <CardTitle>Server Nodes & Resource Load</CardTitle>
+                        <CardDescription>Live CPU, RAM and disk utilization across connected nodes</CardDescription>
                         <CardAction>
                             <Button variant="ghost" size="xs" render={<Link to="/servers" />}>
                                 View all
@@ -188,8 +181,8 @@ function DashboardPage() {
                                             <p className="text-foreground truncate font-semibold">{srv.name}</p>
                                             {srv.isLocal ? <Badge variant="outline">local</Badge> : null}
                                         </div>
-                                        <p className="text-muted-foreground font-mono text-xs">
-                                            {srv.ip} · {srv.cpuCores} vCPU · {Math.round(srv.memoryMb / 1024)} GB
+                                        <p className="text-muted-foreground text-xs tabular-nums">
+                                            <code>{srv.ip}</code>, {srv.cpuCores} vCPU, {Math.round(srv.memoryMb / 1024)} GB
                                         </p>
                                     </div>
                                     <ServerStatusBadge status={srv.status} />
@@ -227,12 +220,12 @@ function DashboardPage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-base font-semibold">Deployment Volume (14d)</CardTitle>
+                        <CardTitle>Deployment Volume (14d)</CardTitle>
                         <CardDescription>Daily successful vs failed builds</CardDescription>
                     </CardHeader>
                     <CardContent className="flex flex-1 flex-col justify-between gap-4">
                         <TooltipProvider>
-                            <div className="flex h-44 items-end gap-1.5 pt-4">
+                            <div className="flex h-44 items-end gap-1.5">
                                 {data.deploymentsByDay.map((day) => {
                                     const total = day.success + day.failed
                                     const successPct = Math.round((day.success / maxDailyDeploys) * 100)
@@ -244,20 +237,18 @@ function DashboardPage() {
                                                     {day.failed > 0 ? (
                                                         <div
                                                             style={{ height: `${Math.max(8, failedPct)}%` }}
-                                                            className="bg-destructive/80 w-full rounded-t-sm transition-all"
+                                                            className="bg-destructive/80 w-full rounded-t-sm transition-opacity"
                                                         />
                                                     ) : null}
                                                     <div
                                                         style={{
                                                             height:
-                                                                total === 0
-                                                                    ? '4px'
-                                                                    : `${Math.max(day.success > 0 ? 10 : 0, successPct)}%`,
+                                                                total === 0 ? '4px' : `${Math.max(day.success > 0 ? 10 : 0, successPct)}%`,
                                                         }}
                                                         className={
                                                             total === 0
                                                                 ? 'bg-muted w-full rounded-sm'
-                                                                : 'bg-primary w-full rounded-t-sm transition-all'
+                                                                : 'bg-primary w-full rounded-t-sm transition-opacity'
                                                         }
                                                     />
                                                 </div>
@@ -275,7 +266,7 @@ function DashboardPage() {
                             </div>
                         </TooltipProvider>
 
-                        <div className="border-border flex items-center justify-between border-t pt-3 text-xs">
+                        <div className="border-border flex items-center justify-between border-t pt-4 text-xs">
                             <div className="flex items-center gap-3">
                                 <span className="flex items-center gap-1.5">
                                     <span className="bg-primary size-2 rounded-full" />
@@ -296,10 +287,8 @@ function DashboardPage() {
             <div className="grid gap-4 lg:grid-cols-3">
                 <Card className="lg:col-span-2">
                     <CardHeader>
-                        <div>
-                            <CardTitle className="text-base font-semibold">Recent Deployments</CardTitle>
-                            <CardDescription>Latest builds across applications, databases and compose stacks</CardDescription>
-                        </div>
+                        <CardTitle>Recent Deployments</CardTitle>
+                        <CardDescription>Latest builds across applications, databases and compose stacks</CardDescription>
                         <CardAction>
                             <Button variant="ghost" size="xs" render={<Link to="/deployments" />}>
                                 All deployments
@@ -368,27 +357,27 @@ function DashboardPage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-base font-semibold">Activity Stream</CardTitle>
+                        <CardTitle>Activity Stream</CardTitle>
                         <CardDescription>Audit log of platform events</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="flex flex-col gap-3">
                             {data.activity.map((ev) => (
-                                <div key={ev.id} className="border-border flex items-start gap-3 border-b pb-3 last:border-b-0 last:pb-0">
-                                    <div className="bg-muted text-muted-foreground mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full">
+                                <div key={ev.id} className="border-border flex items-center gap-3 border-b pb-3 last:border-b-0 last:pb-0">
+                                    <div className="bg-muted text-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
                                         {ev.type === 'deploy' ? (
-                                            <Rocket2 size={13} />
+                                            <Rocket2 size={16} />
                                         ) : ev.type === 'backup' ? (
-                                            <ShieldCheck size={13} />
+                                            <ShieldCheck size={16} />
                                         ) : ev.type === 'server' ? (
-                                            <Server size={13} />
+                                            <Server size={16} />
                                         ) : (
-                                            <Activity size={13} />
+                                            <Activity size={16} />
                                         )}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-foreground text-xs leading-relaxed font-medium">{ev.message}</p>
-                                        <p className="text-muted-foreground text-[11px]">{formatRelativeTime(ev.createdAt)}</p>
+                                        <p className="text-foreground text-sm font-medium">{ev.message}</p>
+                                        <p className="text-muted-foreground text-xs">{formatRelativeTime(ev.createdAt)}</p>
                                     </div>
                                 </div>
                             ))}

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
@@ -14,18 +14,7 @@ import { api } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import {
-    Bell,
-    Box,
-    CloudStorage,
-    Code2,
-    Copy,
-    Key,
-    Plus,
-    Refresh,
-    ShieldCheck,
-    Trash,
-} from 'reicon-react'
+import { Bell, Box, CloudStorage, Code2, Copy, Key, Plus, Refresh, ShieldCheck, Trash } from 'reicon-react'
 
 /* ------------------------------------------------------------------ */
 /* Git Providers                                                       */
@@ -63,40 +52,35 @@ export function GitProvidersSettings() {
     })
 
     return (
-        <Card>
+        <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
-                <div>
-                    <CardTitle className="text-base font-semibold">Git Providers</CardTitle>
-                    <CardDescription>
-                        Connect GitHub Apps, GitLab, Bitbucket or self-hosted Gitea for automatic push deployments.
-                    </CardDescription>
-                </div>
+                <CardTitle>Git Providers</CardTitle>
+                <CardDescription>
+                    Connect GitHub Apps, GitLab, Bitbucket or self-hosted Gitea for automatic push deployments.
+                </CardDescription>
                 <CardAction>
-                    <Button size="xs" onClick={() => setOpen(true)}>
+                    <Button size="sm" onClick={() => setOpen(true)}>
                         <Plus data-icon="inline-start" />
                         Connect Provider
                     </Button>
                 </CardAction>
             </CardHeader>
-            <CardContent className="gap-2.5">
+            <CardContent className="gap-4">
                 {providers.map((p) => (
-                    <div
-                        key={p.id}
-                        className="border-border bg-muted/40 flex items-center justify-between gap-3 rounded-xl border p-3.5"
-                    >
-                        <div className="flex items-center gap-3">
-                            <div className="bg-primary/10 text-primary flex size-9 items-center justify-center rounded-lg">
+                    <div key={p.id} className="border-border bg-muted/50 flex items-center justify-between gap-4 rounded-xl border p-4">
+                        <div className="flex items-center gap-4">
+                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
                                 <Code2 size={16} />
                             </div>
-                            <div>
+                            <div className="flex flex-col gap-1">
                                 <div className="flex items-center gap-2">
                                     <p className="text-foreground text-sm font-semibold">{p.name}</p>
                                     <Badge variant="outline" className="uppercase">
                                         {p.type}
                                     </Badge>
                                 </div>
-                                <p className="text-muted-foreground font-mono text-xs">
-                                    @{p.account} · Connected {formatRelativeTime(p.createdAt)}
+                                <p className="text-muted-foreground text-xs">
+                                    <code>@{p.account}</code>, connected {formatRelativeTime(p.createdAt)}
                                 </p>
                             </div>
                         </div>
@@ -118,46 +102,44 @@ export function GitProvidersSettings() {
                             e.preventDefault()
                             createMutation.mutate()
                         }}
-                        className="flex flex-col gap-4 pt-2"
+                        className="flex flex-col gap-4"
                     >
-                        <FieldGroup>
-                            <Field>
-                                <FieldLabel>Provider Type</FieldLabel>
-                                <Select value={type} onValueChange={(v) => v && setType(v as GitProvider['type'])}>
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            <SelectItem value="github">GitHub App</SelectItem>
-                                            <SelectItem value="gitlab">GitLab</SelectItem>
-                                            <SelectItem value="bitbucket">Bitbucket</SelectItem>
-                                            <SelectItem value="gitea">Gitea (Self-hosted)</SelectItem>
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            </Field>
-                            <Field>
-                                <FieldLabel htmlFor="git-name">Connection Name</FieldLabel>
-                                <Input
-                                    id="git-name"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="Acme GitHub Org"
-                                    required
-                                />
-                            </Field>
-                            <Field>
-                                <FieldLabel htmlFor="git-acc">Organization / Account</FieldLabel>
-                                <Input
-                                    id="git-acc"
-                                    value={account}
-                                    onChange={(e) => setAccount(e.target.value)}
-                                    placeholder="acme-inc"
-                                    required
-                                />
-                            </Field>
-                        </FieldGroup>
+                        <Field>
+                            <FieldLabel>Provider Type</FieldLabel>
+                            <Select value={type} onValueChange={(v) => v && setType(v)}>
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        <SelectItem value="github">GitHub App</SelectItem>
+                                        <SelectItem value="gitlab">GitLab</SelectItem>
+                                        <SelectItem value="bitbucket">Bitbucket</SelectItem>
+                                        <SelectItem value="gitea">Gitea (Self-hosted)</SelectItem>
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+                        <Field>
+                            <FieldLabel htmlFor="git-name">Connection Name</FieldLabel>
+                            <Input
+                                id="git-name"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                placeholder="Acme GitHub Org"
+                                required
+                            />
+                        </Field>
+                        <Field>
+                            <FieldLabel htmlFor="git-acc">Organization / Account</FieldLabel>
+                            <Input
+                                id="git-acc"
+                                value={account}
+                                onChange={(e) => setAccount(e.target.value)}
+                                placeholder="acme-inc"
+                                required
+                            />
+                        </Field>
                         <DialogFooter>
                             <Button type="button" variant="muted" onClick={() => setOpen(false)}>
                                 Cancel
@@ -208,32 +190,28 @@ export function SshKeysSettings() {
     })
 
     return (
-        <Card>
+        <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
-                <div>
-                    <CardTitle className="text-base font-semibold">SSH Keys</CardTitle>
-                    <CardDescription>
-                        Used for authenticating with remote Docker servers and cloning private Git repositories.
-                    </CardDescription>
-                </div>
+                <CardTitle>SSH Keys</CardTitle>
+                <CardDescription>Used for authenticating with remote Docker servers and cloning private Git repositories.</CardDescription>
                 <CardAction>
-                    <Button size="xs" onClick={() => setOpen(true)}>
+                    <Button size="sm" onClick={() => setOpen(true)}>
                         <Plus data-icon="inline-start" />
                         Add / Generate Key
                     </Button>
                 </CardAction>
             </CardHeader>
-            <CardContent className="gap-2.5">
+            <CardContent className="gap-4">
                 {keys.map((k) => (
                     <div
                         key={k.id}
-                        className="border-border bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5"
+                        className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
                     >
-                        <div className="flex min-w-0 items-center gap-3">
-                            <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
+                        <div className="flex min-w-0 items-center gap-4">
+                            <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
                                 <Key size={16} />
                             </div>
-                            <div className="min-w-0">
+                            <div className="flex min-w-0 flex-col gap-1">
                                 <p className="text-foreground text-sm font-semibold">{k.name}</p>
                                 <p className="text-muted-foreground truncate font-mono text-xs">{k.fingerprint}</p>
                             </div>
@@ -269,31 +247,29 @@ export function SshKeysSettings() {
                             e.preventDefault()
                             createMutation.mutate()
                         }}
-                        className="flex flex-col gap-4 pt-2"
+                        className="flex flex-col gap-4"
                     >
-                        <FieldGroup>
-                            <Field>
-                                <FieldLabel htmlFor="ssh-name">Key Name</FieldLabel>
-                                <Input
-                                    id="ssh-name"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="hetzner-production"
-                                    required
-                                />
-                            </Field>
-                            <Field>
-                                <FieldLabel htmlFor="ssh-pub">Public Key (optional)</FieldLabel>
-                                <Textarea
-                                    id="ssh-pub"
-                                    value={publicKey}
-                                    onChange={(e) => setPublicKey(e.target.value)}
-                                    rows={3}
-                                    placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI..."
-                                    className="font-mono text-xs"
-                                />
-                            </Field>
-                        </FieldGroup>
+                        <Field>
+                            <FieldLabel htmlFor="ssh-name">Key Name</FieldLabel>
+                            <Input
+                                id="ssh-name"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                placeholder="hetzner-production"
+                                required
+                            />
+                        </Field>
+                        <Field>
+                            <FieldLabel htmlFor="ssh-pub">Public Key (optional)</FieldLabel>
+                            <Textarea
+                                id="ssh-pub"
+                                value={publicKey}
+                                onChange={(e) => setPublicKey(e.target.value)}
+                                rows={3}
+                                placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI..."
+                                className="font-mono text-xs"
+                            />
+                        </Field>
                         <DialogFooter>
                             <Button type="button" variant="muted" onClick={() => setOpen(false)}>
                                 Cancel
@@ -353,35 +329,30 @@ export function RegistriesSettings() {
     })
 
     return (
-        <Card>
+        <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
-                <div>
-                    <CardTitle className="text-base font-semibold">Container Registries</CardTitle>
-                    <CardDescription>
-                        Store built images and pull private images from GHCR, Docker Hub, AWS ECR or self-hosted Registry.
-                    </CardDescription>
-                </div>
+                <CardTitle>Container Registries</CardTitle>
+                <CardDescription>
+                    Store built images and pull private images from GHCR, Docker Hub, AWS ECR or self-hosted Registry.
+                </CardDescription>
                 <CardAction>
-                    <Button size="xs" onClick={() => setOpen(true)}>
+                    <Button size="sm" onClick={() => setOpen(true)}>
                         <Plus data-icon="inline-start" />
                         Add Registry
                     </Button>
                 </CardAction>
             </CardHeader>
-            <CardContent className="gap-2.5">
+            <CardContent className="gap-4">
                 {registries.map((reg) => (
-                    <div
-                        key={reg.id}
-                        className="border-border bg-muted/40 flex items-center justify-between gap-3 rounded-xl border p-3.5"
-                    >
-                        <div className="flex items-center gap-3">
-                            <div className="bg-primary/10 text-primary flex size-9 items-center justify-center rounded-lg">
+                    <div key={reg.id} className="border-border bg-muted/50 flex items-center justify-between gap-4 rounded-xl border p-4">
+                        <div className="flex items-center gap-4">
+                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
                                 <Box size={16} />
                             </div>
-                            <div>
+                            <div className="flex flex-col gap-1">
                                 <p className="text-foreground text-sm font-semibold">{reg.name}</p>
-                                <p className="text-muted-foreground font-mono text-xs">
-                                    {reg.url} · user: {reg.username}
+                                <p className="text-muted-foreground text-xs">
+                                    <code>{reg.url}</code>, user: {reg.username}
                                 </p>
                             </div>
                         </div>
@@ -403,47 +374,45 @@ export function RegistriesSettings() {
                             e.preventDefault()
                             createMutation.mutate()
                         }}
-                        className="flex flex-col gap-4 pt-2"
+                        className="flex flex-col gap-4"
                     >
-                        <FieldGroup>
+                        <Field>
+                            <FieldLabel htmlFor="reg-name">Registry Name</FieldLabel>
+                            <Input
+                                id="reg-name"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                placeholder="Docker Hub Production"
+                                required
+                            />
+                        </Field>
+                        <Field>
+                            <FieldLabel htmlFor="reg-url">Registry URL</FieldLabel>
+                            <Input
+                                id="reg-url"
+                                value={url}
+                                onChange={(e) => setUrl(e.target.value)}
+                                placeholder="index.docker.io"
+                                className="font-mono text-xs"
+                                required
+                            />
+                        </Field>
+                        <div className="grid grid-cols-2 gap-3">
                             <Field>
-                                <FieldLabel htmlFor="reg-name">Registry Name</FieldLabel>
+                                <FieldLabel htmlFor="reg-user">Username</FieldLabel>
+                                <Input id="reg-user" value={username} onChange={(e) => setUsername(e.target.value)} required />
+                            </Field>
+                            <Field>
+                                <FieldLabel htmlFor="reg-pass">Token / Password</FieldLabel>
                                 <Input
-                                    id="reg-name"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="Docker Hub Production"
+                                    id="reg-pass"
+                                    type="password"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
                                     required
                                 />
                             </Field>
-                            <Field>
-                                <FieldLabel htmlFor="reg-url">Registry URL</FieldLabel>
-                                <Input
-                                    id="reg-url"
-                                    value={url}
-                                    onChange={(e) => setUrl(e.target.value)}
-                                    placeholder="index.docker.io"
-                                    className="font-mono text-xs"
-                                    required
-                                />
-                            </Field>
-                            <div className="grid grid-cols-2 gap-3">
-                                <Field>
-                                    <FieldLabel htmlFor="reg-user">Username</FieldLabel>
-                                    <Input id="reg-user" value={username} onChange={(e) => setUsername(e.target.value)} required />
-                                </Field>
-                                <Field>
-                                    <FieldLabel htmlFor="reg-pass">Token / Password</FieldLabel>
-                                    <Input
-                                        id="reg-pass"
-                                        type="password"
-                                        value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
-                                        required
-                                    />
-                                </Field>
-                            </div>
-                        </FieldGroup>
+                        </div>
                         <DialogFooter>
                             <Button type="button" variant="muted" onClick={() => setOpen(false)}>
                                 Cancel
@@ -516,32 +485,30 @@ export function DestinationsSettings() {
     })
 
     return (
-        <Card>
+        <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
-                <div>
-                    <CardTitle className="text-base font-semibold">S3 Backup Destinations</CardTitle>
-                    <CardDescription>
-                        Object storage buckets for automated PostgreSQL, MySQL, MariaDB, MongoDB and Redis backups.
-                    </CardDescription>
-                </div>
+                <CardTitle>S3 Backup Destinations</CardTitle>
+                <CardDescription>
+                    Object storage buckets for automated PostgreSQL, MySQL, MariaDB, MongoDB and Redis backups.
+                </CardDescription>
                 <CardAction>
-                    <Button size="xs" onClick={() => setOpen(true)}>
+                    <Button size="sm" onClick={() => setOpen(true)}>
                         <Plus data-icon="inline-start" />
                         Add S3 Bucket
                     </Button>
                 </CardAction>
             </CardHeader>
-            <CardContent className="gap-2.5">
+            <CardContent className="gap-4">
                 {destinations.map((d) => (
                     <div
                         key={d.id}
-                        className="border-border bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5"
+                        className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
                     >
-                        <div className="flex items-center gap-3">
-                            <div className="bg-primary/10 text-primary flex size-9 items-center justify-center rounded-lg">
+                        <div className="flex items-center gap-4">
+                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
                                 <CloudStorage size={16} />
                             </div>
-                            <div>
+                            <div className="flex flex-col gap-1">
                                 <div className="flex items-center gap-2">
                                     <p className="text-foreground text-sm font-semibold">{d.name}</p>
                                     <Badge variant="outline" className="uppercase">
@@ -577,71 +544,69 @@ export function DestinationsSettings() {
                             e.preventDefault()
                             createMutation.mutate()
                         }}
-                        className="flex flex-col gap-4 pt-2"
+                        className="flex flex-col gap-4"
                     >
-                        <FieldGroup>
-                            <div className="grid grid-cols-2 gap-3">
-                                <Field>
-                                    <FieldLabel htmlFor="dst-name">Name</FieldLabel>
-                                    <Input
-                                        id="dst-name"
-                                        value={name}
-                                        onChange={(e) => setName(e.target.value)}
-                                        placeholder="Backblaze Offsite"
-                                        required
-                                    />
-                                </Field>
-                                <Field>
-                                    <FieldLabel>Provider</FieldLabel>
-                                    <Select value={provider} onValueChange={(v) => v && setProvider(v as Destination['provider'])}>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectGroup>
-                                                <SelectItem value="r2">Cloudflare R2</SelectItem>
-                                                <SelectItem value="s3">Amazon S3</SelectItem>
-                                                <SelectItem value="b2">Backblaze B2</SelectItem>
-                                                <SelectItem value="minio">MinIO</SelectItem>
-                                            </SelectGroup>
-                                        </SelectContent>
-                                    </Select>
-                                </Field>
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                                <Field>
-                                    <FieldLabel htmlFor="dst-bucket">Bucket Name</FieldLabel>
-                                    <Input
-                                        id="dst-bucket"
-                                        value={bucket}
-                                        onChange={(e) => setBucket(e.target.value)}
-                                        placeholder="shiplet-db-backups"
-                                        className="font-mono text-xs"
-                                        required
-                                    />
-                                </Field>
-                                <Field>
-                                    <FieldLabel htmlFor="dst-region">Region</FieldLabel>
-                                    <Input
-                                        id="dst-region"
-                                        value={region}
-                                        onChange={(e) => setRegion(e.target.value)}
-                                        placeholder="us-east-1"
-                                        className="font-mono text-xs"
-                                    />
-                                </Field>
-                            </div>
+                        <div className="grid grid-cols-2 gap-3">
                             <Field>
-                                <FieldLabel htmlFor="dst-endpoint">S3 Endpoint URL</FieldLabel>
+                                <FieldLabel htmlFor="dst-name">Name</FieldLabel>
                                 <Input
-                                    id="dst-endpoint"
-                                    value={endpoint}
-                                    onChange={(e) => setEndpoint(e.target.value)}
-                                    placeholder="https://s3.us-east-1.amazonaws.com"
+                                    id="dst-name"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    placeholder="Backblaze Offsite"
+                                    required
+                                />
+                            </Field>
+                            <Field>
+                                <FieldLabel>Provider</FieldLabel>
+                                <Select value={provider} onValueChange={(v) => v && setProvider(v)}>
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectGroup>
+                                            <SelectItem value="r2">Cloudflare R2</SelectItem>
+                                            <SelectItem value="s3">Amazon S3</SelectItem>
+                                            <SelectItem value="b2">Backblaze B2</SelectItem>
+                                            <SelectItem value="minio">MinIO</SelectItem>
+                                        </SelectGroup>
+                                    </SelectContent>
+                                </Select>
+                            </Field>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <Field>
+                                <FieldLabel htmlFor="dst-bucket">Bucket Name</FieldLabel>
+                                <Input
+                                    id="dst-bucket"
+                                    value={bucket}
+                                    onChange={(e) => setBucket(e.target.value)}
+                                    placeholder="shiplet-db-backups"
+                                    className="font-mono text-xs"
+                                    required
+                                />
+                            </Field>
+                            <Field>
+                                <FieldLabel htmlFor="dst-region">Region</FieldLabel>
+                                <Input
+                                    id="dst-region"
+                                    value={region}
+                                    onChange={(e) => setRegion(e.target.value)}
+                                    placeholder="us-east-1"
                                     className="font-mono text-xs"
                                 />
                             </Field>
-                        </FieldGroup>
+                        </div>
+                        <Field>
+                            <FieldLabel htmlFor="dst-endpoint">S3 Endpoint URL</FieldLabel>
+                            <Input
+                                id="dst-endpoint"
+                                value={endpoint}
+                                onChange={(e) => setEndpoint(e.target.value)}
+                                placeholder="https://s3.us-east-1.amazonaws.com"
+                                className="font-mono text-xs"
+                            />
+                        </Field>
                         <DialogFooter>
                             <Button type="button" variant="muted" onClick={() => setOpen(false)}>
                                 Cancel
@@ -730,39 +695,37 @@ export function NotificationsSettings() {
     }
 
     return (
-        <Card>
+        <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
-                <div>
-                    <CardTitle className="text-base font-semibold">Notifications & Webhooks</CardTitle>
-                    <CardDescription>
-                        Receive real-time alerts on Slack, Discord, Telegram, Email or custom Webhook when deployments or servers fail.
-                    </CardDescription>
-                </div>
+                <CardTitle>Notifications & Webhooks</CardTitle>
+                <CardDescription>
+                    Receive real-time alerts on Slack, Discord, Telegram, Email or custom Webhook when deployments or servers fail.
+                </CardDescription>
                 <CardAction>
-                    <Button size="xs" onClick={() => setOpen(true)}>
+                    <Button size="sm" onClick={() => setOpen(true)}>
                         <Plus data-icon="inline-start" />
                         Add Channel
                     </Button>
                 </CardAction>
             </CardHeader>
-            <CardContent className="gap-2.5">
+            <CardContent className="gap-4">
                 {channels.map((ch) => (
                     <div
                         key={ch.id}
-                        className="border-border bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5"
+                        className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
                     >
-                        <div className="flex items-center gap-3">
-                            <div className="bg-primary/10 text-primary flex size-9 items-center justify-center rounded-lg">
+                        <div className="flex items-center gap-4">
+                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
                                 <Bell size={16} />
                             </div>
-                            <div>
+                            <div className="flex flex-col gap-1">
                                 <div className="flex items-center gap-2">
                                     <p className="text-foreground text-sm font-semibold">{ch.name}</p>
                                     <Badge variant="outline" className="capitalize">
                                         {ch.type}
                                     </Badge>
                                 </div>
-                                <div className="mt-1 flex flex-wrap gap-1">
+                                <div className="flex flex-wrap gap-1">
                                     {ch.events.map((ev) => (
                                         <Badge key={ev} variant="secondary" className="font-mono text-[10px]">
                                             {ev}
@@ -772,10 +735,7 @@ export function NotificationsSettings() {
                             </div>
                         </div>
                         <div className="flex items-center gap-2">
-                            <Switch
-                                checked={ch.enabled}
-                                onCheckedChange={(enabled) => toggleMutation.mutate({ id: ch.id, enabled })}
-                            />
+                            <Switch checked={ch.enabled} onCheckedChange={(enabled) => toggleMutation.mutate({ id: ch.id, enabled })} />
                             <Button variant="outline" size="xs" onClick={() => testMutation.mutate(ch.id)}>
                                 Send Test
                             </Button>
@@ -798,69 +758,62 @@ export function NotificationsSettings() {
                             e.preventDefault()
                             createMutation.mutate()
                         }}
-                        className="flex flex-col gap-4 pt-2"
+                        className="flex flex-col gap-4"
                     >
-                        <FieldGroup>
-                            <div className="grid grid-cols-2 gap-3">
-                                <Field>
-                                    <FieldLabel htmlFor="ntf-name">Channel Name</FieldLabel>
-                                    <Input
-                                        id="ntf-name"
-                                        value={name}
-                                        onChange={(e) => setName(e.target.value)}
-                                        placeholder="#ops-alerts"
-                                        required
-                                    />
-                                </Field>
-                                <Field>
-                                    <FieldLabel>Provider</FieldLabel>
-                                    <Select value={type} onValueChange={(v) => v && setType(v as NotificationChannel['type'])}>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectGroup>
-                                                <SelectItem value="slack">Slack Webhook</SelectItem>
-                                                <SelectItem value="discord">Discord Webhook</SelectItem>
-                                                <SelectItem value="telegram">Telegram Bot</SelectItem>
-                                                <SelectItem value="email">Email (SMTP)</SelectItem>
-                                                <SelectItem value="webhook">Custom HTTP Webhook</SelectItem>
-                                            </SelectGroup>
-                                        </SelectContent>
-                                    </Select>
-                                </Field>
-                            </div>
-
+                        <div className="grid grid-cols-2 gap-3">
                             <Field>
-                                <FieldLabel htmlFor="ntf-target">Webhook URL / Target</FieldLabel>
+                                <FieldLabel htmlFor="ntf-name">Channel Name</FieldLabel>
                                 <Input
-                                    id="ntf-target"
-                                    value={target}
-                                    onChange={(e) => setTarget(e.target.value)}
-                                    placeholder="https://hooks.slack.com/services/..."
-                                    className="font-mono text-xs"
+                                    id="ntf-name"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    placeholder="#ops-alerts"
                                     required
                                 />
                             </Field>
-
-                            <div className="flex flex-col gap-2">
-                                <span className="text-foreground text-xs font-medium">Subscribed Events</span>
-                                <div className="grid gap-2 sm:grid-cols-2">
-                                    {ALL_EVENTS.map((ev) => (
-                                        <label
-                                            key={ev.value}
-                                            className="border-border bg-muted/30 flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs"
-                                        >
-                                            <Checkbox
-                                                checked={events.includes(ev.value)}
-                                                onCheckedChange={() => toggleEvent(ev.value)}
-                                            />
-                                            <span>{ev.label}</span>
-                                        </label>
-                                    ))}
-                                </div>
+                            <Field>
+                                <FieldLabel>Provider</FieldLabel>
+                                <Select value={type} onValueChange={(v) => v && setType(v)}>
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectGroup>
+                                            <SelectItem value="slack">Slack Webhook</SelectItem>
+                                            <SelectItem value="discord">Discord Webhook</SelectItem>
+                                            <SelectItem value="telegram">Telegram Bot</SelectItem>
+                                            <SelectItem value="email">Email (SMTP)</SelectItem>
+                                            <SelectItem value="webhook">Custom HTTP Webhook</SelectItem>
+                                        </SelectGroup>
+                                    </SelectContent>
+                                </Select>
+                            </Field>
+                        </div>
+                        <Field>
+                            <FieldLabel htmlFor="ntf-target">Webhook URL / Target</FieldLabel>
+                            <Input
+                                id="ntf-target"
+                                value={target}
+                                onChange={(e) => setTarget(e.target.value)}
+                                placeholder="https://hooks.slack.com/services/..."
+                                className="font-mono text-xs"
+                                required
+                            />
+                        </Field>
+                        <Field>
+                            <FieldLabel>Subscribed Events</FieldLabel>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                                {ALL_EVENTS.map((ev) => (
+                                    <label
+                                        key={ev.value}
+                                        className="border-border bg-muted/30 flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs"
+                                    >
+                                        <Checkbox checked={events.includes(ev.value)} onCheckedChange={() => toggleEvent(ev.value)} />
+                                        <span>{ev.label}</span>
+                                    </label>
+                                ))}
                             </div>
-                        </FieldGroup>
+                        </Field>
                         <DialogFooter>
                             <Button type="button" variant="muted" onClick={() => setOpen(false)}>
                                 Cancel
@@ -899,10 +852,8 @@ export function SystemSettings() {
         <Card>
             <CardHeader>
                 <div>
-                    <CardTitle className="text-base font-semibold">Shiplet Instance & Demo Sandbox</CardTitle>
-                    <CardDescription>
-                        Version v1.4.0 · Traefik v3.2 · Nixpacks v1.29 · Mock REST adapter active
-                    </CardDescription>
+                    <CardTitle>Shiplet Instance & Demo Sandbox</CardTitle>
+                    <CardDescription>Version v1.4.0, Traefik v3.2, Nixpacks v1.29, Mock REST adapter active</CardDescription>
                 </div>
                 <CardAction>
                     <Button variant="outline" size="xs" onClick={() => resetMutation.mutate()} disabled={resetMutation.isPending}>

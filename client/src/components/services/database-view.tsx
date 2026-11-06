@@ -58,9 +58,7 @@ export function DatabaseView({
 
     // External access
     const [exposeExternal, setExposeExternal] = useState(Boolean(service.externalPort))
-    const [externalPort, setExternalPort] = useState(
-        String(service.externalPort ?? service.internalPort + 20000),
-    )
+    const [externalPort, setExternalPort] = useState(String(service.externalPort ?? service.internalPort + 20000))
 
     // Backup schedule
     const [backupEnabled, setBackupEnabled] = useState(service.backupSchedule.enabled)
@@ -172,14 +170,12 @@ export function DatabaseView({
                         <Card>
                             <CardHeader>
                                 <div className="flex items-center gap-2">
-                                    <CardTitle className="text-base font-semibold">Connection Credentials</CardTitle>
+                                    <CardTitle>Connection Credentials</CardTitle>
                                     <Badge variant="secondary" className="uppercase">
                                         {service.engine}:{service.version}
                                     </Badge>
                                 </div>
-                                <CardDescription>
-                                    Use the internal URI for services running on the same Shiplet network.
-                                </CardDescription>
+                                <CardDescription>Use the internal URI for services running on the same Shiplet network.</CardDescription>
                                 <CardAction>
                                     <Button variant="ghost" size="xs" onClick={() => setShowPassword((s) => !s)}>
                                         {showPassword ? <EyeOff2 data-icon="inline-start" /> : <Eye data-icon="inline-start" />}
@@ -267,7 +263,7 @@ export function DatabaseView({
 
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base font-semibold">External Port Exposure</CardTitle>
+                                <CardTitle>External Port Exposure</CardTitle>
                                 <CardDescription>
                                     Optionally publish the database port on {serverIp} so you can connect from TablePlus, DataGrip or
                                     external workers.
@@ -296,9 +292,7 @@ export function DatabaseView({
                                                 onChange={(e) => setExternalPort(e.target.value)}
                                                 className="font-mono text-xs"
                                             />
-                                            <FieldDescription>
-                                                Choose an unprivileged port between 1024 and 65535.
-                                            </FieldDescription>
+                                            <FieldDescription>Choose an unprivileged port between 1024 and 65535.</FieldDescription>
                                         </Field>
                                     ) : null}
                                 </FieldGroup>
@@ -324,9 +318,10 @@ export function DatabaseView({
                     <div className="flex flex-col gap-4">
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base font-semibold">Automated Backup Schedule</CardTitle>
+                                <CardTitle>Automated Backup Schedule</CardTitle>
                                 <CardDescription>
-                                    Stream compressed database dumps to an S3-compatible bucket (AWS S3, Cloudflare R2, Backblaze B2, MinIO).
+                                    Stream compressed database dumps to an S3-compatible bucket (AWS S3, Cloudflare R2, Backblaze B2,
+                                    MinIO).
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
@@ -334,7 +329,9 @@ export function DatabaseView({
                                     <div className="bg-muted/50 flex items-center justify-between rounded-xl p-3">
                                         <div>
                                             <p className="text-foreground text-xs font-semibold">Enable Scheduled Backups</p>
-                                            <p className="text-muted-foreground text-xs">Runs automatically via cron and prunes old snapshots</p>
+                                            <p className="text-muted-foreground text-xs">
+                                                Runs automatically via cron and prunes old snapshots
+                                            </p>
                                         </div>
                                         <Switch checked={backupEnabled} onCheckedChange={setBackupEnabled} />
                                     </div>
@@ -402,7 +399,7 @@ export function DatabaseView({
                         <Card>
                             <CardHeader>
                                 <div>
-                                    <CardTitle className="text-base font-semibold">Backup Snapshots</CardTitle>
+                                    <CardTitle>Backup Snapshots</CardTitle>
                                     <CardDescription>Manual and scheduled database dumps</CardDescription>
                                 </div>
                                 <CardAction>
@@ -424,7 +421,9 @@ export function DatabaseView({
                                                 <ShieldCheck />
                                             </EmptyMedia>
                                             <EmptyTitle>No backups created yet</EmptyTitle>
-                                            <EmptyDescription>Trigger a manual snapshot or enable scheduled backups above.</EmptyDescription>
+                                            <EmptyDescription>
+                                                Trigger a manual snapshot or enable scheduled backups above.
+                                            </EmptyDescription>
                                         </EmptyHeader>
                                         <EmptyContent>
                                             <Button
@@ -510,7 +509,7 @@ export function DatabaseView({
                     <div className="flex flex-col gap-4">
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base font-semibold">Resource Limits</CardTitle>
+                                <CardTitle>Resource Limits</CardTitle>
                                 <CardDescription>Constrain CPU cores and memory allocated to this database container.</CardDescription>
                             </CardHeader>
                             <CardContent>

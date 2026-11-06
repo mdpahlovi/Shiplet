@@ -133,7 +133,7 @@ export function ComposeView({
                     <Card>
                         <CardHeader>
                             <div>
-                                <CardTitle className="text-base font-semibold">Docker Compose Definition</CardTitle>
+                                <CardTitle>Docker Compose Definition</CardTitle>
                                 <CardDescription>
                                     Define multi-container services, networks and persistent volumes using standard Compose syntax.
                                 </CardDescription>
@@ -239,11 +239,7 @@ export function ComposeView({
                 </TabsContent>
 
                 <TabsContent value="logs">
-                    <LogViewer
-                        title={`Stack Logs — ${service.appName}`}
-                        lines={runtimeLogs}
-                        isStreaming={service.status === 'running'}
-                    />
+                    <LogViewer title={`Stack Logs — ${service.appName}`} lines={runtimeLogs} isStreaming={service.status === 'running'} />
                 </TabsContent>
 
                 <TabsContent value="advanced">

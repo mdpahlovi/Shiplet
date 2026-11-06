@@ -15,7 +15,7 @@ export function AuthShell({ children, title, subtitle, footer, image, imageAlt =
     const [imgError, setImgError] = useState(false)
 
     return (
-        <div className="bg-card flex min-h-screen flex-col lg:flex-row">
+        <div className="bg-background flex min-h-screen flex-col lg:flex-row">
             {/* Brand showcase panel - desktop only */}
             <aside className="hidden lg:block lg:w-1/2">
                 <div className="bg-muted/60 border-border relative m-3 flex h-[calc(100vh-1.5rem)] flex-col justify-between overflow-hidden rounded-2xl border p-10">
@@ -51,17 +51,17 @@ export function AuthShell({ children, title, subtitle, footer, image, imageAlt =
                             </p>
                         </div>
 
-                        <div className="bg-card/90 border-border flex flex-col gap-3 rounded-xl border p-4 shadow-xs backdrop-blur-xs">
-                            <div className="flex items-center justify-between border-b pb-2.5">
+                        <div className="border-border flex flex-col gap-3 border-y py-4">
+                            <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                     <span className="bg-success size-2.5 rounded-full" />
-                                    <span className="text-foreground font-mono text-xs font-semibold">hetzner-fsn1 · 49.12.88.201</span>
+                                    <code className="text-foreground font-mono text-xs font-semibold">hetzner-fsn1 · 49.12.88.201</code>
                                 </div>
-                                <span className="text-muted-foreground font-mono text-xs">Docker 27.3 · Traefik v3</span>
+                                <span className="text-muted-foreground text-xs">Docker 27.3, Traefik v3</span>
                             </div>
 
                             <div className="grid grid-cols-3 gap-2.5">
-                                <div className="bg-muted/60 flex items-center gap-2.5 rounded-lg p-2.5">
+                                <div className="flex items-center gap-2.5 py-1">
                                     <div className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-md">
                                         <Rocket2 size={16} />
                                     </div>
@@ -73,7 +73,7 @@ export function AuthShell({ children, title, subtitle, footer, image, imageAlt =
                                     </div>
                                 </div>
 
-                                <div className="bg-muted/60 flex items-center gap-2.5 rounded-lg p-2.5">
+                                <div className="flex items-center gap-2.5 py-1">
                                     <div className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-md">
                                         <Database size={16} />
                                     </div>
@@ -85,7 +85,7 @@ export function AuthShell({ children, title, subtitle, footer, image, imageAlt =
                                     </div>
                                 </div>
 
-                                <div className="bg-muted/60 flex items-center gap-2.5 rounded-lg p-2.5">
+                                <div className="flex items-center gap-2.5 py-1">
                                     <div className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-md">
                                         <Server size={16} />
                                     </div>

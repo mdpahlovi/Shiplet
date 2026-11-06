@@ -76,7 +76,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 <div className="flex max-h-88 flex-col gap-3 overflow-y-auto pr-1">
                     {matchingServices.length > 0 ? (
                         <div className="flex flex-col gap-1">
-                            <p className="text-muted-foreground px-2 text-[11px] font-semibold uppercase">Services</p>
+                            <p className="text-muted-foreground px-2 text-xs font-semibold">Services</p>
                             {matchingServices.slice(0, 6).map((svc) => (
                                 <button
                                     key={svc.id}
@@ -114,7 +114,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
 
                     {matchingProjects.length > 0 ? (
                         <div className="flex flex-col gap-1">
-                            <p className="text-muted-foreground px-2 text-[11px] font-semibold uppercase">Projects</p>
+                            <p className="text-muted-foreground px-2 text-xs font-semibold">Projects</p>
                             {matchingProjects.map((prj) => (
                                 <button
                                     key={prj.id}
@@ -136,7 +136,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
 
                     {matchingServers.length > 0 ? (
                         <div className="flex flex-col gap-1">
-                            <p className="text-muted-foreground px-2 text-[11px] font-semibold uppercase">Servers</p>
+                            <p className="text-muted-foreground px-2 text-xs font-semibold">Servers</p>
                             {matchingServers.map((srv) => (
                                 <button
                                     key={srv.id}
@@ -158,7 +158,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
 
                     {matchingModules.length > 0 ? (
                         <div className="flex flex-col gap-1">
-                            <p className="text-muted-foreground px-2 text-[11px] font-semibold uppercase">Navigation</p>
+                            <p className="text-muted-foreground px-2 text-xs font-semibold">Navigation</p>
                             {matchingModules.map((mod) => (
                                 <button
                                     key={mod.path}

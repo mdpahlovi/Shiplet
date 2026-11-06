@@ -46,7 +46,11 @@ function ServerDetailPage() {
         refetchInterval: 5000,
     })
 
-    const { data: validation, refetch: runValidation, isFetching: isValidating } = useQuery({
+    const {
+        data: validation,
+        refetch: runValidation,
+        isFetching: isValidating,
+    } = useQuery({
         queryKey: ['server-validate', serverId],
         queryFn: () => api.servers.validate(serverId),
     })
@@ -148,7 +152,7 @@ function ServerDetailPage() {
                 <Card className="lg:col-span-2">
                     <CardHeader>
                         <div>
-                            <CardTitle className="text-base font-semibold">Telemetry History</CardTitle>
+                            <CardTitle>Telemetry History</CardTitle>
                             <CardDescription>CPU and Memory utilization over time</CardDescription>
                         </div>
                         <CardAction>
@@ -173,15 +177,15 @@ function ServerDetailPage() {
                         <div>
                             <div className="mb-2 flex items-center justify-between text-xs">
                                 <span className="text-muted-foreground font-medium">CPU %</span>
-                                <span className="font-mono">{server.metrics.cpu}% current</span>
+                                <span className="tabular-nums">{server.metrics.cpu}% current</span>
                             </div>
-                            <div className="flex h-28 items-end gap-1 rounded-xl bg-muted/40 p-3">
+                            <div className="bg-muted/40 flex h-28 items-end gap-1 rounded-xl p-3">
                                 {sampled.map((pt, idx) => (
                                     <div
                                         key={idx}
                                         style={{ height: `${Math.max(6, pt.cpu)}%` }}
-                                        title={`${pt.ts.slice(11, 16)} — ${pt.cpu}% CPU`}
-                                        className="bg-primary/80 hover:bg-primary flex-1 rounded-t-xs transition-all"
+                                        title={`${pt.ts.slice(11, 16)}: ${pt.cpu}% CPU`}
+                                        className="bg-primary/80 hover:bg-primary flex-1 rounded-t-xs transition-colors"
                                     />
                                 ))}
                             </div>
@@ -190,15 +194,15 @@ function ServerDetailPage() {
                         <div>
                             <div className="mb-2 flex items-center justify-between text-xs">
                                 <span className="text-muted-foreground font-medium">Memory %</span>
-                                <span className="font-mono">{server.metrics.memory}% current</span>
+                                <span className="tabular-nums">{server.metrics.memory}% current</span>
                             </div>
-                            <div className="flex h-28 items-end gap-1 rounded-xl bg-muted/40 p-3">
+                            <div className="bg-muted/40 flex h-28 items-end gap-1 rounded-xl p-3">
                                 {sampled.map((pt, idx) => (
                                     <div
                                         key={idx}
                                         style={{ height: `${Math.max(6, pt.memory)}%` }}
-                                        title={`${pt.ts.slice(11, 16)} — ${pt.memory}% RAM`}
-                                        className="bg-sky-500/80 hover:bg-sky-500 flex-1 rounded-t-xs transition-all"
+                                        title={`${pt.ts.slice(11, 16)}: ${pt.memory}% RAM`}
+                                        className="bg-primary/60 hover:bg-primary flex-1 rounded-t-xs transition-colors"
                                     />
                                 ))}
                             </div>
@@ -208,7 +212,7 @@ function ServerDetailPage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-base font-semibold">Node Diagnostics</CardTitle>
+                        <CardTitle>Node Diagnostics</CardTitle>
                         <CardDescription>SSH, Docker daemon & Traefik status</CardDescription>
                     </CardHeader>
                     <CardContent className="gap-2.5">
@@ -236,14 +240,14 @@ function ServerDetailPage() {
             {/* Hosted services on this server */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-base font-semibold">Workloads on {server.name}</CardTitle>
+                    <CardTitle>Workloads on {server.name}</CardTitle>
                     <CardDescription>{server.services.length} services scheduled on this node</CardDescription>
                 </CardHeader>
                 <CardContent>
                     {server.services.length === 0 ? (
-                        <p className="text-muted-foreground py-6 text-center text-xs">No services currently deployed to this server.</p>
+                        <p className="text-muted-foreground py-3 text-center text-xs">No services currently deployed to this server.</p>
                     ) : (
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                             {server.services.map((svc) => (
                                 <Link
                                     key={svc.id}

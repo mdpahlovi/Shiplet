@@ -12,15 +12,7 @@ import { useEffect, useState } from 'react'
 import { CloseCircle, Rocket2, TerminalSquare } from 'reicon-react'
 import { LogViewer } from './log-viewer'
 
-export function DeploymentsPanel({
-    serviceId,
-    onDeploy,
-    isDeploying,
-}: {
-    serviceId: string
-    onDeploy: () => void
-    isDeploying?: boolean
-}) {
+export function DeploymentsPanel({ serviceId, onDeploy, isDeploying }: { serviceId: string; onDeploy: () => void; isDeploying?: boolean }) {
     const queryClient = useQueryClient()
     const [selectedId, setSelectedId] = useState<string | null>(null)
 
@@ -40,7 +32,7 @@ export function DeploymentsPanel({
 
     const { data: detail } = useQuery({
         queryKey: ['deployment', activeId],
-        queryFn: () => api.deployments.get(activeId!),
+        queryFn: () => api.deployments.get(activeId),
         enabled: Boolean(activeId),
         refetchInterval: (query) => {
             const st = query.state.data?.status
@@ -63,7 +55,7 @@ export function DeploymentsPanel({
             <Card className="lg:col-span-5">
                 <CardHeader>
                     <div>
-                        <CardTitle className="text-base font-semibold">Deployment History</CardTitle>
+                        <CardTitle>Deployment History</CardTitle>
                         <CardDescription>{deployments.length} total builds</CardDescription>
                     </div>
                     <CardAction>
@@ -102,9 +94,7 @@ export function DeploymentsPanel({
                                         onClick={() => setSelectedId(dep.id)}
                                         className={cn(
                                             'flex flex-col gap-2 rounded-xl border p-3 text-left transition-colors',
-                                            isSelected
-                                                ? 'border-primary bg-primary/5'
-                                                : 'border-border bg-muted/30 hover:bg-muted/60',
+                                            isSelected ? 'border-primary bg-primary/5' : 'border-border bg-muted/30 hover:bg-muted/60',
                                         )}
                                     >
                                         <div className="flex items-start justify-between gap-2">
@@ -144,8 +134,8 @@ export function DeploymentsPanel({
                                     <TerminalSquare size={18} className="text-primary" />
                                     <div>
                                         <CardTitle className="text-sm font-semibold">{detail.title}</CardTitle>
-                                        <CardDescription className="font-mono text-xs">
-                                            ID: {detail.id} ·Duration: {formatDuration(detail.startedAt, detail.finishedAt)}
+                                        <CardDescription className="text-xs tabular-nums">
+                                            ID: <code>{detail.id}</code>, Duration: {formatDuration(detail.startedAt, detail.finishedAt)}
                                         </CardDescription>
                                     </div>
                                 </div>

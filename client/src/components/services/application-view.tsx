@@ -137,10 +137,7 @@ export function ApplicationView({
         const pub = Number(newPubPort)
         const target = Number(newTargetPort)
         if (!pub || !target) return
-        setPorts((prev) => [
-            ...prev,
-            { id: `prt_${Date.now()}`, published: pub, target, protocol: 'tcp' },
-        ])
+        setPorts((prev) => [...prev, { id: `prt_${Date.now()}`, published: pub, target, protocol: 'tcp' }])
         setNewPubPort('')
         setNewTargetPort('')
     }
@@ -181,7 +178,7 @@ export function ApplicationView({
                         <div className="grid gap-4 lg:grid-cols-2">
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="text-base font-semibold">Source & Repository</CardTitle>
+                                    <CardTitle>Source & Repository</CardTitle>
                                     <CardDescription>Configure where Shiplet pulls your application source or image.</CardDescription>
                                 </CardHeader>
                                 <CardContent>
@@ -193,7 +190,7 @@ export function ApplicationView({
                                             </Field>
                                             <Field>
                                                 <FieldLabel>Source Provider</FieldLabel>
-                                                <Select value={sourceType} onValueChange={(v) => v && setSourceType(v as SourceType)}>
+                                                <Select value={sourceType} onValueChange={(v) => v && setSourceType(v)}>
                                                     <SelectTrigger>
                                                         <SelectValue />
                                                     </SelectTrigger>
@@ -281,10 +278,8 @@ export function ApplicationView({
 
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="text-base font-semibold">Build Configuration</CardTitle>
-                                    <CardDescription>
-                                        Choose how your source code is packaged into an OCI container image.
-                                    </CardDescription>
+                                    <CardTitle>Build Configuration</CardTitle>
+                                    <CardDescription>Choose how your source code is packaged into an OCI container image.</CardDescription>
                                 </CardHeader>
                                 <CardContent>
                                     <FieldGroup>
@@ -292,7 +287,7 @@ export function ApplicationView({
                                             <FieldLabel>Build Pack</FieldLabel>
                                             <Select
                                                 value={buildType}
-                                                onValueChange={(v) => v && setBuildType(v as BuildType)}
+                                                onValueChange={(v) => v && setBuildType(v)}
                                                 disabled={sourceType === 'docker'}
                                             >
                                                 <SelectTrigger>
@@ -411,7 +406,7 @@ export function ApplicationView({
                         <form onSubmit={handleSaveAdvanced}>
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="text-base font-semibold">Resources, Scaling & Ports</CardTitle>
+                                    <CardTitle>Resources, Scaling & Ports</CardTitle>
                                     <CardDescription>
                                         Configure container CPU/Memory limits, horizontal replicas and host port bindings.
                                     </CardDescription>
@@ -471,7 +466,10 @@ export function ApplicationView({
                                                 </p>
                                             </div>
                                             {ports.map((p) => (
-                                                <div key={p.id} className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-xs">
+                                                <div
+                                                    key={p.id}
+                                                    className="bg-muted/50 flex items-center justify-between rounded-lg px-3 py-2 text-xs"
+                                                >
                                                     <span className="font-mono">
                                                         0.0.0.0:{p.published} → {p.target}/{p.protocol}
                                                     </span>
@@ -523,7 +521,8 @@ export function ApplicationView({
                                 <div>
                                     <CardTitle className="text-destructive text-base font-semibold">Danger Zone</CardTitle>
                                     <CardDescription>
-                                        Deleting this application stops all running containers, removes Traefik routes and purges build logs.
+                                        Deleting this application stops all running containers, removes Traefik routes and purges build
+                                        logs.
                                     </CardDescription>
                                 </div>
                                 <CardAction>
@@ -543,8 +542,8 @@ export function ApplicationView({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete {service.name}?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This action cannot be undone. Container <code className="font-mono">{service.appName}</code> and all
-                            associated deployments will be permanently deleted.
+                            This action cannot be undone. Container <code className="font-mono">{service.appName}</code> and all associated
+                            deployments will be permanently deleted.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

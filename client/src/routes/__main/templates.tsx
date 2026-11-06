@@ -117,14 +117,14 @@ function TemplatesPage() {
             />
 
             <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-                <div className="bg-card flex flex-wrap items-center gap-1 rounded-2xl p-1">
+                <div className="bg-card flex w-max flex-wrap items-center gap-1 rounded-full p-1">
                     {CATEGORIES.map((cat) => (
                         <button
                             key={cat.value}
                             type="button"
                             onClick={() => setCategory(cat.value)}
                             className={cn(
-                                'flex h-8 items-center rounded-xl px-3.5 text-xs font-semibold transition-colors',
+                                'flex h-8 items-center rounded-full px-4 text-sm font-semibold transition-colors',
                                 category === cat.value
                                     ? 'bg-primary text-primary-foreground shadow-xs'
                                     : 'text-muted-foreground hover:text-foreground',
@@ -139,11 +139,10 @@ function TemplatesPage() {
                     <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
                     <Input
                         type="search"
-                        size="sm"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search 16+ open-source apps..."
-                        className="bg-card pl-9"
+                        className="bg-card pl-10"
                     />
                 </div>
             </div>
@@ -165,18 +164,18 @@ function TemplatesPage() {
             ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {filtered.map((tpl) => (
-                        <Card key={tpl.id} className="justify-between transition-shadow hover:shadow-sm">
+                        <Card key={tpl.id} className="transition-shadow hover:shadow-sm">
                             <CardHeader>
-                                <div className="flex items-start gap-3">
+                                <div className="flex items-center gap-3">
                                     <div
                                         style={{ backgroundColor: tpl.accent }}
-                                        className="flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white shadow-xs"
+                                        className="flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-xs"
                                     >
                                         {tpl.initials}
                                     </div>
                                     <div className="min-w-0">
-                                        <CardTitle className="truncate text-base font-semibold">{tpl.name}</CardTitle>
-                                        <CardDescription className="font-mono text-xs">v{tpl.version}</CardDescription>
+                                        <CardTitle className="truncate">{tpl.name}</CardTitle>
+                                        <CardDescription className="tabular-nums">v{tpl.version}</CardDescription>
                                     </div>
                                 </div>
                                 <CardAction>
@@ -186,9 +185,9 @@ function TemplatesPage() {
                                 </CardAction>
                             </CardHeader>
 
-                            <CardContent className="gap-3">
-                                <p className="text-muted-foreground text-xs leading-relaxed">{tpl.description}</p>
-                                <div className="flex flex-wrap gap-1">
+                            <CardContent className="flex-1 gap-3">
+                                <p className="text-muted-foreground -mt-1 line-clamp-2 text-sm">{tpl.description}</p>
+                                <div className="flex flex-wrap gap-1.5">
                                     {tpl.tags.map((t) => (
                                         <Badge key={t} variant="secondary" className="text-[11px]">
                                             {t}
@@ -222,9 +221,7 @@ function TemplatesPage() {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Deploy {deployingTemplate?.name}</DialogTitle>
-                        <DialogDescription>
-                            Provisions a ready-to-run Docker Compose stack with persistent volumes.
-                        </DialogDescription>
+                        <DialogDescription>Provisions a ready-to-run Docker Compose stack with persistent volumes.</DialogDescription>
                     </DialogHeader>
                     <form
                         onSubmit={(e) => {
@@ -236,12 +233,7 @@ function TemplatesPage() {
                         <FieldGroup>
                             <Field>
                                 <FieldLabel htmlFor="tpl-svc-name">Service Name</FieldLabel>
-                                <Input
-                                    id="tpl-svc-name"
-                                    value={customName}
-                                    onChange={(e) => setCustomName(e.target.value)}
-                                    required
-                                />
+                                <Input id="tpl-svc-name" value={customName} onChange={(e) => setCustomName(e.target.value)} required />
                             </Field>
 
                             <Field>
