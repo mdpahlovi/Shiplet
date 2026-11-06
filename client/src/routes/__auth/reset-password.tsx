@@ -1,7 +1,10 @@
 import { AuthShell } from '@/components/auth/auth-shell'
 import { useAppForm } from '@/components/form/form-context'
 import { Button } from '@/components/ui/button'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { toast } from '@/components/ui/toast'
+import { auth } from '@/lib/auth'
+import { DEMO_EMAIL } from '@/lib/mock'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Lock, ShieldAlert } from 'reicon-react'
 import { z } from 'zod'
 
@@ -21,6 +24,7 @@ const resetSchema = z
 
 const searchSchema = z.object({
     token: z.string().optional(),
+    email: z.string().optional(),
     error: z.string().optional(),
 })
 
@@ -35,7 +39,8 @@ export const Route = createFileRoute('/__auth/reset-password')({
 })
 
 function ResetPasswordPage() {
-    const { token, error } = Route.useSearch()
+    const navigate = useNavigate()
+    const { token, email, error } = Route.useSearch()
 
     const errorMessage = error ? (ERROR_MESSAGES[error] ?? 'This password reset link is invalid.') : null
     const isInvalid = !token || !!errorMessage
@@ -46,18 +51,25 @@ function ResetPasswordPage() {
             onSubmit: resetSchema,
         },
         onSubmit: async ({ value }) => {
-            // TODO: wire up api to reset-password
-            console.log('reset password', value, token)
+            if (!token) return
+            const { error: resetError } = await auth.emailOtp.resetPassword({
+                email: email || DEMO_EMAIL,
+                otp: token,
+                password: value.password,
+            })
+            if (resetError) return
+
+            toast.add({
+                type: 'success',
+                title: 'Password updated',
+                description: 'Sign in with your new password.',
+            })
+            await navigate({ to: '/signin' })
         },
     })
 
     return (
-        <AuthShell
-            title="Create New Password"
-            subtitle="You have to create a new password after forget"
-            image="/images/auth/ResetPassword.jpg"
-            imageAlt="Friends enjoying a meal together at a restaurant"
-        >
+        <AuthShell title="Create New Password" subtitle="Choose a strong password for your Shiplet account">
             {isInvalid ? (
                 <InvalidLinkState message={errorMessage ?? 'Missing reset token. Please request a new link.'} />
             ) : (
@@ -104,7 +116,7 @@ function ResetPasswordPage() {
 
 function InvalidLinkState({ message }: { message: string }) {
     return (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
             <div className="border-destructive/30 bg-destructive/5 flex items-start gap-3 rounded-lg border p-4">
                 <div className="bg-destructive/10 text-destructive flex size-9 shrink-0 items-center justify-center rounded-md">
                     <ShieldAlert size={16} />

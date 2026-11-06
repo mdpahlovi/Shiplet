@@ -2,12 +2,32 @@ export const MODULES = {
     dashboard: {
         path: '/',
         title: 'Dashboard',
-        description: 'Overview of platform activity and key metrics.',
+        description: 'Overview of platform activity, servers and deployments.',
+    },
+    projects: {
+        path: '/projects',
+        title: 'Projects',
+        description: 'Group applications, databases and compose stacks.',
+    },
+    deployments: {
+        path: '/deployments',
+        title: 'Deployments',
+        description: 'Real-time deployment history and build logs across all services.',
+    },
+    servers: {
+        path: '/servers',
+        title: 'Servers',
+        description: 'Manage local and remote Docker nodes and monitor resources.',
+    },
+    templates: {
+        path: '/templates',
+        title: 'Templates',
+        description: 'One-click open-source applications and stacks.',
     },
     settings: {
         path: '/settings',
         title: 'Settings',
-        description: 'Manage your account & apps',
+        description: 'Manage your account, credentials, Git providers and backups.',
     },
 } as const
 

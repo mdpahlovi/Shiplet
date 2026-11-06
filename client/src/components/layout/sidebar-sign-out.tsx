@@ -8,6 +8,9 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { toast } from '@/components/ui/toast'
+import { auth, SessionKey } from '@/lib/auth'
+import { queryClient } from '@/lib/query-client'
 import { useNavigate } from '@tanstack/react-router'
 import { useState, useTransition } from 'react'
 import { Logout6 } from 'reicon-react'
@@ -45,7 +48,13 @@ export function SidebarSignOut() {
                             variant="destructive"
                             onClick={() =>
                                 startTransition(async () => {
-                                    navigate({ to: '/signin' })
+                                    await auth.signOut()
+                                    queryClient.setQueryData(SessionKey, null)
+                                    toast.add({
+                                        type: 'info',
+                                        title: 'Signed out',
+                                    })
+                                    await navigate({ to: '/signin' })
                                 })
                             }
                             disabled={isPending}

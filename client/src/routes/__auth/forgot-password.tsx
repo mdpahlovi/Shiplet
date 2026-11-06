@@ -1,6 +1,8 @@
 import { AuthShell } from '@/components/auth/auth-shell'
 import { useAppForm } from '@/components/form/form-context'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { toast } from '@/components/ui/toast'
+import { auth } from '@/lib/auth'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Envelope } from 'reicon-react'
 import { z } from 'zod'
 
@@ -13,23 +15,36 @@ export const Route = createFileRoute('/__auth/forgot-password')({
 })
 
 function ForgotPasswordPage() {
+    const navigate = useNavigate()
+
     const form = useAppForm({
         defaultValues: { email: '' },
         validators: {
             onSubmit: forgotSchema,
         },
         onSubmit: async ({ value }) => {
-            // TODO: wire up api to forgot-password
-            console.log('forgot password', value)
+            const { error } = await auth.emailOtp.sendVerificationOtp({
+                email: value.email,
+                type: 'forget-password',
+            })
+            if (error) return
+
+            toast.add({
+                type: 'success',
+                title: 'Verification code sent',
+                description: `We sent a 6-digit code to ${value.email}.`,
+            })
+            await navigate({
+                to: '/verification',
+                search: { user: value.email, type: 'reset' },
+            })
         },
     })
 
     return (
         <AuthShell
             title="Forgot Password"
-            subtitle="Provide email address which you used to create account"
-            image="/images/auth/ForgetPassword.jpg"
-            imageAlt="A chef cooking with an open flame"
+            subtitle="Provide the email address associated with your Shiplet account"
             footer={
                 <Link
                     to="/signin"
@@ -46,7 +61,7 @@ function ForgotPasswordPage() {
                     e.stopPropagation()
                     void form.handleSubmit()
                 }}
-                className="space-y-6"
+                className="flex flex-col gap-6"
             >
                 <form.AppField name="email">
                     {(field) => <field.FormInput size="lg" type="email" label="Email" placeholder="Enter your email" prefix={Envelope} />}

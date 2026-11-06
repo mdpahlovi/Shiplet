@@ -1,7 +1,13 @@
 import { AuthShell } from '@/components/auth/auth-shell'
 import { useAppForm } from '@/components/form/form-context'
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { Envelope, Lock } from 'reicon-react'
+import { Button } from '@/components/ui/button'
+import { toast } from '@/components/ui/toast'
+import { isMockMode } from '@/lib/api'
+import { auth, getSessionQuery, SessionKey } from '@/lib/auth'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/mock'
+import { queryClient } from '@/lib/query-client'
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
+import { Envelope, Key, Lock } from 'reicon-react'
 import { z } from 'zod'
 
 const signInSchema = z.object({
@@ -17,35 +23,55 @@ export const Route = createFileRoute('/__auth/signin')({
     validateSearch: (search: Record<string, unknown>): SignInSearch => ({
         next: typeof search.next === 'string' ? search.next : undefined,
     }),
+    beforeLoad: async () => {
+        const session = await getSessionQuery().catch(() => null)
+        if (session?.user) {
+            throw redirect({ to: '/' })
+        }
+    },
     component: SignInPage,
 })
 
 function SignInPage() {
+    const navigate = useNavigate()
+    const { next } = Route.useSearch()
+
     const form = useAppForm({
-        defaultValues: { email: '', password: '' },
+        defaultValues: { email: isMockMode ? DEMO_EMAIL : '', password: isMockMode ? DEMO_PASSWORD : '' },
         validators: {
             onSubmit: signInSchema,
         },
         onSubmit: async ({ value }) => {
-            // TODO: wire up api to signIn
-            console.log('sign in', value)
+            const { error } = await auth.signIn.email({
+                email: value.email,
+                password: value.password,
+            })
+            if (error) return
+
+            await queryClient.invalidateQueries({ queryKey: SessionKey })
+            toast.add({
+                type: 'success',
+                title: 'Welcome back',
+                description: 'Signed in to your Shiplet instance.',
+            })
+            await navigate({ to: next || '/' })
         },
     })
 
+    function fillDemoCredentials() {
+        form.setFieldValue('email', DEMO_EMAIL)
+        form.setFieldValue('password', DEMO_PASSWORD)
+    }
+
     return (
-        <AuthShell
-            title="Sign In"
-            subtitle="Access your account with correct information"
-            image="/images/auth/Signin.jpg"
-            imageAlt="A customer being served at a restaurant"
-        >
+        <AuthShell title="Sign In" subtitle="Access your self-hosted Shiplet instance">
             <form
                 onSubmit={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
                     void form.handleSubmit()
                 }}
-                className="space-y-4"
+                className="flex flex-col gap-4"
             >
                 <form.AppField name="email">
                     {(field) => <field.FormInput size="lg" type="email" label="Email" placeholder="Enter your email" prefix={Envelope} />}
@@ -66,6 +92,21 @@ function SignInPage() {
                 <form.AppForm>
                     <form.FormSubmit size="lg" className="w-full" label="Sign In" />
                 </form.AppForm>
+
+                {isMockMode ? (
+                    <div className="bg-muted/70 border-border flex items-center justify-between gap-3 rounded-xl border p-3 text-xs">
+                        <div className="min-w-0">
+                            <p className="text-foreground font-medium">Demo instance credentials</p>
+                            <p className="text-muted-foreground truncate font-mono">
+                                {DEMO_EMAIL} / {DEMO_PASSWORD}
+                            </p>
+                        </div>
+                        <Button type="button" variant="outline" size="xs" onClick={fillDemoCredentials}>
+                            <Key data-icon="inline-start" />
+                            Autofill
+                        </Button>
+                    </div>
+                ) : null}
             </form>
         </AuthShell>
     )

@@ -1,5 +1,7 @@
 import { useAppForm } from '@/components/form/form-context'
 import { Card, CardContent } from '@/components/ui/card'
+import { toast } from '@/components/ui/toast'
+import { auth } from '@/lib/auth'
 import { Lock } from 'reicon-react'
 import { z } from 'zod'
 
@@ -25,8 +27,19 @@ export function SecurityForm() {
             onSubmit: securitySchema,
         },
         onSubmit: async ({ value }) => {
-            // TODO: wire up api to change password
-            console.log('change password', value)
+            const { error } = await auth.changePassword({
+                currentPassword: value.currentPassword,
+                newPassword: value.newPassword,
+                revokeOtherSessions: false,
+            })
+            if (error) return
+
+            form.reset()
+            toast.add({
+                type: 'success',
+                title: 'Password changed',
+                description: 'Your account password has been updated.',
+            })
         },
     })
 

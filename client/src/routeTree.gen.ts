@@ -15,7 +15,11 @@ import { Route as _authResetPasswordRouteImport } from './routes/__auth/reset-pa
 import { Route as _authSigninRouteImport } from './routes/__auth/signin'
 import { Route as _authVerificationRouteImport } from './routes/__auth/verification'
 import { Route as _mainIndexRouteImport } from './routes/__main/index'
+import { Route as _mainDeploymentsRouteImport } from './routes/__main/deployments'
 import { Route as _mainSettingsRouteImport } from './routes/__main/settings'
+import { Route as _mainTemplatesRouteImport } from './routes/__main/templates'
+import { Route as _mainProjectsIndexRouteImport } from './routes/__main/projects/index'
+import { Route as _mainServersIndexRouteImport } from './routes/__main/servers/index'
 
 const _mainRouteRoute = _mainRouteRouteImport.update({
   id: '/__main',
@@ -46,9 +50,29 @@ const _mainIndexRoute = _mainIndexRouteImport.update({
   path: '/',
   getParentRoute: () => _mainRouteRoute,
 } as any)
+const _mainDeploymentsRoute = _mainDeploymentsRouteImport.update({
+  id: '/deployments',
+  path: '/deployments',
+  getParentRoute: () => _mainRouteRoute,
+} as any)
 const _mainSettingsRoute = _mainSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => _mainRouteRoute,
+} as any)
+const _mainTemplatesRoute = _mainTemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => _mainRouteRoute,
+} as any)
+const _mainProjectsIndexRoute = _mainProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => _mainRouteRoute,
+} as any)
+const _mainServersIndexRoute = _mainServersIndexRouteImport.update({
+  id: '/servers/',
+  path: '/servers/',
   getParentRoute: () => _mainRouteRoute,
 } as any)
 
@@ -58,15 +82,23 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof _authResetPasswordRoute
   '/signin': typeof _authSigninRoute
   '/verification': typeof _authVerificationRoute
+  '/deployments': typeof _mainDeploymentsRoute
   '/settings': typeof _mainSettingsRoute
+  '/templates': typeof _mainTemplatesRoute
+  '/projects/': typeof _mainProjectsIndexRoute
+  '/servers/': typeof _mainServersIndexRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof _authForgotPasswordRoute
   '/reset-password': typeof _authResetPasswordRoute
   '/signin': typeof _authSigninRoute
   '/verification': typeof _authVerificationRoute
+  '/deployments': typeof _mainDeploymentsRoute
   '/settings': typeof _mainSettingsRoute
+  '/templates': typeof _mainTemplatesRoute
   '/': typeof _mainIndexRoute
+  '/projects': typeof _mainProjectsIndexRoute
+  '/servers': typeof _mainServersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -75,8 +107,12 @@ export interface FileRoutesById {
   '/__auth/reset-password': typeof _authResetPasswordRoute
   '/__auth/signin': typeof _authSigninRoute
   '/__auth/verification': typeof _authVerificationRoute
+  '/__main/deployments': typeof _mainDeploymentsRoute
   '/__main/settings': typeof _mainSettingsRoute
+  '/__main/templates': typeof _mainTemplatesRoute
   '/__main/': typeof _mainIndexRoute
+  '/__main/projects/': typeof _mainProjectsIndexRoute
+  '/__main/servers/': typeof _mainServersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -86,15 +122,23 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signin'
     | '/verification'
+    | '/deployments'
     | '/settings'
+    | '/templates'
+    | '/projects/'
+    | '/servers/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
     | '/reset-password'
     | '/signin'
     | '/verification'
+    | '/deployments'
     | '/settings'
+    | '/templates'
     | '/'
+    | '/projects'
+    | '/servers'
   id:
     | '__root__'
     | '/__main'
@@ -102,8 +146,12 @@ export interface FileRouteTypes {
     | '/__auth/reset-password'
     | '/__auth/signin'
     | '/__auth/verification'
+    | '/__main/deployments'
     | '/__main/settings'
+    | '/__main/templates'
     | '/__main/'
+    | '/__main/projects/'
+    | '/__main/servers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,6 +206,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainIndexRouteImport
       parentRoute: typeof _mainRouteRoute
     }
+    '/__main/deployments': {
+      id: '/__main/deployments'
+      path: '/deployments'
+      fullPath: '/deployments'
+      preLoaderRoute: typeof _mainDeploymentsRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
     '/__main/settings': {
       id: '/__main/settings'
       path: '/settings'
@@ -165,17 +220,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainSettingsRouteImport
       parentRoute: typeof _mainRouteRoute
     }
+    '/__main/templates': {
+      id: '/__main/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof _mainTemplatesRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
+    '/__main/projects/': {
+      id: '/__main/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof _mainProjectsIndexRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
+    '/__main/servers/': {
+      id: '/__main/servers/'
+      path: '/servers'
+      fullPath: '/servers/'
+      preLoaderRoute: typeof _mainServersIndexRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
   }
 }
 
 interface _mainRouteRouteChildren {
+  _mainDeploymentsRoute: typeof _mainDeploymentsRoute
   _mainSettingsRoute: typeof _mainSettingsRoute
+  _mainTemplatesRoute: typeof _mainTemplatesRoute
   _mainIndexRoute: typeof _mainIndexRoute
+  _mainProjectsIndexRoute: typeof _mainProjectsIndexRoute
+  _mainServersIndexRoute: typeof _mainServersIndexRoute
 }
 
 const _mainRouteRouteChildren: _mainRouteRouteChildren = {
+  _mainDeploymentsRoute: _mainDeploymentsRoute,
   _mainSettingsRoute: _mainSettingsRoute,
+  _mainTemplatesRoute: _mainTemplatesRoute,
   _mainIndexRoute: _mainIndexRoute,
+  _mainProjectsIndexRoute: _mainProjectsIndexRoute,
+  _mainServersIndexRoute: _mainServersIndexRoute,
 }
 
 const _mainRouteRouteWithChildren = _mainRouteRoute._addFileChildren(

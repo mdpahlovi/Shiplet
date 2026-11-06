@@ -3,7 +3,11 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { InputOTP, InputOTPSlot } from '@/components/ui/input-otp'
 import { Spinner } from '@/components/ui/spinner'
-import { createFileRoute } from '@tanstack/react-router'
+import { toast } from '@/components/ui/toast'
+import { isMockMode } from '@/lib/api'
+import { auth } from '@/lib/auth'
+import { DEMO_OTP } from '@/lib/mock'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, useTransition } from 'react'
 import { z } from 'zod'
 
@@ -25,6 +29,7 @@ export const Route = createFileRoute('/__auth/verification')({
 })
 
 function VerificationPage() {
+    const navigate = useNavigate()
     const { user, type } = Route.useSearch()
     const [isPending, startTransition] = useTransition()
     const [countdown, setCountdown] = useState(0)
@@ -52,32 +57,58 @@ function VerificationPage() {
     function handleVerify(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
         if (!canSubmit) return
-        startTransition(() => {
-            // TODO: wire up api to verify-otp
-            console.log('verify otp', { user, type, otp })
+        startTransition(async () => {
+            if (type === 'reset') {
+                const { error } = await auth.emailOtp.checkVerificationOtp({
+                    email: user,
+                    type: 'forget-password',
+                    otp,
+                })
+                if (error) return
+                await navigate({
+                    to: '/reset-password',
+                    search: { token: otp, email: user },
+                })
+            } else {
+                const { error } = await auth.emailOtp.verifyEmail({
+                    email: user,
+                    otp,
+                })
+                if (error) return
+                toast.add({
+                    type: 'success',
+                    title: 'Email verified',
+                    description: 'You can now sign in to your account.',
+                })
+                await navigate({ to: '/signin' })
+            }
         })
     }
 
-    function handleResend() {
+    async function handleResend() {
         if (isCoolingDown || isPending) return
-        // TODO: wire up api to resend-otp
-        startCooldown()
+        const { error } = await auth.emailOtp.sendVerificationOtp({
+            email: user,
+            type: type === 'reset' ? 'forget-password' : 'email-verification',
+        })
+        if (!error) {
+            toast.add({
+                type: 'info',
+                title: 'Code resent',
+                description: `Sent a new verification code to ${user}.`,
+            })
+            startCooldown()
+        }
     }
 
     function startCooldown() {
         setCountdown(RESEND_COOLDOWN_SECONDS)
-        const expiresAt = Date.now() + RESEND_COOLDOWN_SECONDS * 1000
-        sessionStorage.setItem(cooldownKey(user, type), String(expiresAt))
+        sessionStorage.setItem(cooldownKey(user, type), String(Date.now() + RESEND_COOLDOWN_SECONDS * 1000))
     }
 
     return (
-        <AuthShell
-            title="Verify Email"
-            subtitle="We've sent 6 digits code on your email"
-            image="/images/auth/VerifyEmail.jpg"
-            imageAlt="A spread of dishes on a dining table"
-        >
-            <form onSubmit={handleVerify} className="space-y-4">
+        <AuthShell title="Verify Account" subtitle={`Enter the 6-digit verification code sent to ${user}`}>
+            <form onSubmit={handleVerify} className="flex flex-col gap-4">
                 <Field>
                     <FieldLabel htmlFor="otp">Verify OTP</FieldLabel>
                     <InputOTP id="otp" value={otp} onChange={setOtp} maxLength={OTP_LENGTH}>
@@ -90,7 +121,18 @@ function VerificationPage() {
                     </InputOTP>
                 </Field>
 
-                <div className="flex justify-end">
+                <div className="flex items-center justify-between text-sm">
+                    {isMockMode ? (
+                        <button
+                            type="button"
+                            onClick={() => setOtp(DEMO_OTP)}
+                            className="text-muted-foreground hover:text-foreground font-mono text-xs underline-offset-4 hover:underline"
+                        >
+                            Demo code: {DEMO_OTP} (click to fill)
+                        </button>
+                    ) : (
+                        <span />
+                    )}
                     <button
                         type="button"
                         onClick={handleResend}
