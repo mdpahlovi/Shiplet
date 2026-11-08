@@ -1,0 +1,17 @@
+{
+    "name": "shiplet",
+    "version": "1.0.50",
+    "scripts": {
+        "test": "echo \"Error: no test specified\" && exit 1",
+        "dev": "bun run --watch src/index.ts"
+    },
+    "dependencies": {
+        "drizzle-orm": "^0.45.4",
+        "drizzle-typebox": "^0.3.3",
+        "elysia": "latest"
+    },
+    "devDependencies": {
+        "bun-types": "latest"
+    },
+    "module": "src/index.js"
+}
