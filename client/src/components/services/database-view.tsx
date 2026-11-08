@@ -144,21 +144,21 @@ export function DatabaseView({
 
     return (
         <>
-            <Tabs value={tab} onValueChange={setTab} className="gap-4">
-                <TabsList className="bg-card h-11 flex-wrap justify-start gap-1 rounded-xl p-1">
-                    <TabsTrigger value="connection" className="rounded-lg px-3.5">
+            <Tabs value={tab} onValueChange={setTab}>
+                <TabsList>
+                    <TabsTrigger value="connection">
                         <DatabaseIcon />
                         Credentials & Network
                     </TabsTrigger>
-                    <TabsTrigger value="backups" className="rounded-lg px-3.5">
+                    <TabsTrigger value="backups">
                         <ShieldCheck />
                         Backups ({backups.length})
                     </TabsTrigger>
-                    <TabsTrigger value="logs" className="rounded-lg px-3.5">
+                    <TabsTrigger value="logs">
                         <TerminalSquare />
                         Logs
                     </TabsTrigger>
-                    <TabsTrigger value="advanced" className="rounded-lg px-3.5">
+                    <TabsTrigger value="advanced">
                         <Setting2 />
                         Advanced
                     </TabsTrigger>

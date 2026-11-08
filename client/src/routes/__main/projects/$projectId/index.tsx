@@ -253,7 +253,7 @@ function ProjectDetailPage() {
                             type="button"
                             onClick={() => setKindFilter(item.value)}
                             className={cn(
-                                'flex h-8 items-center rounded-full px-4 text-sm font-semibold transition-colors',
+                                'flex h-8 items-center rounded-full px-4 text-sm font-medium transition-colors',
                                 kindFilter === item.value
                                     ? 'bg-primary text-primary-foreground shadow-xs'
                                     : 'text-muted-foreground hover:text-foreground',
