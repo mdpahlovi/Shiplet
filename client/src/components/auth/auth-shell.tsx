@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { useState } from 'react'
 import { CheckCircle, CloudCheck, CpuBolt, Database, Rocket2, Server, ShieldCheck } from 'reicon-react'
 
 type AuthShellProps = {
@@ -7,37 +6,21 @@ type AuthShellProps = {
     title: string
     subtitle?: ReactNode
     footer?: ReactNode
-    image?: string
-    imageAlt?: string
 }
 
-export function AuthShell({ children, title, subtitle, footer, image, imageAlt = '' }: AuthShellProps) {
-    const [imgError, setImgError] = useState(false)
-
+export function AuthShell({ children, title, subtitle, footer }: AuthShellProps) {
     return (
         <div className="bg-background flex min-h-screen flex-col lg:flex-row">
             {/* Brand showcase panel - desktop only */}
             <aside className="hidden lg:block lg:w-1/2">
-                <div className="bg-muted/60 border-border relative m-3 flex h-[calc(100vh-1.5rem)] flex-col justify-between overflow-hidden rounded-2xl border p-10">
-                    {image && !imgError ? (
-                        <img
-                            src={image}
-                            alt={imageAlt}
-                            onError={() => setImgError(true)}
-                            className="absolute inset-0 h-full w-full object-cover opacity-15"
-                        />
-                    ) : null}
-
-                    <div className="relative z-10 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <img src="/logo-light.png" alt="Shiplet" className="h-9 w-auto dark:hidden" />
-                            <img src="/logo-dark.png" alt="Shiplet" className="hidden h-9 w-auto dark:block" />
-                            <div>
-                                <p className="text-foreground text-lg font-bold tracking-tight">Shiplet</p>
-                                <p className="text-muted-foreground text-xs">Self-Hosted Deployment Platform</p>
-                            </div>
+                <div className="bg-muted/60 border-border relative m-3 flex h-[calc(100vh-1.5rem)] flex-col justify-between overflow-hidden rounded-2xl border p-8 pb-6">
+                    <div className="flex items-center justify-between">
+                        <div className="-m-4 flex w-40 items-center justify-center">
+                            <img src="/logo-light.png" alt="Shiplet" className="dark:hidden" />
+                            <img src="/logo-dark.png" alt="Shiplet" className="hidden dark:block" />
                         </div>
-                        <span className="bg-primary/10 text-primary rounded-full px-3 py-1 text-xs font-medium">Open Source PaaS</span>
+
+                        <span className="bg-primary/10 text-primary rounded-full px-3 py-1.5 text-xs font-medium">Open Source PaaS</span>
                     </div>
 
                     <div className="relative z-10 my-auto flex flex-col gap-6">
@@ -52,16 +35,8 @@ export function AuthShell({ children, title, subtitle, footer, image, imageAlt =
                         </div>
 
                         <div className="border-border flex flex-col gap-3 border-y py-4">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <span className="bg-success size-2.5 rounded-full" />
-                                    <code className="text-foreground font-mono text-xs font-semibold">hetzner-fsn1 · 49.12.88.201</code>
-                                </div>
-                                <span className="text-muted-foreground text-xs">Docker 27.3, Traefik v3</span>
-                            </div>
-
                             <div className="grid grid-cols-3 gap-2.5">
-                                <div className="flex items-center gap-2.5 py-1">
+                                <div className="flex items-center gap-2.5">
                                     <div className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-md">
                                         <Rocket2 size={16} />
                                     </div>
@@ -73,7 +48,7 @@ export function AuthShell({ children, title, subtitle, footer, image, imageAlt =
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-2.5 py-1">
+                                <div className="flex items-center gap-2.5">
                                     <div className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-md">
                                         <Database size={16} />
                                     </div>
@@ -85,7 +60,7 @@ export function AuthShell({ children, title, subtitle, footer, image, imageAlt =
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-2.5 py-1">
+                                <div className="flex items-center gap-2.5">
                                     <div className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-md">
                                         <Server size={16} />
                                     </div>
@@ -116,7 +91,7 @@ export function AuthShell({ children, title, subtitle, footer, image, imageAlt =
                     </div>
 
                     <div className="text-muted-foreground relative z-10 flex items-center justify-between text-xs">
-                        <span>Shiplet Engine v1.4 · Self-hosted</span>
+                        <span>Shiplet · Self-hosted</span>
                         <span>Built for developers & teams</span>
                     </div>
                 </div>

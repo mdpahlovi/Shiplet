@@ -3,7 +3,6 @@ import { useAppForm } from '@/components/form/form-context'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { auth } from '@/lib/auth'
-import { DEMO_EMAIL } from '@/lib/mock'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Lock, ShieldAlert } from 'reicon-react'
 import { z } from 'zod'
@@ -24,7 +23,6 @@ const resetSchema = z
 
 const searchSchema = z.object({
     token: z.string().optional(),
-    email: z.string().optional(),
     error: z.string().optional(),
 })
 
@@ -40,7 +38,7 @@ export const Route = createFileRoute('/__auth/reset-password')({
 
 function ResetPasswordPage() {
     const navigate = useNavigate()
-    const { token, email, error } = Route.useSearch()
+    const { token, error } = Route.useSearch()
 
     const errorMessage = error ? (ERROR_MESSAGES[error] ?? 'This password reset link is invalid.') : null
     const isInvalid = !token || !!errorMessage
@@ -52,19 +50,22 @@ function ResetPasswordPage() {
         },
         onSubmit: async ({ value }) => {
             if (!token) return
-            const { error: resetError } = await auth.emailOtp.resetPassword({
-                email: email || DEMO_EMAIL,
-                otp: token,
-                password: value.password,
-            })
-            if (resetError) return
-
-            toast.add({
-                type: 'success',
-                title: 'Password updated',
-                description: 'Sign in with your new password.',
-            })
-            await navigate({ to: '/signin' })
+            await auth.resetPassword(
+                {
+                    token,
+                    newPassword: value.password,
+                },
+                {
+                    onSuccess: () => {
+                        toast.add({
+                            type: 'success',
+                            title: 'Password updated',
+                            description: 'Sign in with your new password.',
+                        })
+                        navigate({ to: '/signin' })
+                    },
+                },
+            )
         },
     })
 
@@ -98,7 +99,7 @@ function ResetPasswordPage() {
                             <field.FormInput
                                 size="lg"
                                 type="password"
-                                label="Retype Password"
+                                label="Confirm Password"
                                 placeholder="Re-enter your password"
                                 prefix={Lock}
                             />

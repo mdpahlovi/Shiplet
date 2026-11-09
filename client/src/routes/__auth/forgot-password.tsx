@@ -23,21 +23,25 @@ function ForgotPasswordPage() {
             onSubmit: forgotSchema,
         },
         onSubmit: async ({ value }) => {
-            const { error } = await auth.emailOtp.sendVerificationOtp({
-                email: value.email,
-                type: 'forget-password',
-            })
-            if (error) return
-
-            toast.add({
-                type: 'success',
-                title: 'Verification code dispatched',
-                description: `Enter the 6-digit code emailed to ${value.email}.`,
-            })
-            await navigate({
-                to: '/verification',
-                search: { user: value.email, type: 'reset' },
-            })
+            await auth.requestPasswordReset(
+                {
+                    email: value.email,
+                    redirectTo: `${window.location.origin}/reset-password`,
+                },
+                {
+                    onSuccess: () => {
+                        toast.add({
+                            type: 'success',
+                            title: 'Password reset link sent',
+                            description: `We've sent a password reset link to ${value.email}.`,
+                        })
+                        navigate({
+                            to: '/verification',
+                            search: { user: value.email, type: 'reset' },
+                        })
+                    },
+                },
+            )
         },
     })
 
@@ -68,7 +72,7 @@ function ForgotPasswordPage() {
                 </form.AppField>
 
                 <form.AppForm>
-                    <form.FormSubmit size="lg" className="w-full" label="Get Code" />
+                    <form.FormSubmit size="lg" className="w-full" label="Send Reset Link" />
                 </form.AppForm>
             </form>
         </AuthShell>

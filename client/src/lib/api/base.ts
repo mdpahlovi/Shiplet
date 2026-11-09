@@ -1,7 +1,4 @@
-export const baseURL =
-    (import.meta.env.PUBLIC_APP_SERVER as string | undefined) ||
-    (import.meta.env.VITE_APP_SERVER as string | undefined) ||
-    'http://localhost:4000'
+export const baseURL = import.meta.env.VITE_APP_SERVER || 'http://localhost:4000'
 export const apiPrefix = '/api/v1'
 export const isMockMode = (import.meta.env.PUBLIC_API_MOCK as string | undefined) !== 'false'
 

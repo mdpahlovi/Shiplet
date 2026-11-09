@@ -1,9 +1,7 @@
 import { AppSidebar } from '@/components/layout/app-sidebar'
 import { CommandPalette } from '@/components/layout/command-palette'
 import { Header } from '@/components/layout/header'
-import { isMockMode } from '@/lib/api'
 import { auth, getSessionQuery, SessionKey } from '@/lib/auth'
-import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/mock'
 import { MODULE_KEYS, MODULES } from '@/lib/module'
 import { MODULE_ICONS } from '@/lib/module-icons'
 import { useQuery } from '@tanstack/react-query'
@@ -12,17 +10,21 @@ import { useState } from 'react'
 
 export const Route = createFileRoute('/__main')({
     beforeLoad: async ({ location }) => {
-        let session = await getSessionQuery().catch(() => null)
-        if (!session?.user && isMockMode && typeof sessionStorage !== 'undefined' && !sessionStorage.getItem('shiplet:signed-out')) {
-            await auth.signIn.email({ email: DEMO_EMAIL, password: DEMO_PASSWORD })
-            session = await getSessionQuery().catch(() => null)
-        }
+        const session = await getSessionQuery().catch(() => null)
+
         if (!session?.user) {
             throw redirect({
                 to: '/signin',
                 search: { next: location.href },
             })
         }
+        if (!session.user.emailVerified) {
+            throw redirect({
+                to: '/verification',
+                search: { user: session.user.email, type: 'signup' },
+            })
+        }
+
         return { user: session.user }
     },
     component: RouteComponent,

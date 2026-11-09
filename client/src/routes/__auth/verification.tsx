@@ -1,17 +1,15 @@
 import { AuthShell } from '@/components/auth/auth-shell'
 import { Button } from '@/components/ui/button'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { InputOTP, InputOTPSlot } from '@/components/ui/input-otp'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
-import { isMockMode } from '@/lib/api'
 import { auth } from '@/lib/auth'
-import { DEMO_OTP } from '@/lib/mock'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useState, useTransition } from 'react'
+import { ArrowLeft, Envelope } from 'reicon-react'
 import { z } from 'zod'
 
 const RESEND_COOLDOWN_SECONDS = 60
+
 function cooldownKey(email: string, type: 'signup' | 'reset') {
     return `Shiplet:resend:${type}:${email}`
 }
@@ -21,22 +19,17 @@ const verificationSearchSchema = z.object({
     type: z.enum(['signup', 'reset']),
 })
 
-const OTP_LENGTH = 6
-
 export const Route = createFileRoute('/__auth/verification')({
     validateSearch: verificationSearchSchema,
     component: VerificationPage,
 })
 
 function VerificationPage() {
-    const navigate = useNavigate()
     const { user, type } = Route.useSearch()
     const [isPending, startTransition] = useTransition()
     const [countdown, setCountdown] = useState(0)
-    const [otp, setOtp] = useState('')
 
     const isCoolingDown = countdown > 0
-    const canSubmit = otp.length === OTP_LENGTH && !isPending
 
     useEffect(() => {
         const key = cooldownKey(user, type)
@@ -54,99 +47,87 @@ function VerificationPage() {
         return () => clearTimeout(timer)
     }, [countdown])
 
-    function handleVerify(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault()
-        if (!canSubmit) return
-        startTransition(async () => {
-            if (type === 'reset') {
-                const { error } = await auth.emailOtp.checkVerificationOtp({
-                    email: user,
-                    type: 'forget-password',
-                    otp,
-                })
-                if (error) return
-                await navigate({
-                    to: '/reset-password',
-                    search: { token: otp, email: user },
-                })
-            } else {
-                const { error } = await auth.emailOtp.verifyEmail({
-                    email: user,
-                    otp,
-                })
-                if (error) return
-                toast.add({
-                    type: 'success',
-                    title: 'Email verified',
-                    description: 'You can now sign in to your account.',
-                })
-                await navigate({ to: '/signin' })
-            }
-        })
-    }
-
-    async function handleResend() {
-        if (isCoolingDown || isPending) return
-        const { error } = await auth.emailOtp.sendVerificationOtp({
-            email: user,
-            type: type === 'reset' ? 'forget-password' : 'email-verification',
-        })
-        if (!error) {
-            toast.add({
-                type: 'info',
-                title: 'Code re-issued',
-                description: `A new verification code was emailed to ${user}.`,
-            })
-            startCooldown()
-        }
-    }
-
     function startCooldown() {
         setCountdown(RESEND_COOLDOWN_SECONDS)
         sessionStorage.setItem(cooldownKey(user, type), String(Date.now() + RESEND_COOLDOWN_SECONDS * 1000))
     }
 
-    return (
-        <AuthShell title="Verify Account" subtitle={`Enter the 6-digit verification code sent to ${user}`}>
-            <form onSubmit={handleVerify} className="flex flex-col gap-4">
-                <Field>
-                    <FieldLabel htmlFor="otp">Verify OTP</FieldLabel>
-                    <InputOTP id="otp" value={otp} onChange={setOtp} maxLength={OTP_LENGTH}>
-                        <InputOTPSlot index={0} />
-                        <InputOTPSlot index={1} />
-                        <InputOTPSlot index={2} />
-                        <InputOTPSlot index={3} />
-                        <InputOTPSlot index={4} />
-                        <InputOTPSlot index={5} />
-                    </InputOTP>
-                </Field>
+    function handleResendEmail() {
+        if (isCoolingDown || isPending) return
+        startTransition(async () => {
+            const onSuccess = () => {
+                toast.add({
+                    type: 'success',
+                    title: 'Email sent',
+                    description: `A new ${type === 'reset' ? 'password reset' : 'verification'} link sent to ${user}.`,
+                })
+                startCooldown()
+            }
 
-                <div className="flex items-center justify-between text-sm">
-                    {isMockMode ? (
-                        <button
-                            type="button"
-                            onClick={() => setOtp(DEMO_OTP)}
-                            className="text-muted-foreground hover:text-foreground font-mono text-xs whitespace-nowrap underline-offset-4 hover:underline"
-                        >
-                            Fill demo OTP ({DEMO_OTP})
-                        </button>
-                    ) : (
-                        <span />
-                    )}
-                    <button
-                        type="button"
-                        onClick={handleResend}
-                        disabled={isCoolingDown || isPending}
-                        className="text-primary text-sm font-medium hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
-                    >
-                        {isCoolingDown ? `Send again in ${countdown}s` : 'Send again'}
-                    </button>
+            if (type === 'reset') {
+                await auth.requestPasswordReset(
+                    {
+                        email: user,
+                        redirectTo: `${window.location.origin}/reset-password`,
+                    },
+                    { onSuccess },
+                )
+            } else {
+                await auth.sendVerificationEmail(
+                    {
+                        email: user,
+                        callbackURL: `${window.location.origin}/`,
+                    },
+                    { onSuccess },
+                )
+            }
+        })
+    }
+
+    return (
+        <AuthShell
+            title="Check your email"
+            subtitle={
+                <>
+                    We&apos;ve sent a {type === 'reset' ? 'password reset' : 'verification'} link to{' '}
+                    <span className="text-foreground font-medium">{user}</span>
+                </>
+            }
+            footer={
+                <Link
+                    to="/signin"
+                    className="text-foreground inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
+                >
+                    <ArrowLeft size={14} />
+                    Back to sign in
+                </Link>
+            }
+        >
+            <div className="flex flex-col gap-6">
+                <div className="bg-primary/10 text-primary mx-auto flex size-16 items-center justify-center rounded-full">
+                    <Envelope size={28} />
                 </div>
 
-                <Button type="submit" size="lg" disabled={!canSubmit} className="w-full rounded-full">
-                    {isPending ? <Spinner /> : 'Verify'}
-                </Button>
-            </form>
+                <div className="flex flex-col gap-3">
+                    <p className="text-muted-foreground text-center text-sm">Didn&apos;t receive the email? Check your spam folder or</p>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        onClick={handleResendEmail}
+                        disabled={isCoolingDown || isPending}
+                        className="w-full"
+                    >
+                        {isPending ? <Spinner /> : isCoolingDown ? `Resend in ${countdown}s` : 'Resend Email'}
+                    </Button>
+                </div>
+
+                <p className="text-muted-foreground text-center text-xs leading-relaxed">
+                    <span className="text-foreground font-semibold">Tip:</span> The link in the email will expire in 1 hour.
+                    <br />
+                    Make sure to {type === 'reset' ? 'reset your password' : 'verify your account'} before then.
+                </p>
+            </div>
         </AuthShell>
     )
 }

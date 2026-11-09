@@ -1,13 +1,10 @@
 import { AuthShell } from '@/components/auth/auth-shell'
 import { useAppForm } from '@/components/form/form-context'
-import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
-import { isMockMode } from '@/lib/api'
 import { auth, getSessionQuery, SessionKey } from '@/lib/auth'
-import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/mock'
 import { queryClient } from '@/lib/query-client'
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
-import { Envelope, Key, Lock } from 'reicon-react'
+import { Envelope, Lock } from 'reicon-react'
 import { z } from 'zod'
 
 const signInSchema = z.object({
@@ -36,32 +33,45 @@ function SignInPage() {
     const navigate = useNavigate()
     const { next } = Route.useSearch()
 
+    function resolveRedirect(): string {
+        if (next && next.startsWith('/')) {
+            return next
+        }
+        return '/'
+    }
+
     const form = useAppForm({
-        defaultValues: { email: isMockMode ? DEMO_EMAIL : '', password: isMockMode ? DEMO_PASSWORD : '' },
+        defaultValues: { email: '', password: '' },
         validators: {
             onSubmit: signInSchema,
         },
         onSubmit: async ({ value }) => {
-            const { error } = await auth.signIn.email({
-                email: value.email,
-                password: value.password,
-            })
-            if (error) return
+            await auth.signIn.email(
+                {
+                    email: value.email,
+                    password: value.password,
+                    rememberMe: true,
+                },
+                {
+                    onSuccess: ({ data }) => {
+                        if (!data?.user?.emailVerified) {
+                            navigate({ to: '/verification', search: { user: value.email, type: 'signup' } })
+                            return
+                        }
 
-            await queryClient.invalidateQueries({ queryKey: SessionKey })
-            toast.add({
-                type: 'success',
-                title: 'Welcome back',
-                description: 'Signed in to your Shiplet instance.',
-            })
-            await navigate({ to: next || '/' })
+                        queryClient.setQueryData(SessionKey, data)
+                        navigate({ to: resolveRedirect() as '/' })
+
+                        toast.add({
+                            type: 'success',
+                            title: 'Welcome back',
+                            description: 'Signed in to your Shiplet instance.',
+                        })
+                    },
+                },
+            )
         },
     })
-
-    function fillDemoCredentials() {
-        form.setFieldValue('email', DEMO_EMAIL)
-        form.setFieldValue('password', DEMO_PASSWORD)
-    }
 
     return (
         <AuthShell title="Sign In" subtitle="Access your self-hosted Shiplet instance">
@@ -84,7 +94,7 @@ function SignInPage() {
                 </form.AppField>
 
                 <div className="flex justify-end">
-                    <Link to="/forgot-password" className="text-primary text-sm font-medium hover:underline">
+                    <Link to="/forgot-password" className="text-primary my-1 text-sm font-medium hover:underline">
                         Forgot password?
                     </Link>
                 </div>
@@ -92,21 +102,6 @@ function SignInPage() {
                 <form.AppForm>
                     <form.FormSubmit size="lg" className="w-full" label="Sign In" />
                 </form.AppForm>
-
-                {isMockMode ? (
-                    <div className="bg-muted/70 border-border flex items-center justify-between gap-3 rounded-xl border p-3 text-xs">
-                        <div className="min-w-0">
-                            <p className="text-foreground font-medium">Demo instance credentials</p>
-                            <p className="text-muted-foreground truncate font-mono">
-                                {DEMO_EMAIL} / {DEMO_PASSWORD}
-                            </p>
-                        </div>
-                        <Button type="button" variant="outline" size="xs" onClick={fillDemoCredentials}>
-                            <Key data-icon="inline-start" />
-                            Autofill
-                        </Button>
-                    </div>
-                ) : null}
             </form>
         </AuthShell>
     )

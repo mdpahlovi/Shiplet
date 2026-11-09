@@ -7,9 +7,15 @@ import { getRouter } from './router'
 export { queryClient }
 
 if (typeof document !== 'undefined') {
-    const savedTheme = localStorage.getItem('shiplet-theme')
-    if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.classList.add('dark')
+    try {
+        const saved = localStorage.getItem('shiplet-theme')
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.classList.toggle('dark', saved ? saved === 'dark' : prefersDark)
+    } catch {
+        // Storage unavailable: fall back to system preference
+        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark')
+        }
     }
 }
 
