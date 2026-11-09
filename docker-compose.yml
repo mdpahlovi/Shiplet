@@ -1,0 +1,16 @@
+services:
+    postgres:
+        image: postgres:alpine
+        container_name: shiplet-postgres
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: postgres
+            POSTGRES_DB: shiplet
+        ports:
+            - "5432:5432"
+        volumes:
+            - shiplet_pgdata:/var/lib/postgresql
+
+volumes:
+    shiplet_pgdata:
