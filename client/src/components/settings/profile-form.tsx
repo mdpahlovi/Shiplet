@@ -4,8 +4,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { toast } from '@/components/ui/toast'
 import { auth, SessionKey } from '@/lib/auth'
 import { queryClient } from '@/lib/query-client'
-import { useQuery } from '@tanstack/react-query'
-import { Envelope, Pen, Phone, User } from 'reicon-react'
+import { useRouteContext } from '@tanstack/react-router'
+import { Envelope, Pen, User } from 'reicon-react'
 import { z } from 'zod'
 
 const profileSchema = z.object({
@@ -16,40 +16,36 @@ const profileSchema = z.object({
 })
 
 export function ProfileForm() {
-    const { data: session } = useQuery({
-        queryKey: SessionKey,
-        queryFn: async () => {
-            const { data } = await auth.getSession()
-            return data
-        },
-    })
+    const { user } = useRouteContext({ from: '/__main/settings' })
 
-    const fullName = session?.user?.name ?? 'Pahlovi Admin'
-    const [first = 'Pahlovi', ...rest] = fullName.split(' ')
-    const last = rest.join(' ') || 'Admin'
+    const [first, ...rest] = user.name.split(' ')
+    const last = rest.join(' ')
     const initials = `${first.charAt(0)}${last.charAt(0)}`.toUpperCase()
 
     const form = useAppForm({
         defaultValues: {
             firstName: first,
             lastName: last,
-            email: session?.user?.email ?? 'admin@shiplet.dev',
-            phone: '+1 (555) 234-5678',
+            email: user.email,
         },
         validators: {
             onSubmit: profileSchema,
         },
         onSubmit: async ({ value }) => {
-            const name = `${value.firstName.trim()} ${value.lastName.trim()}`.trim()
-            const { error } = await auth.updateUser({ name })
-            if (error) return
-
-            await queryClient.invalidateQueries({ queryKey: SessionKey })
-            toast.add({
-                type: 'success',
-                title: 'Profile updated',
-                description: 'Your account details have been saved.',
-            })
+            await auth.updateUser(
+                { name: `${value.firstName.trim()} ${value.lastName.trim()}`.trim() },
+                {
+                    onSuccess: ({ data }) => {
+                        console.log({ data })
+                        queryClient.invalidateQueries({ queryKey: SessionKey })
+                        toast.add({
+                            type: 'success',
+                            title: 'Profile updated',
+                            description: 'Your account details have been saved.',
+                        })
+                    },
+                },
+            )
         },
     })
 
@@ -87,11 +83,7 @@ export function ProfileForm() {
                     </div>
 
                     <form.AppField name="email">
-                        {(field) => <field.FormInput type="email" label="Email" prefix={Envelope} disabled />}
-                    </form.AppField>
-
-                    <form.AppField name="phone">
-                        {(field) => <field.FormInput type="tel" label="Phone Number" prefix={Phone} />}
+                        {(field) => <field.FormInput type="email" label="Email" prefix={Envelope} readOnly />}
                     </form.AppField>
 
                     <form.AppForm>

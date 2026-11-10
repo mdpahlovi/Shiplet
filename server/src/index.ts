@@ -3,6 +3,7 @@ import { openapi } from "@elysia/openapi";
 import { Elysia } from "elysia";
 import { OpenAPI } from "./lib/auth";
 import { auth } from "./modules/auth";
+import { upload } from "./modules/upload";
 
 const clientOrigins = (process.env.CLIENT ?? "")
     .split(",")
@@ -33,6 +34,7 @@ const app = new Elysia()
         }),
     )
     .use(auth)
+    .use(upload)
     .get("/", () => "Hello Elysia")
     .listen(process.env.PORT ?? 4000);
 
