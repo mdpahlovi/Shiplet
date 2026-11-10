@@ -58,7 +58,6 @@ const DB_VERSION = 1
 
 export const DEMO_EMAIL = 'admin@shiplet.dev'
 export const DEMO_PASSWORD = 'Password123'
-export const DEMO_OTP = '123456'
 
 /* ------------------------------------------------------------------ */
 /* Seed                                                                */
@@ -166,7 +165,13 @@ function seed(): DB {
         updatedAt: hoursAgo(3),
         lastDeployedAt: hoursAgo(3),
         source: { type: 'github', repository: 'acme/storefront', branch: 'main', buildPath: '/', image: '' },
-        build: { type: 'nixpacks', dockerfilePath: 'Dockerfile', publishDirectory: '', buildCommand: 'npm run build', startCommand: 'npm start' },
+        build: {
+            type: 'nixpacks',
+            dockerfilePath: 'Dockerfile',
+            publishDirectory: '',
+            buildCommand: 'npm run build',
+            startCommand: 'npm start',
+        },
         domains: [
             { id: 'dom_1', host: 'acme.shop', path: '/', port: 3000, https: true, certificate: 'letsencrypt' },
             { id: 'dom_2', host: 'www.acme.shop', path: '/', port: 3000, https: true, certificate: 'letsencrypt' },
@@ -366,8 +371,12 @@ volumes:
         const count = svc.kind === 'database' ? 1 : 4 + Math.floor(seeded(svc.id) * 8)
         for (let i = 0; i < count; i++) {
             const seedKey = `${svc.id}:${i}`
-            const ageMinutes = i === 0 && svc.lastDeployedAt ? (Date.now() - new Date(svc.lastDeployedAt).getTime()) / 60000 : Math.floor(seeded(seedKey) * 14 * 24 * 60)
-            const outcome: 'success' | 'failed' = (i === 0 && svc.status === 'failed') || (i > 0 && seeded(seedKey + 'f') < 0.12) ? 'failed' : 'success'
+            const ageMinutes =
+                i === 0 && svc.lastDeployedAt
+                    ? (Date.now() - new Date(svc.lastDeployedAt).getTime()) / 60000
+                    : Math.floor(seeded(seedKey) * 14 * 24 * 60)
+            const outcome: 'success' | 'failed' =
+                (i === 0 && svc.status === 'failed') || (i > 0 && seeded(seedKey + 'f') < 0.12) ? 'failed' : 'success'
             const sha = svc.kind === 'database' || (svc.kind === 'application' && svc.source.type === 'docker') ? null : randomSha()
             const { script, durationMs } = buildDeployScript(svc, sha, outcome)
             const createdAt = minutesAgo(ageMinutes)
@@ -378,7 +387,11 @@ volumes:
                 serviceKind: svc.kind,
                 projectId: svc.projectId,
                 status: outcome,
-                title: sha ? messages[(i + svc.id.length) % messages.length] : svc.kind === 'database' ? 'Database provisioned' : 'Image redeploy',
+                title: sha
+                    ? messages[(i + svc.id.length) % messages.length]
+                    : svc.kind === 'database'
+                      ? 'Database provisioned'
+                      : 'Image redeploy',
                 trigger: sha && svc.kind !== 'database' && seeded(seedKey + 't') > 0.3 ? 'webhook' : 'manual',
                 commit: sha ? { sha, message: messages[(i + svc.id.length) % messages.length], author: authors[i % authors.length] } : null,
                 createdAt,

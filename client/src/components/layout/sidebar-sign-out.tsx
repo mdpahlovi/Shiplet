@@ -48,13 +48,16 @@ export function SidebarSignOut() {
                             variant="destructive"
                             onClick={() =>
                                 startTransition(async () => {
-                                    await auth.signOut()
-                                    queryClient.setQueryData(SessionKey, null)
-                                    toast.add({
-                                        type: 'info',
-                                        title: 'Signed out',
-                                    })
-                                    await navigate({ to: '/signin' })
+                                    await auth.signOut(
+                                        {},
+                                        {
+                                            onSuccess: () => {
+                                                queryClient.setQueryData(SessionKey, null)
+                                                toast.add({ type: 'info', title: 'Signed out' })
+                                                navigate({ to: '/signin' })
+                                            },
+                                        },
+                                    )
                                 })
                             }
                             disabled={isPending}

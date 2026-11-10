@@ -14,17 +14,15 @@ import { toast } from '@/components/ui/toast'
 import type { Session } from '@/lib/auth'
 import { auth, SessionKey } from '@/lib/auth'
 import { queryClient } from '@/lib/query-client'
-import { cn } from '@/lib/utils'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Folder2, Grid2, Logout6, Rocket2, Search, Server, Setting2 } from 'reicon-react'
 
 type HeaderProps = {
     user: Session['user']
-    onOpenCommandPalette?: () => void
-    className?: string
+    onOpenCommandPalette: () => void
 }
 
-export function Header({ user, onOpenCommandPalette, className }: HeaderProps) {
+export function Header({ user, onOpenCommandPalette }: HeaderProps) {
     const navigate = useNavigate()
     const initials = user.name
         .split(' ')
@@ -35,14 +33,20 @@ export function Header({ user, onOpenCommandPalette, className }: HeaderProps) {
         .toUpperCase()
 
     async function handleSignOut() {
-        await auth.signOut()
-        queryClient.setQueryData(SessionKey, null)
-        toast.add({ type: 'info', title: 'Signed out' })
-        await navigate({ to: '/signin' })
+        await auth.signOut(
+            {},
+            {
+                onSuccess: () => {
+                    queryClient.setQueryData(SessionKey, null)
+                    toast.add({ type: 'info', title: 'Signed out' })
+                    navigate({ to: '/signin' })
+                },
+            },
+        )
     }
 
     return (
-        <header className={cn('bg-card sticky top-4 z-20 flex items-center justify-between gap-4 rounded-lg p-4', className)}>
+        <header className="bg-card sticky top-4 z-20 flex items-center justify-between gap-4 rounded-lg p-4">
             <div className="relative max-w-lg flex-1">
                 <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2" />
                 <Input
@@ -50,21 +54,20 @@ export function Header({ user, onOpenCommandPalette, className }: HeaderProps) {
                     readOnly={Boolean(onOpenCommandPalette)}
                     onClick={onOpenCommandPalette}
                     placeholder="Jump to project, service, server or template..."
-                    className="cursor-pointer pr-16 pl-10"
+                    className="cursor-pointer pr-14 pl-10"
                     aria-label="Search Shiplet"
                 />
-                {onOpenCommandPalette ? (
-                    <kbd className="bg-background text-muted-foreground border-border pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-mono text-[11px] sm:inline-flex">
-                        ⌘K
-                    </kbd>
-                ) : null}
+                <kbd className="bg-background text-muted-foreground pointer-events-none absolute top-1/2 right-3 inline-flex -translate-y-1/2 items-center gap-0.5 rounded-md border px-1.5 pt-1 pb-0.5 font-mono">
+                    <span className="text-[10px] leading-none">⌘</span>
+                    <span className="text-sm leading-none">K</span>
+                </kbd>
             </div>
 
             <div className="flex items-center gap-3">
                 <ThemeToggle variant="muted" size="icon" />
 
                 <DropdownMenu>
-                    <DropdownMenuTrigger className="hover:bg-muted/60 flex cursor-pointer items-center gap-3 rounded-full p-1 pr-2 transition-colors outline-none">
+                    <DropdownMenuTrigger className="flex items-center gap-3">
                         <Avatar className="size-10">
                             {user.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
                             <AvatarFallback className="bg-primary text-primary-foreground font-semibold">{initials}</AvatarFallback>

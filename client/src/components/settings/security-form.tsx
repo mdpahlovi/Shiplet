@@ -8,11 +8,15 @@ import { z } from 'zod'
 const securitySchema = z
     .object({
         currentPassword: z.string().min(1, 'Enter your current password'),
-        newPassword: z.string().min(8, 'Password must be at least 8 characters'),
-        confirmPassword: z.string().min(1, 'Confirm your new password'),
+        newPassword: z
+            .string()
+            .min(8, 'Password must be at least 8 characters')
+            .regex(/[A-Z]/, 'Add at least one uppercase letter')
+            .regex(/[0-9]/, 'Add at least one number'),
+        confirmPassword: z.string().min(1, 'Please confirm your password'),
     })
     .refine((data) => data.newPassword === data.confirmPassword, {
-        message: 'Passwords do not match',
+        message: "Passwords don't match",
         path: ['confirmPassword'],
     })
 
@@ -27,19 +31,23 @@ export function SecurityForm() {
             onSubmit: securitySchema,
         },
         onSubmit: async ({ value }) => {
-            const { error } = await auth.changePassword({
-                currentPassword: value.currentPassword,
-                newPassword: value.newPassword,
-                revokeOtherSessions: false,
-            })
-            if (error) return
-
-            form.reset()
-            toast.add({
-                type: 'success',
-                title: 'Password changed',
-                description: 'Your account password has been updated.',
-            })
+            await auth.changePassword(
+                {
+                    currentPassword: value.currentPassword,
+                    newPassword: value.newPassword,
+                    revokeOtherSessions: true,
+                },
+                {
+                    onSuccess: () => {
+                        form.reset()
+                        toast.add({
+                            type: 'success',
+                            title: 'Password changed',
+                            description: 'Your account password has been updated.',
+                        })
+                    },
+                },
+            )
         },
     })
 

@@ -1,6 +1,6 @@
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
 import { AxiosError } from 'axios'
-import { getSessionUser } from './auth'
+import { getSessionQuery } from '../auth'
 import { tick } from './handlers'
 import { HttpError, match } from './router'
 import { sleep } from './utils'
@@ -29,7 +29,8 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
         return response
     }
 
-    if (!getSessionUser()) return respond(401, { success: false, message: 'Unauthorized' })
+    const session = await getSessionQuery()
+    if (!session) return respond(401, { success: false, message: 'Unauthorized' })
 
     const found = match(method, path)
     if (!found) return respond(404, { success: false, message: `No mock route for ${method} ${path}` })

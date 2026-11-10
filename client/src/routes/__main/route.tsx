@@ -1,10 +1,9 @@
 import { AppSidebar } from '@/components/layout/app-sidebar'
 import { CommandPalette } from '@/components/layout/command-palette'
 import { Header } from '@/components/layout/header'
-import { auth, getSessionQuery, SessionKey } from '@/lib/auth'
+import { getSessionQuery } from '@/lib/auth'
 import { MODULE_KEYS, MODULES } from '@/lib/module'
 import { MODULE_ICONS } from '@/lib/module-icons'
-import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -31,18 +30,8 @@ export const Route = createFileRoute('/__main')({
 })
 
 function RouteComponent() {
-    const context = Route.useRouteContext()
+    const { user } = Route.useRouteContext()
     const [paletteOpen, setPaletteOpen] = useState(false)
-
-    const { data: session } = useQuery({
-        queryKey: SessionKey,
-        queryFn: async () => {
-            const { data } = await auth.getSession()
-            return data
-        },
-    })
-
-    const user = session?.user ?? context.user
 
     const menu = MODULE_KEYS.map((key) => ({
         title: MODULES[key].title,
