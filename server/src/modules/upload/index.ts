@@ -3,7 +3,7 @@ import { auth } from "../auth";
 import { UploadModel } from "./model";
 import { Upload } from "./service";
 
-export const upload = new Elysia({ name: "upload" })
+export const upload = new Elysia({ name: "upload", prefix: "api" })
     .use(auth)
     .post("/upload", ({ body }) => Upload.upload(body), {
         auth: true,

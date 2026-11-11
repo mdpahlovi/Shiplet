@@ -10,6 +10,7 @@
     "dependencies": {
         "@elysia/cors": "^1.4.3",
         "@elysia/openapi": "^1.4.17",
+        "@elysia/static": "^1.4.12",
         "better-auth": "^1.7.18",
         "drizzle-orm": "^0.45.4",
         "drizzle-typebox": "^0.3.3",

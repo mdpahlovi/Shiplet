@@ -1,5 +1,7 @@
-import baseAxios from '@/lib/axios'
-import type { AxiosResponse } from './base'
+import type { AxiosResponse } from '@/lib/api'
+import { apiPrefix, baseURL } from '@/lib/api'
+import { mockAdapter } from '@/lib/mock'
+import axios from 'axios'
 import type {
     Backup,
     BuildType,
@@ -24,6 +26,24 @@ import type {
     SshKey,
     Template,
 } from './types'
+
+const baseAxios = axios.create({
+    baseURL: `${baseURL}${apiPrefix}`,
+    withCredentials: true,
+    adapter: mockAdapter,
+})
+
+baseAxios.interceptors.response.use(
+    function (res) {
+        return res
+    },
+    function (error) {
+        const status = error?.response?.status || 500
+        const message = error?.response?.data?.message || error?.message || 'Something went wrong...'
+
+        return Promise.reject({ status, message })
+    },
+)
 
 async function unwrap<T>(promise: Promise<{ data: AxiosResponse<T> }>): Promise<T> {
     const res = await promise

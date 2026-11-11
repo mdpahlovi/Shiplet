@@ -3,7 +3,7 @@ import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import type { UploadModel } from "./model";
 
-export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.resolve(import.meta.dir, "../../../uploads");
+export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.resolve(import.meta.dir, "../../../public");
 
 export const ensureUploadDir = async () => {
     if (!existsSync(UPLOAD_DIR)) {
@@ -53,7 +53,7 @@ export abstract class Upload {
             const buffer = await file.arrayBuffer();
             await Bun.write(destinationPath, buffer);
 
-            urls.push(`/uploads/${fileName}`);
+            urls.push(`/public/${fileName}`);
         }
 
         return {

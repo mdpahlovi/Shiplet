@@ -11,20 +11,22 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
-import type { Session } from '@/lib/auth'
-import { auth, SessionKey } from '@/lib/auth'
+import { resolveImage } from '@/lib/api'
+import { auth, SessionKey, SessionQuery } from '@/lib/auth'
 import { queryClient } from '@/lib/query-client'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Folder2, Grid2, Logout6, Rocket2, Search, Server, Setting2 } from 'reicon-react'
 
 type HeaderProps = {
-    user: Session['user']
     onOpenCommandPalette: () => void
 }
 
-export function Header({ user, onOpenCommandPalette }: HeaderProps) {
+export function Header({ onOpenCommandPalette }: HeaderProps) {
+    const { data } = useQuery(SessionQuery())
+
     const navigate = useNavigate()
-    const initials = user.name
+    const initials = data?.user.name
         .split(' ')
         .map((part: string) => part.charAt(0))
         .filter(Boolean)
@@ -69,20 +71,20 @@ export function Header({ user, onOpenCommandPalette }: HeaderProps) {
                 <DropdownMenu>
                     <DropdownMenuTrigger className="flex items-center gap-3">
                         <Avatar className="size-10">
-                            {user.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
+                            <AvatarImage src={resolveImage(data?.user.image)} alt={data?.user.name} />
                             <AvatarFallback className="bg-primary text-primary-foreground font-semibold">{initials}</AvatarFallback>
                         </Avatar>
                         <div className="hidden text-left sm:block">
-                            <p className="text-foreground leading-tight font-semibold">{user.name}</p>
-                            <p className="text-muted-foreground text-xs leading-tight">{user.email}</p>
+                            <p className="text-foreground leading-tight font-semibold">{data?.user.name}</p>
+                            <p className="text-muted-foreground text-xs leading-tight">{data?.user.email}</p>
                         </div>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-56">
                         <DropdownMenuGroup>
                             <DropdownMenuLabel className="font-normal">
                                 <div className="flex flex-col gap-0.5">
-                                    <p className="text-foreground text-sm font-semibold">{user.name}</p>
-                                    <p className="text-muted-foreground truncate text-xs">{user.email}</p>
+                                    <p className="text-foreground text-sm font-semibold">{data?.user.name}</p>
+                                    <p className="text-muted-foreground truncate text-xs">{data?.user.email}</p>
                                 </div>
                             </DropdownMenuLabel>
                         </DropdownMenuGroup>

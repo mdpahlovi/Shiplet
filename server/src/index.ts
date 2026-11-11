@@ -1,5 +1,6 @@
 import { cors } from "@elysia/cors";
 import { openapi } from "@elysia/openapi";
+import { staticPlugin } from "@elysia/static";
 import { Elysia } from "elysia";
 import { OpenAPI } from "./lib/auth";
 import { auth } from "./modules/auth";
@@ -33,9 +34,9 @@ const app = new Elysia()
             },
         }),
     )
+    .use(staticPlugin())
     .use(auth)
     .use(upload)
-    .get("/", () => "Hello Elysia")
     .listen(process.env.PORT ?? 4000);
 
 console.log(`🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`);

@@ -1,6 +1,7 @@
 import { toast } from '@/components/ui/toast'
 import { baseURL } from '@/lib/api/base'
 import { queryClient } from '@/lib/query-client'
+import { queryOptions } from '@tanstack/react-query'
 import { createAuthClient } from 'better-auth/react'
 
 export const auth = createAuthClient({
@@ -19,8 +20,8 @@ export type Session = typeof auth.$Infer.Session
 
 export const SessionKey = ['session'] as const
 
-export async function getSessionQuery() {
-    return queryClient.query({
+export const SessionQuery = () =>
+    queryOptions({
         queryKey: SessionKey,
         queryFn: async () => {
             const { data, error } = await auth.getSession()
@@ -28,4 +29,7 @@ export async function getSessionQuery() {
             return data
         },
     })
+
+export async function getSessionQuery() {
+    return queryClient.query(SessionQuery())
 }
