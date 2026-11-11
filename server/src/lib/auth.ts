@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { openAPI } from "better-auth/plugins";
+import { openAPI, organization } from "better-auth/plugins";
 import { db } from "../database";
 import { email } from "./email";
 
@@ -37,7 +37,7 @@ export const auth = betterAuth({
             });
         },
     },
-    plugins: [openAPI()],
+    plugins: [organization(), openAPI()],
     trustedOrigins: allowAll ? ["*"] : clientOrigins,
     advanced: {
         defaultCookieAttributes: {

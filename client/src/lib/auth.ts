@@ -2,6 +2,7 @@ import { toast } from '@/components/ui/toast'
 import { baseURL } from '@/lib/api/base'
 import { queryClient } from '@/lib/query-client'
 import { queryOptions } from '@tanstack/react-query'
+import { organizationClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 
 export const auth = createAuthClient({
@@ -13,6 +14,7 @@ export const auth = createAuthClient({
             })
         },
     },
+    plugins: [organizationClient()],
     baseURL,
 })
 
