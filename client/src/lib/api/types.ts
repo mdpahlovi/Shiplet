@@ -231,11 +231,9 @@ export type Template = {
 /* Settings resources                                                  */
 /* ------------------------------------------------------------------ */
 
-export type SshKey = { id: ID; name: string; publicKey: string; fingerprint: string; createdAt: ISODate; lastUsedAt: ISODate | null }
-
 export type GitProvider = {
     id: ID
-    type: 'github' | 'gitlab' | 'bitbucket' | 'gitea'
+    type: 'github' | 'gitlab'
     name: string
     account: string
     createdAt: ISODate
@@ -243,19 +241,9 @@ export type GitProvider = {
 
 export type Registry = { id: ID; name: string; url: string; username: string; createdAt: ISODate }
 
-export type Destination = {
-    id: ID
-    name: string
-    provider: 's3' | 'r2' | 'b2' | 'minio'
-    bucket: string
-    region: string
-    endpoint: string
-    createdAt: ISODate
-}
-
 export type NotificationChannel = {
     id: ID
-    type: 'slack' | 'discord' | 'telegram' | 'email' | 'webhook'
+    type: 'email' | 'telegram' | 'discord'
     name: string
     target: string
     events: NotificationEvent[]

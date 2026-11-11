@@ -1,12 +1,5 @@
 import { PageHeader } from '@/components/layout/page-header'
-import {
-    DestinationsSettings,
-    GitProvidersSettings,
-    NotificationsSettings,
-    RegistriesSettings,
-    SshKeysSettings,
-    SystemSettings,
-} from '@/components/settings/platform-settings'
+import { GitProvidersSettings, NotificationsSettings, RegistriesSettings, SystemSettings } from '@/components/settings/platform-settings'
 import { ProfileForm } from '@/components/settings/profile-form'
 import { SecurityForm } from '@/components/settings/security-form'
 import { cn } from '@/lib/utils'
@@ -17,15 +10,13 @@ export const Route = createFileRoute('/__main/settings')({
     component: RouteComponent,
 })
 
-type SettingsTab = 'profile' | 'security' | 'git' | 'ssh' | 'registries' | 'destinations' | 'notifications'
+type SettingsTab = 'profile' | 'security' | 'git' | 'registries' | 'notifications'
 
 const TABS: { value: SettingsTab; label: string }[] = [
     { value: 'profile', label: 'My Profile' },
     { value: 'security', label: 'Security' },
     { value: 'git', label: 'Git Providers' },
-    { value: 'ssh', label: 'SSH Keys' },
     { value: 'registries', label: 'Registries' },
-    { value: 'destinations', label: 'S3 Backups' },
     { value: 'notifications', label: 'Notifications' },
 ]
 
@@ -57,9 +48,7 @@ function RouteComponent() {
             {tab === 'profile' ? <ProfileForm /> : null}
             {tab === 'security' ? <SecurityForm /> : null}
             {tab === 'git' ? <GitProvidersSettings /> : null}
-            {tab === 'ssh' ? <SshKeysSettings /> : null}
             {tab === 'registries' ? <RegistriesSettings /> : null}
-            {tab === 'destinations' ? <DestinationsSettings /> : null}
             {tab === 'notifications' ? <NotificationsSettings /> : null}
 
             <SystemSettings />
