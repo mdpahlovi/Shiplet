@@ -54,19 +54,19 @@ function SignInPage() {
                 },
                 {
                     onSuccess: ({ data }) => {
-                        if (!data?.user?.emailVerified) {
+                        if (!data.user.emailVerified) {
                             navigate({ to: '/verification', search: { user: value.email, type: 'signup' } })
                             return
                         }
 
-                        queryClient.setQueryData(SessionKey, data)
-                        navigate({ to: resolveRedirect() as '/' })
-
+                        queryClient.invalidateQueries({ queryKey: SessionKey })
                         toast.add({
                             type: 'success',
                             title: 'Welcome back',
                             description: 'Signed in to your Shiplet instance.',
                         })
+
+                        navigate({ to: resolveRedirect() as '/' })
                     },
                 },
             )
@@ -74,7 +74,18 @@ function SignInPage() {
     })
 
     return (
-        <AuthShell title="Sign In" subtitle="Access your self-hosted Shiplet instance">
+        <AuthShell
+            title="Sign In"
+            subtitle="Access your self-hosted Shiplet instance"
+            footer={
+                <p>
+                    Don&apos;t have an account?{' '}
+                    <Link to="/signup" className="text-primary font-medium hover:underline">
+                        Create one
+                    </Link>
+                </p>
+            }
+        >
             <form
                 onSubmit={(e) => {
                     e.preventDefault()

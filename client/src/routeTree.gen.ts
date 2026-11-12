@@ -10,9 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as _mainRouteRouteImport } from './routes/__main/route'
+import { Route as _authCreateOrganizationRouteImport } from './routes/__auth/create-organization'
 import { Route as _authForgotPasswordRouteImport } from './routes/__auth/forgot-password'
 import { Route as _authResetPasswordRouteImport } from './routes/__auth/reset-password'
 import { Route as _authSigninRouteImport } from './routes/__auth/signin'
+import { Route as _authSignupRouteImport } from './routes/__auth/signup'
 import { Route as _authVerificationRouteImport } from './routes/__auth/verification'
 import { Route as _mainIndexRouteImport } from './routes/__main/index'
 import { Route as _mainDeploymentsRouteImport } from './routes/__main/deployments'
@@ -28,6 +30,11 @@ const _mainRouteRoute = _mainRouteRouteImport.update({
   id: '/__main',
   getParentRoute: () => rootRouteImport,
 } as any)
+const _authCreateOrganizationRoute = _authCreateOrganizationRouteImport.update({
+  id: '/__auth/create-organization',
+  path: '/create-organization',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const _authForgotPasswordRoute = _authForgotPasswordRouteImport.update({
   id: '/__auth/forgot-password',
   path: '/forgot-password',
@@ -41,6 +48,11 @@ const _authResetPasswordRoute = _authResetPasswordRouteImport.update({
 const _authSigninRoute = _authSigninRouteImport.update({
   id: '/__auth/signin',
   path: '/signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const _authSignupRoute = _authSignupRouteImport.update({
+  id: '/__auth/signup',
+  path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const _authVerificationRoute = _authVerificationRouteImport.update({
@@ -98,9 +110,11 @@ const _mainProjectsProjectIdServicesServiceIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof _mainIndexRoute
+  '/create-organization': typeof _authCreateOrganizationRoute
   '/forgot-password': typeof _authForgotPasswordRoute
   '/reset-password': typeof _authResetPasswordRoute
   '/signin': typeof _authSigninRoute
+  '/signup': typeof _authSignupRoute
   '/verification': typeof _authVerificationRoute
   '/deployments': typeof _mainDeploymentsRoute
   '/settings': typeof _mainSettingsRoute
@@ -112,9 +126,11 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/services/$serviceId': typeof _mainProjectsProjectIdServicesServiceIdRoute
 }
 export interface FileRoutesByTo {
+  '/create-organization': typeof _authCreateOrganizationRoute
   '/forgot-password': typeof _authForgotPasswordRoute
   '/reset-password': typeof _authResetPasswordRoute
   '/signin': typeof _authSigninRoute
+  '/signup': typeof _authSignupRoute
   '/verification': typeof _authVerificationRoute
   '/deployments': typeof _mainDeploymentsRoute
   '/settings': typeof _mainSettingsRoute
@@ -129,9 +145,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/__main': typeof _mainRouteRouteWithChildren
+  '/__auth/create-organization': typeof _authCreateOrganizationRoute
   '/__auth/forgot-password': typeof _authForgotPasswordRoute
   '/__auth/reset-password': typeof _authResetPasswordRoute
   '/__auth/signin': typeof _authSigninRoute
+  '/__auth/signup': typeof _authSignupRoute
   '/__auth/verification': typeof _authVerificationRoute
   '/__main/deployments': typeof _mainDeploymentsRoute
   '/__main/settings': typeof _mainSettingsRoute
@@ -147,9 +165,11 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/create-organization'
     | '/forgot-password'
     | '/reset-password'
     | '/signin'
+    | '/signup'
     | '/verification'
     | '/deployments'
     | '/settings'
@@ -161,9 +181,11 @@ export interface FileRouteTypes {
     | '/projects/$projectId/services/$serviceId'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/create-organization'
     | '/forgot-password'
     | '/reset-password'
     | '/signin'
+    | '/signup'
     | '/verification'
     | '/deployments'
     | '/settings'
@@ -177,9 +199,11 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/__main'
+    | '/__auth/create-organization'
     | '/__auth/forgot-password'
     | '/__auth/reset-password'
     | '/__auth/signin'
+    | '/__auth/signup'
     | '/__auth/verification'
     | '/__main/deployments'
     | '/__main/settings'
@@ -194,9 +218,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   _mainRouteRoute: typeof _mainRouteRouteWithChildren
+  _authCreateOrganizationRoute: typeof _authCreateOrganizationRoute
   _authForgotPasswordRoute: typeof _authForgotPasswordRoute
   _authResetPasswordRoute: typeof _authResetPasswordRoute
   _authSigninRoute: typeof _authSigninRoute
+  _authSignupRoute: typeof _authSignupRoute
   _authVerificationRoute: typeof _authVerificationRoute
 }
 
@@ -207,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof _mainRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/__auth/create-organization': {
+      id: '/__auth/create-organization'
+      path: '/create-organization'
+      fullPath: '/create-organization'
+      preLoaderRoute: typeof _authCreateOrganizationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/__auth/forgot-password': {
@@ -228,6 +261,13 @@ declare module '@tanstack/react-router' {
       path: '/signin'
       fullPath: '/signin'
       preLoaderRoute: typeof _authSigninRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/__auth/signup': {
+      id: '/__auth/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof _authSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/__auth/verification': {
@@ -334,9 +374,11 @@ const _mainRouteRouteWithChildren = _mainRouteRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   _mainRouteRoute: _mainRouteRouteWithChildren,
+  _authCreateOrganizationRoute: _authCreateOrganizationRoute,
   _authForgotPasswordRoute: _authForgotPasswordRoute,
   _authResetPasswordRoute: _authResetPasswordRoute,
   _authSigninRoute: _authSigninRoute,
+  _authSignupRoute: _authSignupRoute,
   _authVerificationRoute: _authVerificationRoute,
 }
 export const routeTree = rootRouteImport

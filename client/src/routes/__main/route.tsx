@@ -23,6 +23,11 @@ export const Route = createFileRoute('/__main')({
                 search: { user: session.user.email, type: 'signup' },
             })
         }
+        if (!session.session.activeOrganizationId) {
+            throw redirect({
+                to: '/create-organization',
+            })
+        }
 
         return { user: session.user }
     },
@@ -30,7 +35,6 @@ export const Route = createFileRoute('/__main')({
 })
 
 function RouteComponent() {
-    const { user } = Route.useRouteContext()
     const [paletteOpen, setPaletteOpen] = useState(false)
 
     const menu = MODULE_KEYS.map((key) => ({
@@ -43,7 +47,7 @@ function RouteComponent() {
         <div className="flex min-h-dvh w-full p-4">
             <AppSidebar menu={menu} />
             <div className="flex min-w-0 flex-1 flex-col gap-4 md:ml-4">
-                <Header user={user} onOpenCommandPalette={() => setPaletteOpen(true)} />
+                <Header onOpenCommandPalette={() => setPaletteOpen(true)} />
                 <main className="flex w-full min-w-0 flex-1 flex-col gap-4">
                     <Outlet />
                 </main>
