@@ -5,6 +5,8 @@ import { Elysia } from "elysia";
 import { OpenAPI } from "./lib/auth";
 import { auth } from "./modules/auth";
 import { upload } from "./modules/upload";
+import { errors } from "./plugins/errors";
+import { logger } from "./plugins/logger";
 
 const clientOrigins = (process.env.CLIENT ?? "")
     .split(",")
@@ -35,6 +37,8 @@ const app = new Elysia()
         }),
     )
     .use(staticPlugin())
+    .use(logger)
+    .use(errors)
     .use(auth)
     .use(upload)
     .listen(process.env.PORT ?? 4000);

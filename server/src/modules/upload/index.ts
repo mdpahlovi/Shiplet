@@ -10,7 +10,7 @@ export const upload = new Elysia({ name: "upload", prefix: "api" })
         body: UploadModel.uploadBody,
         response: {
             200: UploadModel.uploadResponse,
-            400: t.Object({ error: t.String() }),
+            400: t.Object({ code: t.String(), message: t.String() }),
         },
         detail: {
             tags: ["Upload"],
@@ -23,7 +23,7 @@ export const upload = new Elysia({ name: "upload", prefix: "api" })
         body: UploadModel.deleteBody,
         response: {
             200: UploadModel.deleteResponse,
-            400: t.Object({ error: t.String() }),
+            400: t.Object({ code: t.String(), message: t.String() }),
         },
         detail: {
             tags: ["Upload"],
