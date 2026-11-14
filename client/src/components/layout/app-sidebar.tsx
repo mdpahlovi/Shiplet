@@ -8,7 +8,10 @@ export function AppSidebar({ menu, className }: { menu: NavMenuItem[]; className
     return (
         <aside
             aria-label="Primary"
-            className={cn('bg-card sticky top-4 hidden h-[calc(100dvh-2rem)] w-24 shrink-0 flex-col items-center rounded-lg md:flex', className)}
+            className={cn(
+                'bg-card sticky top-4 hidden h-[calc(100dvh-2rem)] w-24 shrink-0 flex-col items-center rounded-lg md:flex',
+                className,
+            )}
         >
             <Brand />
             <div className="flex flex-1 flex-col items-center p-4 pt-0">

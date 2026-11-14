@@ -1,19 +1,33 @@
+import { useAppForm } from '@/components/form/form-context'
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toast'
-import type { GitProvider, NotificationChannel, NotificationEvent } from '@/lib/api'
-import { api } from '@/lib/api'
+import type { ErrorResponse, GitProvider, NotificationChannel, NotificationEvent, Registry, RegistryType } from '@/lib/api'
+import { api, registriesApi, REGISTRY_TYPE_LABELS, REGISTRY_TYPE_OPTIONS } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Bell, Box, Code2, Plus, Refresh, Trash } from 'reicon-react'
+import { Bell, Box, Code2, Edit2, Plus, Refresh, Trash } from 'reicon-react'
+import { z } from 'zod'
 
 /* ------------------------------------------------------------------ */
 /* Git Providers                                                       */
@@ -158,141 +172,408 @@ export function GitProvidersSettings() {
 /* Container Registries                                                */
 /* ------------------------------------------------------------------ */
 
-export function RegistriesSettings() {
+const registryFormSchema = z.object({
+    name: z.string().trim().min(1, 'Registry name is required').max(100),
+    type: z.enum(['dockerhub', 'ghcr', 'gitlab', 'custom']),
+    url: z.string().trim().min(1, 'Registry URL is required').max(255),
+    username: z.string().trim().min(1, 'Username is required').max(255),
+    password: z.string(),
+    imagePrefix: z.string().max(255),
+    shared: z.boolean(),
+})
+
+const createRegistryFormSchema = registryFormSchema.extend({
+    password: z.string().trim().min(1, 'Token / password is required'),
+})
+
+function RegistryFormDialog({
+    open,
+    onOpenChange,
+    editing,
+}: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    editing: Registry | null
+}) {
     const queryClient = useQueryClient()
-    const [open, setOpen] = useState(false)
-    const [name, setName] = useState('')
-    const [url, setUrl] = useState('ghcr.io')
-    const [username, setUsername] = useState('')
-    const [password, setPassword] = useState('')
+    const isEditing = editing !== null
 
-    const { data: registries = [] } = useQuery({
-        queryKey: ['registries'],
-        queryFn: () => api.settings.registries.list(),
-    })
-
-    const createMutation = useMutation({
-        mutationFn: () =>
-            api.settings.registries.create({
-                name: name.trim(),
-                url: url.trim(),
-                username: username.trim(),
-                password,
-            }),
+    const saveMutation = useMutation({
+        mutationFn: async (values: z.infer<typeof registryFormSchema>) => {
+            const payload = {
+                name: values.name.trim(),
+                type: values.type,
+                url: values.url.trim(),
+                username: values.username.trim(),
+                imagePrefix: values.imagePrefix.trim() || null,
+                shared: values.shared,
+            }
+            if (isEditing) {
+                return registriesApi.update(editing.id, {
+                    ...payload,
+                    ...(values.password ? { password: values.password } : {}),
+                })
+            } else {
+                return registriesApi.create({
+                    ...payload,
+                    password: values.password,
+                })
+            }
+        },
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['registries'] })
-            setOpen(false)
-            setName('')
-            setUsername('')
-            setPassword('')
-            toast.add({ type: 'success', title: 'Container registry added' })
+            onOpenChange(false)
+            toast.add({
+                type: 'success',
+                title: isEditing ? 'Container registry updated' : 'Container registry created',
+            })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: isEditing ? 'Failed to update registry' : 'Failed to create registry',
+                description: error.message,
+            })
+        },
+    })
+
+    const testMutation = useMutation({
+        mutationFn: async (values: z.infer<typeof registryFormSchema>) => {
+            if (isEditing && !values.password) {
+                return registriesApi.testSaved(editing.id)
+            } else {
+                return registriesApi.test({
+                    type: values.type,
+                    url: values.url.trim(),
+                    username: values.username.trim(),
+                    password: values.password,
+                })
+            }
+        },
+        onSuccess: (response) => {
+            toast.add({
+                type: 'success',
+                title: 'Connection verified',
+                description: response.data.data.message,
+            })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Connection test failed',
+                description: error.message,
+            })
+        },
+    })
+
+    const form = useAppForm({
+        defaultValues: {
+            name: editing?.name ?? '',
+            type: editing?.type ?? 'dockerhub',
+            url: editing?.url ?? 'docker.io',
+            username: editing?.username ?? '',
+            password: '',
+            imagePrefix: editing?.imagePrefix ?? '',
+            shared: editing?.shared ?? false,
+        },
+        validators: {
+            onSubmit: isEditing ? registryFormSchema : createRegistryFormSchema,
+        },
+        onSubmit: async ({ value }) => {
+            await saveMutation.mutateAsync(value)
+        },
+    })
+
+    function handleTypeChange(nextType: RegistryType) {
+        const preset = REGISTRY_TYPE_OPTIONS.find((opt) => opt.value === nextType)
+        if (preset && nextType !== 'custom') {
+            form.setFieldValue('url', preset.defaultUrl)
+        }
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{isEditing ? 'Edit Container Registry' : 'Add Container Registry'}</DialogTitle>
+                    <DialogDescription>Configure OCI registry credentials for image pulls and pushes.</DialogDescription>
+                </DialogHeader>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="flex flex-col gap-4"
+                >
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <form.AppField name="name">
+                            {(field) => <field.FormInput label="Registry Name" placeholder="Docker Hub Production" />}
+                        </form.AppField>
+
+                        <form.AppField name="type" listeners={{ onChange: ({ value }) => handleTypeChange(value) }}>
+                            {(field) => <field.FormSelect label="Registry Type" options={REGISTRY_TYPE_OPTIONS} />}
+                        </form.AppField>
+                    </div>
+
+                    <form.Subscribe selector={(state) => state.values.type}>
+                        {(currentType) => (
+                            <form.AppField name="url">
+                                {(field) => (
+                                    <field.FormInput
+                                        label="Registry URL"
+                                        placeholder="registry.example.com"
+                                        className="font-mono text-xs"
+                                        readOnly={currentType !== 'custom'}
+                                    />
+                                )}
+                            </form.AppField>
+                        )}
+                    </form.Subscribe>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <form.AppField name="username">
+                            {(field) => <field.FormInput label="Username" placeholder="octocat" />}
+                        </form.AppField>
+                        <form.AppField name="password">
+                            {(field) => (
+                                <field.FormInput
+                                    type="password"
+                                    label={isEditing ? 'New Token / Password (optional)' : 'Token / Password'}
+                                    placeholder={isEditing ? 'Leave blank to keep existing' : 'dckr_pat_...'}
+                                />
+                            )}
+                        </form.AppField>
+                    </div>
+
+                    <form.AppField name="imagePrefix">
+                        {(field) => (
+                            <field.FormInput
+                                label="Image Prefix / Namespace (optional)"
+                                placeholder="acme-org"
+                                className="font-mono text-xs"
+                            />
+                        )}
+                    </form.AppField>
+
+                    <form.AppField name="shared">
+                        {(field) => <field.FormCheckbox label="Share this registry with all organization members" />}
+                    </form.AppField>
+
+                    <DialogFooter className="gap-2 sm:justify-between">
+                        <form.Subscribe selector={(state) => state.values}>
+                            {(values) => (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={
+                                        testMutation.isPending ||
+                                        !values.url.trim() ||
+                                        !values.username.trim() ||
+                                        (!isEditing && !values.password)
+                                    }
+                                    onClick={() => testMutation.mutate(values)}
+                                >
+                                    {testMutation.isPending ? <Spinner /> : 'Test Connection'}
+                                </Button>
+                            )}
+                        </form.Subscribe>
+
+                        <div className="flex items-center gap-2">
+                            <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
+                                Cancel
+                            </Button>
+                            <form.AppForm>
+                                <form.FormSubmit label={isEditing ? 'Save Changes' : 'Save Registry'} />
+                            </form.AppForm>
+                        </div>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+export function RegistriesSettings() {
+    const queryClient = useQueryClient()
+    const [dialogOpen, setDialogOpen] = useState(false)
+    const [editing, setEditing] = useState<Registry | null>(null)
+    const [deleting, setDeleting] = useState<Registry | null>(null)
+
+    const { data: registryData, isLoading } = useQuery({
+        queryKey: ['registries'],
+        queryFn: registriesApi.list,
+    })
+
+    const registries = registryData?.data.data ?? []
+
+    const testSavedMutation = useMutation({
+        mutationFn: registriesApi.testSaved,
+        onSuccess: (response) => {
+            toast.add({
+                type: 'success',
+                title: 'Connection verified',
+                description: response.data.data.message,
+            })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Connection test failed',
+                description: error.message,
+            })
         },
     })
 
     const removeMutation = useMutation({
-        mutationFn: (id: string) => api.settings.registries.remove(id),
+        mutationFn: registriesApi.remove,
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['registries'] })
+            setDeleting(null)
             toast.add({ type: 'info', title: 'Registry removed' })
         },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Failed to remove registry',
+                description: error.message,
+            })
+        },
     })
+
+    function openCreate() {
+        setEditing(null)
+        setDialogOpen(true)
+    }
+
+    function openEdit(reg: Registry) {
+        setEditing(reg)
+        setDialogOpen(true)
+    }
 
     return (
         <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
                 <CardTitle>Container Registries</CardTitle>
                 <CardDescription>
-                    Store built images and pull private images from GHCR, Docker Hub, AWS ECR or self-hosted Registry.
+                    Store built images and pull private images from Docker Hub, GitHub Container Registry, GitLab Registry or a custom OCI
+                    registry.
                 </CardDescription>
                 <CardAction>
-                    <Button size="sm" onClick={() => setOpen(true)}>
+                    <Button size="sm" onClick={openCreate}>
                         <Plus data-icon="inline-start" />
                         Add Registry
                     </Button>
                 </CardAction>
             </CardHeader>
             <CardContent className="gap-4">
-                {registries.map((reg) => (
-                    <div key={reg.id} className="border-border bg-muted/50 flex items-center justify-between gap-4 rounded-xl border p-4">
-                        <div className="flex items-center gap-4">
-                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
-                                <Box size={16} />
+                {isLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                        <Spinner />
+                    </div>
+                ) : registries.length === 0 ? (
+                    <Empty className="border">
+                        <EmptyHeader>
+                            <EmptyMedia variant="icon">
+                                <Box />
+                            </EmptyMedia>
+                            <EmptyTitle>No container registries connected</EmptyTitle>
+                            <EmptyDescription>
+                                Add credentials for Docker Hub, GHCR, GitLab or a private OCI registry to pull and push images.
+                            </EmptyDescription>
+                        </EmptyHeader>
+                    </Empty>
+                ) : (
+                    registries.map((reg) => (
+                        <div
+                            key={reg.id}
+                            className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
+                        >
+                            <div className="flex items-center gap-4">
+                                <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
+                                    <Box size={16} />
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <p className="text-foreground text-sm font-semibold">{reg.name}</p>
+                                        <Badge variant="outline">{REGISTRY_TYPE_LABELS[reg.type]}</Badge>
+                                        {reg.shared ? <Badge variant="secondary">Shared</Badge> : null}
+                                    </div>
+                                    <p className="text-muted-foreground text-xs">
+                                        <code>{reg.url}</code>
+                                        {reg.imagePrefix ? (
+                                            <>
+                                                {' '}
+                                                / <code>{reg.imagePrefix}</code>
+                                            </>
+                                        ) : null}
+                                        , user: <code>{reg.username}</code>, connected {formatRelativeTime(reg.createdAt)}
+                                    </p>
+                                </div>
                             </div>
-                            <div className="flex flex-col gap-1">
-                                <p className="text-foreground text-sm font-semibold">{reg.name}</p>
-                                <p className="text-muted-foreground text-xs">
-                                    <code>{reg.url}</code>, user: {reg.username}
-                                </p>
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={() => testSavedMutation.mutate(reg.id)}
+                                    disabled={testSavedMutation.isPending && testSavedMutation.variables === reg.id}
+                                >
+                                    {testSavedMutation.isPending && testSavedMutation.variables === reg.id ? <Spinner /> : 'Test'}
+                                </Button>
+                                {reg.canManage ? (
+                                    <>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            aria-label={`Edit ${reg.name}`}
+                                            onClick={() => openEdit(reg)}
+                                        >
+                                            <Edit2 />
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            aria-label={`Delete ${reg.name}`}
+                                            onClick={() => setDeleting(reg)}
+                                        >
+                                            <Trash />
+                                        </Button>
+                                    </>
+                                ) : null}
                             </div>
                         </div>
-                        <Button variant="ghost" size="icon-xs" onClick={() => removeMutation.mutate(reg.id)}>
-                            <Trash />
-                        </Button>
-                    </div>
-                ))}
+                    ))
+                )}
             </CardContent>
 
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Add Container Registry</DialogTitle>
-                        <DialogDescription>Configure OCI registry credentials for image pulls and pushes.</DialogDescription>
-                    </DialogHeader>
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault()
-                            createMutation.mutate()
-                        }}
-                        className="flex flex-col gap-4"
-                    >
-                        <Field>
-                            <FieldLabel htmlFor="reg-name">Registry Name</FieldLabel>
-                            <Input
-                                id="reg-name"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                placeholder="Docker Hub Production"
-                                required
-                            />
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="reg-url">Registry URL</FieldLabel>
-                            <Input
-                                id="reg-url"
-                                value={url}
-                                onChange={(e) => setUrl(e.target.value)}
-                                placeholder="index.docker.io"
-                                className="font-mono text-xs"
-                                required
-                            />
-                        </Field>
-                        <div className="grid grid-cols-2 gap-3">
-                            <Field>
-                                <FieldLabel htmlFor="reg-user">Username</FieldLabel>
-                                <Input id="reg-user" value={username} onChange={(e) => setUsername(e.target.value)} required />
-                            </Field>
-                            <Field>
-                                <FieldLabel htmlFor="reg-pass">Token / Password</FieldLabel>
-                                <Input
-                                    id="reg-pass"
-                                    type="password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                />
-                            </Field>
-                        </div>
-                        <DialogFooter>
-                            <Button type="button" variant="muted" onClick={() => setOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={!name.trim() || !url.trim() || createMutation.isPending}>
-                                Save Registry
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <RegistryFormDialog
+                key={editing?.id ?? (dialogOpen ? 'new' : 'closed')}
+                open={dialogOpen}
+                onOpenChange={setDialogOpen}
+                editing={editing}
+            />
+
+            <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+                <AlertDialogContent className="bg-card">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will remove the saved credentials for <code className="font-mono">{deleting?.url}</code>. Services using
+                            this registry may no longer be able to pull private images.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            disabled={removeMutation.isPending}
+                            onClick={() => deleting && removeMutation.mutate(deleting.id)}
+                        >
+                            {removeMutation.isPending ? 'Deleting...' : 'Delete Registry'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </Card>
     )
 }

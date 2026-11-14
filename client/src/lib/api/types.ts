@@ -239,8 +239,6 @@ export type GitProvider = {
     createdAt: ISODate
 }
 
-export type Registry = { id: ID; name: string; url: string; username: string; createdAt: ISODate }
-
 export type NotificationChannel = {
     id: ID
     type: 'email' | 'telegram' | 'discord'

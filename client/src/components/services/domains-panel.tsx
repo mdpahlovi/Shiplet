@@ -230,7 +230,7 @@ export function DomainsPanel({
                             {https ? (
                                 <Field>
                                     <FieldLabel>Certificate Provider</FieldLabel>
-                                    <Select value={certificate} onValueChange={(v) => v && setCertificate(v as Domain['certificate'])}>
+                                    <Select value={certificate} onValueChange={(v) => v && setCertificate(v)}>
                                         <SelectTrigger>
                                             <SelectValue />
                                         </SelectTrigger>

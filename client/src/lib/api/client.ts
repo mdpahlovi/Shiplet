@@ -18,7 +18,6 @@ import type {
     NotificationChannel,
     Project,
     ProjectSummary,
-    Registry,
     Server,
     Service,
     ServiceKind,
@@ -129,12 +128,6 @@ export const api = {
             create: (payload: { type: GitProvider['type']; name: string; account: string }) =>
                 unwrap<GitProvider>(baseAxios.post('/git-providers', payload)),
             remove: (id: string) => unwrap<null>(baseAxios.delete(`/git-providers/${id}`)),
-        },
-        registries: {
-            list: () => unwrap<Registry[]>(baseAxios.get('/registries')),
-            create: (payload: { name: string; url: string; username: string; password?: string }) =>
-                unwrap<Registry>(baseAxios.post('/registries', payload)),
-            remove: (id: string) => unwrap<null>(baseAxios.delete(`/registries/${id}`)),
         },
         notifications: {
             list: () => unwrap<NotificationChannel[]>(baseAxios.get('/notifications')),

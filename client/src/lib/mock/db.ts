@@ -9,7 +9,6 @@ import type {
     GitProvider,
     NotificationChannel,
     Project,
-    Registry,
     Server,
     Service,
     SshKey,
@@ -47,7 +46,6 @@ export type DB = {
     servers: Server[]
     sshKeys: SshKey[]
     gitProviders: GitProvider[]
-    registries: Registry[]
     destinations: Destination[]
     notifications: NotificationChannel[]
     activity: ActivityEvent[]
@@ -448,7 +446,6 @@ volumes:
             },
         ],
         gitProviders: [{ id: 'git_gh', type: 'github', name: 'GitHub App', account: 'mdpahlovi', createdAt: daysAgo(38) }],
-        registries: [{ id: 'reg_ghcr', name: 'GitHub Container Registry', url: 'ghcr.io', username: 'mdpahlovi', createdAt: daysAgo(30) }],
         destinations: [
             {
                 id: 'dst_r2',

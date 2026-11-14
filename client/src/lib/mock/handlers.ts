@@ -72,8 +72,15 @@ function deepMerge<T extends object>(target: T, patch: Partial<T>): T {
     const out = { ...target } as Record<string, unknown>
     for (const [key, value] of Object.entries(patch)) {
         const current = out[key]
-        if (value && typeof value === 'object' && !Array.isArray(value) && current && typeof current === 'object' && !Array.isArray(current)) {
-            out[key] = deepMerge(current as object, value as object)
+        if (
+            value &&
+            typeof value === 'object' &&
+            !Array.isArray(value) &&
+            current &&
+            typeof current === 'object' &&
+            !Array.isArray(current)
+        ) {
+            out[key] = deepMerge(current, value)
         } else if (value !== undefined) {
             out[key] = value
         }
@@ -154,7 +161,15 @@ function serverMetrics(server: Server, at = Date.now()) {
     if (server.status !== 'online') return { ...server.metrics, cpu: 0, memory: 0, networkIn: 0, networkOut: 0 }
     const t = at / 60_000
     const wobble = (base: number, key: string, amp: number) =>
-        Math.max(1, Math.min(99, Math.round(base + Math.sin(t / 7 + hash(server.id + key)) * amp + (seeded(`${server.id}${key}${Math.floor(t)}`) - 0.5) * amp)))
+        Math.max(
+            1,
+            Math.min(
+                99,
+                Math.round(
+                    base + Math.sin(t / 7 + hash(server.id + key)) * amp + (seeded(`${server.id}${key}${Math.floor(t)}`) - 0.5) * amp,
+                ),
+            ),
+        )
     return {
         cpu: wobble(server.metrics.cpu, 'cpu', 14),
         memory: wobble(server.metrics.memory, 'mem', 4),
@@ -214,7 +229,14 @@ route('GET', '/projects', () => [...db.projects].sort((a, b) => b.updatedAt.loca
 
 route('POST', '/projects', ({ body }) => {
     required(body?.name, 'Name')
-    const project: Project = { id: uid('prj_'), name: body.name.trim(), description: body.description ?? '', env: '', createdAt: now(), updatedAt: now() }
+    const project: Project = {
+        id: uid('prj_'),
+        name: body.name.trim(),
+        description: body.description ?? '',
+        env: '',
+        createdAt: now(),
+        updatedAt: now(),
+    }
     db.projects.push(project)
     logActivity('create', `Project ${project.name} created`)
     persist()
@@ -273,8 +295,20 @@ route('POST', '/projects/:id/services', ({ params, body }) => {
         service = {
             ...base,
             kind: 'application',
-            source: { type: sourceType, repository: body.repository ?? '', branch: body.branch || 'main', buildPath: '/', image: body.image ?? '' },
-            build: { type: body.buildType ?? 'nixpacks', dockerfilePath: 'Dockerfile', publishDirectory: 'dist', buildCommand: '', startCommand: '' },
+            source: {
+                type: sourceType,
+                repository: body.repository ?? '',
+                branch: body.branch || 'main',
+                buildPath: '/',
+                image: body.image ?? '',
+            },
+            build: {
+                type: body.buildType ?? 'nixpacks',
+                dockerfilePath: 'Dockerfile',
+                publishDirectory: 'dist',
+                buildCommand: '',
+                startCommand: '',
+            },
             domains: [],
             ports: [],
             autoDeploy: sourceType === 'github',
@@ -309,7 +343,10 @@ route('POST', '/projects/:id/services', ({ params, body }) => {
 
     db.services.push(service)
     project.updatedAt = now()
-    logActivity('create', `${service.kind === 'database' ? 'Database' : service.kind === 'compose' ? 'Compose stack' : 'Application'} ${service.name} created in ${project.name}`)
+    logActivity(
+        'create',
+        `${service.kind === 'database' ? 'Database' : service.kind === 'compose' ? 'Compose stack' : 'Application'} ${service.name} created in ${project.name}`,
+    )
     if (service.kind === 'database') startDeployment(service, 'manual', 'Database provisioned')
     persist()
     return service
@@ -328,7 +365,7 @@ route('PATCH', '/services/:id', ({ params, body }) => {
     if (idx === -1) throw new HttpError(404, 'Service not found')
     const { id: _id, kind: _kind, projectId: _p, ...patch } = body ?? {}
     if (patch.name !== undefined) required(patch.name, 'Name')
-    db.services[idx] = { ...deepMerge(db.services[idx], patch), updatedAt: now() } as Service
+    db.services[idx] = { ...deepMerge(db.services[idx], patch), updatedAt: now() }
     persist()
     return db.services[idx]
 })
@@ -401,7 +438,11 @@ function domainService(id: string) {
 function validateDomain(svc: Application | Compose, body: Partial<Domain>, ignoreId?: string) {
     required(body.host, 'Host')
     if (!/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(body.host!)) throw new HttpError(422, 'Enter a valid hostname')
-    const taken = db.services.some((s) => s.kind !== 'database' && s.domains.some((d) => d.host === body.host && (d.path ?? '/') === (body.path ?? '/') && d.id !== ignoreId))
+    const taken = db.services.some(
+        (s) =>
+            s.kind !== 'database' &&
+            s.domains.some((d) => d.host === body.host && (d.path ?? '/') === (body.path ?? '/') && d.id !== ignoreId),
+    )
     if (taken) throw new HttpError(409, `${body.host} is already used by another service`)
     void svc
 }
@@ -490,7 +531,11 @@ route('GET', '/deployments/:id', ({ params }): DeploymentDetail => {
     const elapsed = Date.now() - new Date(d.createdAt).getTime()
     const done = d.status !== 'queued' && d.status !== 'building'
     const lines = d.script.filter((l) => done || l.offset <= elapsed)
-    const logs = (d.status === 'cancelled' ? lines.filter((l) => l.offset <= new Date(d.finishedAt!).getTime() - new Date(d.createdAt).getTime()) : lines).map((l) => ({
+    const logs = (
+        d.status === 'cancelled'
+            ? lines.filter((l) => l.offset <= new Date(d.finishedAt!).getTime() - new Date(d.createdAt).getTime())
+            : lines
+    ).map((l) => ({
         ts: new Date(new Date(d.createdAt).getTime() + l.offset).toISOString(),
         level: l.level,
         message: l.message,
@@ -644,9 +689,15 @@ route('POST', '/templates/:id/deploy', ({ params, body }) => {
 /* Settings collections                                                */
 /* ------------------------------------------------------------------ */
 
-type CollectionKey = 'sshKeys' | 'gitProviders' | 'registries' | 'destinations' | 'notifications'
+type CollectionKey = 'sshKeys' | 'gitProviders' | 'destinations' | 'notifications'
 
-function collection(path: string, key: CollectionKey, prefix: string, build: (body: Record<string, unknown>) => object, requiredFields: string[]) {
+function collection(
+    path: string,
+    key: CollectionKey,
+    prefix: string,
+    build: (body: Record<string, unknown>) => object,
+    requiredFields: string[],
+) {
     route('GET', path, () => db[key])
     route('POST', path, ({ body }) => {
         requiredFields.forEach((f) => required(body?.[f], f.charAt(0).toUpperCase() + f.slice(1)))
@@ -664,7 +715,9 @@ function collection(path: string, key: CollectionKey, prefix: string, build: (bo
     })
     route('DELETE', `${path}/:id`, ({ params }) => {
         find(db[key] as unknown as { id: string }[], params.id)
-        ;(db as unknown as Record<string, { id: string }[]>)[key] = (db[key] as unknown as { id: string }[]).filter((i) => i.id !== params.id)
+        ;(db as unknown as Record<string, { id: string }[]>)[key] = (db[key] as unknown as { id: string }[]).filter(
+            (i) => i.id !== params.id,
+        )
         persist()
         return null
     })
@@ -682,8 +735,10 @@ collection(
     }),
     ['name'],
 )
-collection('/git-providers', 'gitProviders', 'git_', (b) => ({ type: b.type ?? 'github', name: b.name, account: b.account ?? '' }), ['name', 'account'])
-collection('/registries', 'registries', 'reg_', (b) => ({ name: b.name, url: b.url, username: b.username ?? '' }), ['name', 'url'])
+collection('/git-providers', 'gitProviders', 'git_', (b) => ({ type: b.type ?? 'github', name: b.name, account: b.account ?? '' }), [
+    'name',
+    'account',
+])
 collection(
     '/destinations',
     'destinations',

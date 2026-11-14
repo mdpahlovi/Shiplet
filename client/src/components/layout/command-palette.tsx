@@ -82,11 +82,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                     key={svc.id}
                                     type="button"
                                     onClick={() =>
-                                        go(() =>
-                                            void navigate({
-                                                to: '/projects/$projectId/services/$serviceId',
-                                                params: { projectId: svc.projectId, serviceId: svc.id },
-                                            }),
+                                        go(
+                                            () =>
+                                                void navigate({
+                                                    to: '/projects/$projectId/services/$serviceId',
+                                                    params: { projectId: svc.projectId, serviceId: svc.id },
+                                                }),
                                         )
                                     }
                                     className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors"
@@ -119,9 +120,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                 <button
                                     key={prj.id}
                                     type="button"
-                                    onClick={() =>
-                                        go(() => void navigate({ to: '/projects/$projectId', params: { projectId: prj.id } }))
-                                    }
+                                    onClick={() => go(() => void navigate({ to: '/projects/$projectId', params: { projectId: prj.id } }))}
                                     className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors"
                                 >
                                     <div className="flex items-center gap-2.5">
@@ -141,9 +140,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                 <button
                                     key={srv.id}
                                     type="button"
-                                    onClick={() =>
-                                        go(() => void navigate({ to: '/servers/$serverId', params: { serverId: srv.id } }))
-                                    }
+                                    onClick={() => go(() => void navigate({ to: '/servers/$serverId', params: { serverId: srv.id } }))}
                                     className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors"
                                 >
                                     <div className="flex items-center gap-2.5">

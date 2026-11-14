@@ -6,7 +6,11 @@ export type ScriptLine = { offset: number; level: LogLine['level']; message: str
 const QUEUE_MS = 1500
 
 /** Build the log "script" for a deployment. Each line becomes visible `offset` ms after the deployment starts. */
-export function buildDeployScript(service: Service, sha: string | null, outcome: 'success' | 'failed'): { script: ScriptLine[]; durationMs: number } {
+export function buildDeployScript(
+    service: Service,
+    sha: string | null,
+    outcome: 'success' | 'failed',
+): { script: ScriptLine[]; durationMs: number } {
     const lines: Array<[LogLine['level'], string]> = []
     const short = sha?.slice(0, 7)
 
@@ -69,7 +73,17 @@ export function buildDeployScript(service: Service, sha: string | null, outcome:
 
     if (outcome === 'failed') {
         lines.push(['warn', 'Process exited with non-zero status'])
-        lines.push(['error', pick(['Error: Cannot find module "./dist/server.js"', 'ERROR: failed to solve: process "/bin/sh -c bun run build" did not complete successfully: exit code 1', 'Health check failed after 5 attempts (GET /health → 502)'], service.id + (sha ?? ''))])
+        lines.push([
+            'error',
+            pick(
+                [
+                    'Error: Cannot find module "./dist/server.js"',
+                    'ERROR: failed to solve: process "/bin/sh -c bun run build" did not complete successfully: exit code 1',
+                    'Health check failed after 5 attempts (GET /health → 502)',
+                ],
+                service.id + (sha ?? ''),
+            ),
+        ])
         lines.push(['error', 'Deployment failed ✗'])
     } else {
         lines.push(['info', 'Pushing image to internal registry'])
