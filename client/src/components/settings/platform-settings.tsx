@@ -22,16 +22,114 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, GitProvider, NotificationChannel, NotificationEvent, Registry, RegistryType } from '@/lib/api'
-import { api, gitProvidersApi, registriesApi, REGISTRY_TYPE_LABELS, REGISTRY_TYPE_OPTIONS } from '@/lib/api'
+import {
+    api,
+    githubApi,
+    gitProvidersApi,
+    registriesApi,
+    REGISTRY_TYPE_LABELS,
+    REGISTRY_TYPE_OPTIONS,
+    submitGithubManifestForm,
+} from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Bell, Box, Code2, Edit2, Plus, Refresh, Trash } from 'reicon-react'
+import { ArrowUpRight, Bell, Box, Code2, Edit2, Plus, Refresh, Trash } from 'reicon-react'
 import { z } from 'zod'
 
 /* ------------------------------------------------------------------ */
 /* Git Providers                                                       */
 /* ------------------------------------------------------------------ */
+
+const connectGithubSchema = z.object({
+    name: z.string().trim().min(1, 'Connection name is required').max(100),
+    organization: z.string().trim().max(100),
+    url: z.string().trim().min(1, 'GitHub URL is required').max(255),
+    shared: z.boolean(),
+})
+
+function ConnectGithubDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+    const manifestMutation = useMutation({
+        mutationFn: githubApi.manifest,
+        onSuccess: (response) => {
+            submitGithubManifestForm(response.data.data)
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Failed to start GitHub App registration',
+                description: error.message,
+            })
+        },
+    })
+
+    const form = useAppForm({
+        defaultValues: {
+            name: '',
+            organization: '',
+            url: 'https://github.com',
+            shared: false,
+        },
+        validators: {
+            onSubmit: connectGithubSchema,
+        },
+        onSubmit: async ({ value }) => {
+            await manifestMutation.mutateAsync(value)
+        },
+    })
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Connect GitHub App</DialogTitle>
+                    <DialogDescription>
+                        Register a dedicated GitHub App via GitHub&apos;s manifest flow for repository access and automatic push webhooks.
+                    </DialogDescription>
+                </DialogHeader>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="flex flex-col gap-4"
+                >
+                    <form.AppField name="name">
+                        {(field) => <field.FormInput label="Connection Name" placeholder="Acme GitHub App" />}
+                    </form.AppField>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <form.AppField name="organization">
+                            {(field) => (
+                                <field.FormInput label="GitHub Organization (optional)" placeholder="Leave blank for personal account" />
+                            )}
+                        </form.AppField>
+
+                        <form.AppField name="url">
+                            {(field) => (
+                                <field.FormInput label="GitHub URL" placeholder="https://github.com" className="font-mono text-xs" />
+                            )}
+                        </form.AppField>
+                    </div>
+
+                    <form.AppField name="shared">
+                        {(field) => <field.FormCheckbox label="Share this GitHub App with all organization members" />}
+                    </form.AppField>
+
+                    <DialogFooter>
+                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <form.AppForm>
+                            <form.FormSubmit label="Continue to GitHub" />
+                        </form.AppForm>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 const editGitProviderSchema = z.object({
     name: z.string().trim().min(1, 'Connection name is required').max(100),
@@ -157,6 +255,7 @@ function renderProviderSubtitle(provider: GitProvider) {
 
 export function GitProvidersSettings() {
     const queryClient = useQueryClient()
+    const [githubOpen, setGithubOpen] = useState(false)
     const [editing, setEditing] = useState<GitProvider | null>(null)
     const [deleting, setDeleting] = useState<GitProvider | null>(null)
 
@@ -166,6 +265,20 @@ export function GitProvidersSettings() {
     })
 
     const providers = providerData?.data.data ?? []
+
+    const installGithubMutation = useMutation({
+        mutationFn: githubApi.installUrl,
+        onSuccess: (response) => {
+            window.location.assign(response.data.data.installUrl)
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Failed to open GitHub installation page',
+                description: error.message,
+            })
+        },
+    })
 
     const removeMutation = useMutation({
         mutationFn: gitProvidersApi.remove,
@@ -188,6 +301,14 @@ export function GitProvidersSettings() {
             <CardHeader>
                 <CardTitle>Git Providers</CardTitle>
                 <CardDescription>Connect GitHub Apps and GitLab for automatic push deployments.</CardDescription>
+                <CardAction>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button size="sm" onClick={() => setGithubOpen(true)}>
+                            <Plus data-icon="inline-start" />
+                            Connect GitHub
+                        </Button>
+                    </div>
+                </CardAction>
             </CardHeader>
             <CardContent className="gap-4">
                 {isLoading ? (
@@ -229,6 +350,17 @@ export function GitProvidersSettings() {
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
+                                {p.type === 'github' && p.canManage && !p.github?.installed ? (
+                                    <Button
+                                        variant="outline"
+                                        size="xs"
+                                        disabled={installGithubMutation.isPending}
+                                        onClick={() => installGithubMutation.mutate(p.id)}
+                                    >
+                                        <ArrowUpRight data-icon="inline-start" />
+                                        Install App
+                                    </Button>
+                                ) : null}
                                 {p.canManage ? (
                                     <>
                                         <Button variant="ghost" size="icon-xs" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}>
@@ -249,6 +381,8 @@ export function GitProvidersSettings() {
                     ))
                 )}
             </CardContent>
+
+            <ConnectGithubDialog key={githubOpen ? 'gh-open' : 'gh-closed'} open={githubOpen} onOpenChange={setGithubOpen} />
 
             <EditGitProviderDialog
                 key={editing?.id ?? 'closed'}

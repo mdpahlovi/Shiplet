@@ -6,6 +6,7 @@ import { OpenAPI } from "./lib/auth";
 import { clientOrigins } from "./lib/url";
 import { auth } from "./modules/auth";
 import { gitProvider } from "./modules/git-provider";
+import { github } from "./modules/github";
 import { registry } from "./modules/registry";
 import { upload } from "./modules/upload";
 import { errors } from "./plugins/errors";
@@ -41,6 +42,7 @@ export const app = new Elysia()
     .use(auth)
     .use(upload)
     .use(registry)
-    .use(gitProvider);
+    .use(gitProvider)
+    .use(github);
 
 export type App = typeof app;
