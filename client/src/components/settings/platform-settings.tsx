@@ -25,6 +25,8 @@ import type { ErrorResponse, GitProvider, NotificationChannel, NotificationEvent
 import {
     api,
     githubApi,
+    gitlabApi,
+    gitlabCallbackUri,
     gitProvidersApi,
     registriesApi,
     REGISTRY_TYPE_LABELS,
@@ -34,7 +36,7 @@ import {
 import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ArrowUpRight, Bell, Box, Code2, Edit2, Plus, Refresh, Trash } from 'reicon-react'
+import { ArrowUpRight, Bell, Box, Code2, Copy, Edit2, Plus, Refresh, Trash } from 'reicon-react'
 import { z } from 'zod'
 
 /* ------------------------------------------------------------------ */
@@ -253,10 +255,193 @@ function renderProviderSubtitle(provider: GitProvider) {
     return <>connected {formatRelativeTime(provider.createdAt)}</>
 }
 
+const gitlabFormSchema = z.object({
+    name: z.string().trim().min(1, 'Connection name is required').max(100),
+    url: z.string().trim().min(1, 'GitLab URL is required').max(255),
+    internalUrl: z.string().trim().max(255),
+    applicationId: z.string().trim().min(1, 'Application ID is required').max(255),
+    secret: z.string().max(255),
+    groupName: z.string().trim().max(255),
+    shared: z.boolean(),
+})
+
+const createGitlabFormSchema = gitlabFormSchema.extend({
+    secret: z.string().trim().min(1, 'Application secret is required').max(255),
+})
+
+function GitlabFormDialog({
+    open,
+    onOpenChange,
+    editing,
+}: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    editing: GitProvider | null
+}) {
+    const queryClient = useQueryClient()
+    const isEditing = editing !== null
+
+    const saveMutation = useMutation({
+        mutationFn: async (values: z.infer<typeof gitlabFormSchema>) => {
+            const payload = {
+                name: values.name.trim(),
+                url: values.url.trim(),
+                internalUrl: values.internalUrl.trim() || null,
+                applicationId: values.applicationId.trim(),
+                groupName: values.groupName.trim() || null,
+                shared: values.shared,
+            }
+            if (isEditing) {
+                return gitlabApi.update(editing.id, {
+                    ...payload,
+                    ...(values.secret.trim() ? { secret: values.secret.trim() } : {}),
+                })
+            } else {
+                return gitlabApi.create({
+                    ...payload,
+                    secret: values.secret.trim(),
+                })
+            }
+        },
+        onSuccess: async (response) => {
+            await queryClient.invalidateQueries({ queryKey: ['git-providers'] })
+            onOpenChange(false)
+            if ('authorizeUrl' in response.data.data) {
+                window.location.assign(response.data.data.authorizeUrl)
+            } else {
+                toast.add({ type: 'success', title: 'GitLab provider updated' })
+            }
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: isEditing ? 'Failed to update GitLab provider' : 'Failed to connect GitLab',
+                description: error.message,
+            })
+        },
+    })
+
+    const form = useAppForm({
+        defaultValues: {
+            name: editing?.name ?? '',
+            url: editing?.gitlab?.url ?? 'https://gitlab.com',
+            internalUrl: editing?.gitlab?.internalUrl ?? '',
+            applicationId: editing?.gitlab?.applicationId ?? '',
+            secret: '',
+            groupName: editing?.gitlab?.groupName ?? '',
+            shared: editing?.shared ?? false,
+        },
+        validators: {
+            onSubmit: isEditing ? gitlabFormSchema : createGitlabFormSchema,
+        },
+        onSubmit: async ({ value }) => {
+            await saveMutation.mutateAsync(value)
+        },
+    })
+
+    async function copyRedirectUri() {
+        await navigator.clipboard.writeText(gitlabCallbackUri)
+        toast.add({ type: 'info', title: 'Redirect URI copied to clipboard' })
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{isEditing ? 'Edit GitLab Provider' : 'Connect GitLab OAuth Application'}</DialogTitle>
+                    <DialogDescription>
+                        Create a GitLab OAuth application with scopes <code>api</code>, <code>read_user</code>, and{' '}
+                        <code>read_repository</code>, then paste its Application ID and Secret below.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="border-border bg-muted/40 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
+                    <div className="min-w-0">
+                        <p className="text-muted-foreground font-medium">Redirect URI</p>
+                        <code className="text-foreground block truncate font-mono">{gitlabCallbackUri}</code>
+                    </div>
+                    <Button type="button" variant="outline" size="xs" onClick={() => void copyRedirectUri()}>
+                        <Copy data-icon="inline-start" />
+                        Copy
+                    </Button>
+                </div>
+
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="flex flex-col gap-4"
+                >
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <form.AppField name="name">
+                            {(field) => <field.FormInput label="Connection Name" placeholder="Acme GitLab" />}
+                        </form.AppField>
+
+                        <form.AppField name="groupName">
+                            {(field) => <field.FormInput label="Group / Subgroup (optional)" placeholder="acme-team" />}
+                        </form.AppField>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <form.AppField name="url">
+                            {(field) => (
+                                <field.FormInput label="GitLab URL" placeholder="https://gitlab.com" className="font-mono text-xs" />
+                            )}
+                        </form.AppField>
+
+                        <form.AppField name="internalUrl">
+                            {(field) => (
+                                <field.FormInput
+                                    label="Internal URL (optional)"
+                                    placeholder="http://gitlab.internal:8080"
+                                    className="font-mono text-xs"
+                                />
+                            )}
+                        </form.AppField>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <form.AppField name="applicationId">
+                            {(field) => <field.FormInput label="Application ID" placeholder="8f9c2a..." className="font-mono text-xs" />}
+                        </form.AppField>
+
+                        <form.AppField name="secret">
+                            {(field) => (
+                                <field.FormInput
+                                    type="password"
+                                    label={isEditing ? 'New Secret (optional)' : 'Secret'}
+                                    placeholder={isEditing ? 'Leave blank to keep existing' : 'gloas-...'}
+                                />
+                            )}
+                        </form.AppField>
+                    </div>
+
+                    <form.AppField name="shared">
+                        {(field) => <field.FormCheckbox label="Share this GitLab connection with all organization members" />}
+                    </form.AppField>
+
+                    <DialogFooter>
+                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <form.AppForm>
+                            <form.FormSubmit label={isEditing ? 'Save Changes' : 'Save & Authorize'} />
+                        </form.AppForm>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
 export function GitProvidersSettings() {
     const queryClient = useQueryClient()
     const [githubOpen, setGithubOpen] = useState(false)
-    const [editing, setEditing] = useState<GitProvider | null>(null)
+    const [gitlabOpen, setGitlabOpen] = useState(false)
+    const [editingGithub, setEditingGithub] = useState<GitProvider | null>(null)
+    const [editingGitlab, setEditingGitlab] = useState<GitProvider | null>(null)
     const [deleting, setDeleting] = useState<GitProvider | null>(null)
 
     const { data: providerData, isLoading } = useQuery({
@@ -280,6 +465,20 @@ export function GitProvidersSettings() {
         },
     })
 
+    const authorizeGitlabMutation = useMutation({
+        mutationFn: gitlabApi.authorizeUrl,
+        onSuccess: (response) => {
+            window.location.assign(response.data.data.authorizeUrl)
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Failed to start GitLab authorization',
+                description: error.message,
+            })
+        },
+    })
+
     const removeMutation = useMutation({
         mutationFn: gitProvidersApi.remove,
         onSuccess: async () => {
@@ -296,6 +495,14 @@ export function GitProvidersSettings() {
         },
     })
 
+    function handleEdit(provider: GitProvider) {
+        if (provider.type === 'gitlab') {
+            setEditingGitlab(provider)
+        } else {
+            setEditingGithub(provider)
+        }
+    }
+
     return (
         <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
@@ -303,6 +510,10 @@ export function GitProvidersSettings() {
                 <CardDescription>Connect GitHub Apps and GitLab for automatic push deployments.</CardDescription>
                 <CardAction>
                     <div className="flex flex-wrap items-center gap-2">
+                        <Button size="sm" variant="outline" onClick={() => setGitlabOpen(true)}>
+                            <Plus data-icon="inline-start" />
+                            Connect GitLab
+                        </Button>
                         <Button size="sm" onClick={() => setGithubOpen(true)}>
                             <Plus data-icon="inline-start" />
                             Connect GitHub
@@ -361,9 +572,20 @@ export function GitProvidersSettings() {
                                         Install App
                                     </Button>
                                 ) : null}
+                                {p.type === 'gitlab' && p.canManage && (!p.gitlab?.connected || p.gitlab.expired) ? (
+                                    <Button
+                                        variant="outline"
+                                        size="xs"
+                                        disabled={authorizeGitlabMutation.isPending}
+                                        onClick={() => authorizeGitlabMutation.mutate(p.id)}
+                                    >
+                                        <ArrowUpRight data-icon="inline-start" />
+                                        {p.gitlab?.expired ? 'Reconnect' : 'Authorize'}
+                                    </Button>
+                                ) : null}
                                 {p.canManage ? (
                                     <>
-                                        <Button variant="ghost" size="icon-xs" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}>
+                                        <Button variant="ghost" size="icon-xs" aria-label={`Edit ${p.name}`} onClick={() => handleEdit(p)}>
                                             <Edit2 />
                                         </Button>
                                         <Button
@@ -384,11 +606,23 @@ export function GitProvidersSettings() {
 
             <ConnectGithubDialog key={githubOpen ? 'gh-open' : 'gh-closed'} open={githubOpen} onOpenChange={setGithubOpen} />
 
+            <GitlabFormDialog
+                key={editingGitlab?.id ?? (gitlabOpen ? 'gl-new' : 'gl-closed')}
+                open={gitlabOpen || editingGitlab !== null}
+                editing={editingGitlab}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setGitlabOpen(false)
+                        setEditingGitlab(null)
+                    }
+                }}
+            />
+
             <EditGitProviderDialog
-                key={editing?.id ?? 'closed'}
-                provider={editing}
-                open={editing !== null}
-                onOpenChange={(open) => !open && setEditing(null)}
+                key={editingGithub?.id ?? 'closed'}
+                provider={editingGithub}
+                open={editingGithub !== null}
+                onOpenChange={(open) => !open && setEditingGithub(null)}
             />
 
             <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
