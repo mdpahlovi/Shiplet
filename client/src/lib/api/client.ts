@@ -12,7 +12,6 @@ import type {
     Deployment,
     DeploymentDetail,
     Domain,
-    GitProvider,
     LogLine,
     MetricPoint,
     NotificationChannel,
@@ -123,12 +122,6 @@ export const api = {
             unwrap<Service>(baseAxios.post(`/templates/${id}/deploy`, payload)),
     },
     settings: {
-        gitProviders: {
-            list: () => unwrap<GitProvider[]>(baseAxios.get('/git-providers')),
-            create: (payload: { type: GitProvider['type']; name: string; account: string }) =>
-                unwrap<GitProvider>(baseAxios.post('/git-providers', payload)),
-            remove: (id: string) => unwrap<null>(baseAxios.delete(`/git-providers/${id}`)),
-        },
         notifications: {
             list: () => unwrap<NotificationChannel[]>(baseAxios.get('/notifications')),
             create: (payload: Omit<NotificationChannel, 'id' | 'createdAt' | 'enabled'>) =>

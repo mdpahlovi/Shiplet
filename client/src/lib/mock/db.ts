@@ -6,7 +6,6 @@ import type {
     Database,
     Deployment,
     Destination,
-    GitProvider,
     NotificationChannel,
     Project,
     Server,
@@ -45,7 +44,6 @@ export type DB = {
     backups: Backup[]
     servers: Server[]
     sshKeys: SshKey[]
-    gitProviders: GitProvider[]
     destinations: Destination[]
     notifications: NotificationChannel[]
     activity: ActivityEvent[]
@@ -445,7 +443,6 @@ volumes:
                 lastUsedAt: hoursAgo(5),
             },
         ],
-        gitProviders: [{ id: 'git_gh', type: 'github', name: 'GitHub App', account: 'mdpahlovi', createdAt: daysAgo(38) }],
         destinations: [
             {
                 id: 'dst_r2',

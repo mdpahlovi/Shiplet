@@ -2,15 +2,26 @@ import { PageHeader } from '@/components/layout/page-header'
 import { GitProvidersSettings, NotificationsSettings, RegistriesSettings, SystemSettings } from '@/components/settings/platform-settings'
 import { ProfileForm } from '@/components/settings/profile-form'
 import { SecurityForm } from '@/components/settings/security-form'
+import { toast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect } from 'react'
+import { z } from 'zod'
 
-export const Route = createFileRoute('/__main/settings')({
-    component: RouteComponent,
+const VALID_TABS = ['profile', 'security', 'git', 'registries', 'notifications'] as const
+
+type SettingsTab = (typeof VALID_TABS)[number]
+
+const settingsSearchSchema = z.object({
+    tab: z.enum(VALID_TABS).optional().catch(undefined),
+    connected: z.string().optional().catch(undefined),
+    error: z.string().optional().catch(undefined),
 })
 
-type SettingsTab = 'profile' | 'security' | 'git' | 'registries' | 'notifications'
+export const Route = createFileRoute('/__main/settings')({
+    validateSearch: settingsSearchSchema,
+    component: RouteComponent,
+})
 
 const TABS: { value: SettingsTab; label: string }[] = [
     { value: 'profile', label: 'My Profile' },
@@ -21,11 +32,44 @@ const TABS: { value: SettingsTab; label: string }[] = [
 ]
 
 function RouteComponent() {
-    const [tab, setTab] = useState<SettingsTab>('profile')
+    const search = Route.useSearch()
+    const navigate = Route.useNavigate()
+    const tab: SettingsTab = search.tab ?? 'profile'
+
+    useEffect(() => {
+        if (!search.connected && !search.error) return
+
+        if (search.connected) {
+            const label = search.connected === 'github' ? 'GitHub App' : search.connected === 'gitlab' ? 'GitLab' : search.connected
+            toast.add({
+                type: 'success',
+                title: `${label} connected`,
+                description: 'Repository access and webhooks have been configured.',
+            })
+        } else if (search.error) {
+            toast.add({
+                type: 'error',
+                title: 'Provider connection failed',
+                description: search.error,
+            })
+        }
+
+        void navigate({
+            search: { tab: search.tab ?? 'git' },
+            replace: true,
+        })
+    }, [search.connected, search.error, search.tab, navigate])
+
+    function setTab(nextTab: SettingsTab) {
+        void navigate({
+            search: nextTab === 'profile' ? {} : { tab: nextTab },
+            replace: true,
+        })
+    }
 
     return (
         <div className="flex flex-col gap-4">
-            <PageHeader title="Settings" subtitle="Manage your account, Git providers, SSH keys, registries and S3 backup buckets." />
+            <PageHeader title="Settings" subtitle="Manage your account, Git providers, registries and alert channels." />
 
             <div className="bg-card flex w-max flex-wrap items-center gap-1 rounded-full p-1">
                 {TABS.map((item) => (

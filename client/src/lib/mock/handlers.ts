@@ -689,7 +689,7 @@ route('POST', '/templates/:id/deploy', ({ params, body }) => {
 /* Settings collections                                                */
 /* ------------------------------------------------------------------ */
 
-type CollectionKey = 'sshKeys' | 'gitProviders' | 'destinations' | 'notifications'
+type CollectionKey = 'sshKeys' | 'destinations' | 'notifications'
 
 function collection(
     path: string,
@@ -735,10 +735,6 @@ collection(
     }),
     ['name'],
 )
-collection('/git-providers', 'gitProviders', 'git_', (b) => ({ type: b.type ?? 'github', name: b.name, account: b.account ?? '' }), [
-    'name',
-    'account',
-])
 collection(
     '/destinations',
     'destinations',

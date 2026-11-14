@@ -231,14 +231,6 @@ export type Template = {
 /* Settings resources                                                  */
 /* ------------------------------------------------------------------ */
 
-export type GitProvider = {
-    id: ID
-    type: 'github' | 'gitlab'
-    name: string
-    account: string
-    createdAt: ISODate
-}
-
 export type NotificationChannel = {
     id: ID
     type: 'email' | 'telegram' | 'discord'

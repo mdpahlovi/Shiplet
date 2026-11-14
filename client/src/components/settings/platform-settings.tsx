@@ -22,7 +22,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, GitProvider, NotificationChannel, NotificationEvent, Registry, RegistryType } from '@/lib/api'
-import { api, registriesApi, REGISTRY_TYPE_LABELS, REGISTRY_TYPE_OPTIONS } from '@/lib/api'
+import { api, gitProvidersApi, registriesApi, REGISTRY_TYPE_LABELS, REGISTRY_TYPE_OPTIONS } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -33,34 +33,153 @@ import { z } from 'zod'
 /* Git Providers                                                       */
 /* ------------------------------------------------------------------ */
 
-export function GitProvidersSettings() {
+const editGitProviderSchema = z.object({
+    name: z.string().trim().min(1, 'Connection name is required').max(100),
+    shared: z.boolean(),
+})
+
+function EditGitProviderDialog({
+    provider,
+    open,
+    onOpenChange,
+}: {
+    provider: GitProvider | null
+    open: boolean
+    onOpenChange: (open: boolean) => void
+}) {
     const queryClient = useQueryClient()
-    const [open, setOpen] = useState(false)
-    const [type, setType] = useState<GitProvider['type']>('github')
-    const [name, setName] = useState('')
-    const [account, setAccount] = useState('')
 
-    const { data: providers = [] } = useQuery({
-        queryKey: ['git-providers'],
-        queryFn: () => api.settings.gitProviders.list(),
-    })
-
-    const createMutation = useMutation({
-        mutationFn: () => api.settings.gitProviders.create({ type, name: name.trim(), account: account.trim() }),
+    const updateMutation = useMutation({
+        mutationFn: async (values: z.infer<typeof editGitProviderSchema>) => {
+            if (!provider) throw new Error('No provider selected')
+            return gitProvidersApi.update(provider.id, values)
+        },
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['git-providers'] })
-            setOpen(false)
-            setName('')
-            setAccount('')
-            toast.add({ type: 'success', title: 'Git provider connected' })
+            onOpenChange(false)
+            toast.add({ type: 'success', title: 'Git provider updated' })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Failed to update Git provider',
+                description: error.message,
+            })
         },
     })
 
+    const form = useAppForm({
+        defaultValues: {
+            name: provider?.name ?? '',
+            shared: provider?.shared ?? false,
+        },
+        validators: {
+            onSubmit: editGitProviderSchema,
+        },
+        onSubmit: async ({ value }) => {
+            await updateMutation.mutateAsync(value)
+        },
+    })
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Edit Git Provider</DialogTitle>
+                    <DialogDescription>Update the display name or organization sharing settings for this connection.</DialogDescription>
+                </DialogHeader>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="flex flex-col gap-4"
+                >
+                    <form.AppField name="name">
+                        {(field) => <field.FormInput label="Connection Name" placeholder="Acme GitHub App" />}
+                    </form.AppField>
+
+                    <form.AppField name="shared">
+                        {(field) => <field.FormCheckbox label="Share this Git provider with all organization members" />}
+                    </form.AppField>
+
+                    <DialogFooter>
+                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <form.AppForm>
+                            <form.FormSubmit label="Save Changes" />
+                        </form.AppForm>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function renderProviderStatus(provider: GitProvider) {
+    if (provider.type === 'github') {
+        const installed = provider.github?.installed
+        return installed ? <Badge variant="secondary">Installed</Badge> : <Badge variant="destructive">Pending Install</Badge>
+    }
+    if (provider.gitlab?.expired) {
+        return <Badge variant="destructive">Token Expired</Badge>
+    }
+    return provider.gitlab?.connected ? <Badge variant="secondary">Connected</Badge> : <Badge variant="outline">Authorization Needed</Badge>
+}
+
+function renderProviderSubtitle(provider: GitProvider) {
+    if (provider.type === 'github' && provider.github) {
+        const slug = provider.github.appSlug ?? provider.github.appName ?? provider.github.url
+        return (
+            <>
+                <code>{slug}</code> ({provider.github.url}), connected {formatRelativeTime(provider.createdAt)}
+            </>
+        )
+    }
+    if (provider.type === 'gitlab' && provider.gitlab) {
+        return (
+            <>
+                <code>{provider.gitlab.url}</code>
+                {provider.gitlab.groupName ? (
+                    <>
+                        {' '}
+                        • group <code>{provider.gitlab.groupName}</code>
+                    </>
+                ) : null}
+                , connected {formatRelativeTime(provider.createdAt)}
+            </>
+        )
+    }
+    return <>connected {formatRelativeTime(provider.createdAt)}</>
+}
+
+export function GitProvidersSettings() {
+    const queryClient = useQueryClient()
+    const [editing, setEditing] = useState<GitProvider | null>(null)
+    const [deleting, setDeleting] = useState<GitProvider | null>(null)
+
+    const { data: providerData, isLoading } = useQuery({
+        queryKey: ['git-providers'],
+        queryFn: gitProvidersApi.list,
+    })
+
+    const providers = providerData?.data.data ?? []
+
     const removeMutation = useMutation({
-        mutationFn: (id: string) => api.settings.gitProviders.remove(id),
+        mutationFn: gitProvidersApi.remove,
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['git-providers'] })
+            setDeleting(null)
             toast.add({ type: 'info', title: 'Git provider disconnected' })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Failed to disconnect Git provider',
+                description: error.message,
+            })
         },
     })
 
@@ -68,102 +187,97 @@ export function GitProvidersSettings() {
         <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
                 <CardTitle>Git Providers</CardTitle>
-                <CardDescription>
-                    Connect GitHub Apps, GitLab, Bitbucket or self-hosted Gitea for automatic push deployments.
-                </CardDescription>
-                <CardAction>
-                    <Button size="sm" onClick={() => setOpen(true)}>
-                        <Plus data-icon="inline-start" />
-                        Connect Provider
-                    </Button>
-                </CardAction>
+                <CardDescription>Connect GitHub Apps and GitLab for automatic push deployments.</CardDescription>
             </CardHeader>
             <CardContent className="gap-4">
-                {providers.map((p) => (
-                    <div key={p.id} className="border-border bg-muted/50 flex items-center justify-between gap-4 rounded-xl border p-4">
-                        <div className="flex items-center gap-4">
-                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
-                                <Code2 size={16} />
-                            </div>
-                            <div className="flex flex-col gap-1">
-                                <div className="flex items-center gap-2">
-                                    <p className="text-foreground text-sm font-semibold">{p.name}</p>
-                                    <Badge variant="outline" className="uppercase">
-                                        {p.type}
-                                    </Badge>
+                {isLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                        <Spinner />
+                    </div>
+                ) : providers.length === 0 ? (
+                    <Empty className="border">
+                        <EmptyHeader>
+                            <EmptyMedia variant="icon">
+                                <Code2 />
+                            </EmptyMedia>
+                            <EmptyTitle>No Git providers connected</EmptyTitle>
+                            <EmptyDescription>
+                                Connect a GitHub App or GitLab OAuth application to deploy directly from your repositories.
+                            </EmptyDescription>
+                        </EmptyHeader>
+                    </Empty>
+                ) : (
+                    providers.map((p) => (
+                        <div
+                            key={p.id}
+                            className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
+                        >
+                            <div className="flex items-center gap-4">
+                                <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
+                                    <Code2 size={16} />
                                 </div>
-                                <p className="text-muted-foreground text-xs">
-                                    <code>@{p.account}</code>, connected {formatRelativeTime(p.createdAt)}
-                                </p>
+                                <div className="flex flex-col gap-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <p className="text-foreground text-sm font-semibold">{p.name}</p>
+                                        <Badge variant="outline" className="uppercase">
+                                            {p.type}
+                                        </Badge>
+                                        {renderProviderStatus(p)}
+                                        {p.shared ? <Badge variant="secondary">Shared</Badge> : null}
+                                    </div>
+                                    <p className="text-muted-foreground text-xs">{renderProviderSubtitle(p)}</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                {p.canManage ? (
+                                    <>
+                                        <Button variant="ghost" size="icon-xs" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}>
+                                            <Edit2 />
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            aria-label={`Disconnect ${p.name}`}
+                                            onClick={() => setDeleting(p)}
+                                        >
+                                            <Trash />
+                                        </Button>
+                                    </>
+                                ) : null}
                             </div>
                         </div>
-                        <Button variant="ghost" size="icon-xs" onClick={() => removeMutation.mutate(p.id)}>
-                            <Trash />
-                        </Button>
-                    </div>
-                ))}
+                    ))
+                )}
             </CardContent>
 
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Connect Git Provider</DialogTitle>
-                        <DialogDescription>Authorize repository access and webhook registration.</DialogDescription>
-                    </DialogHeader>
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault()
-                            createMutation.mutate()
-                        }}
-                        className="flex flex-col gap-4"
-                    >
-                        <Field>
-                            <FieldLabel>Provider Type</FieldLabel>
-                            <Select value={type} onValueChange={(v) => v && setType(v)}>
-                                <SelectTrigger>
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectGroup>
-                                        <SelectItem value="github">GitHub App</SelectItem>
-                                        <SelectItem value="gitlab">GitLab</SelectItem>
-                                        <SelectItem value="bitbucket">Bitbucket</SelectItem>
-                                        <SelectItem value="gitea">Gitea (Self-hosted)</SelectItem>
-                                    </SelectGroup>
-                                </SelectContent>
-                            </Select>
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="git-name">Connection Name</FieldLabel>
-                            <Input
-                                id="git-name"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                placeholder="Acme GitHub Org"
-                                required
-                            />
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="git-acc">Organization / Account</FieldLabel>
-                            <Input
-                                id="git-acc"
-                                value={account}
-                                onChange={(e) => setAccount(e.target.value)}
-                                placeholder="acme-inc"
-                                required
-                            />
-                        </Field>
-                        <DialogFooter>
-                            <Button type="button" variant="muted" onClick={() => setOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={!name.trim() || !account.trim() || createMutation.isPending}>
-                                Connect
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <EditGitProviderDialog
+                key={editing?.id ?? 'closed'}
+                provider={editing}
+                open={editing !== null}
+                onOpenChange={(open) => !open && setEditing(null)}
+            />
+
+            <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+                <AlertDialogContent className="bg-card">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Disconnect {deleting?.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will remove the {deleting?.type === 'github' ? 'GitHub App' : 'GitLab'} connection and stored credentials
+                            from Shiplet.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            disabled={removeMutation.isPending}
+                            onClick={() => deleting && removeMutation.mutate(deleting.id)}
+                        >
+                            {removeMutation.isPending ? 'Disconnecting...' : 'Disconnect Provider'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </Card>
     )
 }
