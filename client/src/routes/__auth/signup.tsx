@@ -48,6 +48,7 @@ function SignUpPage() {
                     name: value.name,
                     email: value.email,
                     password: value.password,
+                    callbackURL: `${window.location.origin}/`,
                 },
                 {
                     onSuccess: () => {

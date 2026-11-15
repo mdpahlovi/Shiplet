@@ -1,4 +1,4 @@
-export const baseURL = import.meta.env.VITE_APP_SERVER || 'http://localhost:4000'
+export const baseURL = import.meta.env.PUBLIC_SERVER || 'http://localhost:4000'
 export const apiPrefix = '/api'
 
 export type ErrorResponse = { status: number; message: string }

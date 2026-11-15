@@ -36,4 +36,4 @@ By default, the client runs with an in-memory + `localStorage` mock REST adapter
 - **Password**: `Password123`
 - **Verification OTP**: `123456`
 
-To connect to a live backend server, set `PUBLIC_API_MOCK=false` and `PUBLIC_APP_SERVER=http://localhost:4000`.
+To connect to a live backend server, set `PUBLIC_SERVER=http://localhost:4000`.

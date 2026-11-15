@@ -3,7 +3,7 @@ import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import type { UploadModel } from "./model";
 
-export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.resolve(import.meta.dir, "../../../public");
+export const UPLOAD_DIR = path.resolve(import.meta.dir, "../../../public");
 
 export const ensureUploadDir = async () => {
     if (!existsSync(UPLOAD_DIR)) {
