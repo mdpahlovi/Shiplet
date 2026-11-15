@@ -73,7 +73,7 @@ function TemplatesPage() {
             toast.add({
                 type: 'success',
                 title: `${service.name} deployed`,
-                description: 'Docker Compose stack created and deployment started.',
+                description: 'Template service created and deployment started.',
             })
             await navigate({
                 to: '/projects/$projectId/services/$serviceId',
@@ -221,7 +221,7 @@ function TemplatesPage() {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Deploy {deployingTemplate?.name}</DialogTitle>
-                        <DialogDescription>Provisions a ready-to-run Docker Compose stack with persistent volumes.</DialogDescription>
+                        <DialogDescription>Provisions a ready-to-run service with persistent volumes.</DialogDescription>
                     </DialogHeader>
                     <form
                         onSubmit={(e) => {

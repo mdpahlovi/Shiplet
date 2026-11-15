@@ -10,7 +10,7 @@ export type ISODate = string
 /* Services                                                            */
 /* ------------------------------------------------------------------ */
 
-export type ServiceKind = 'application' | 'database' | 'compose'
+export type ServiceKind = 'application' | 'database'
 export type ServiceStatus = 'running' | 'deploying' | 'stopped' | 'failed' | 'idle'
 
 export type SourceType = 'github' | 'git' | 'docker'
@@ -94,16 +94,7 @@ export type Database = ServiceBase & {
     backupSchedule: BackupSchedule
 }
 
-export type Compose = ServiceBase & {
-    kind: 'compose'
-    source: ApplicationSource
-    composePath: string
-    composeFile: string
-    domains: Domain[]
-    autoDeploy: boolean
-}
-
-export type Service = Application | Database | Compose
+export type Service = Application | Database
 
 export type ServiceSummary = Pick<Service, 'id' | 'kind' | 'name' | 'appName' | 'description' | 'status' | 'projectId' | 'serverId'> & {
     engine?: DatabaseEngine
@@ -231,6 +222,18 @@ export type Template = {
 /* Settings resources                                                  */
 /* ------------------------------------------------------------------ */
 
+export type SshKey = { id: ID; name: string; publicKey: string; fingerprint: string; createdAt: ISODate; lastUsedAt: ISODate | null }
+
+export type Destination = {
+    id: ID
+    name: string
+    provider: 's3' | 'r2' | 'b2' | 'minio'
+    bucket: string
+    region: string
+    endpoint: string
+    createdAt: ISODate
+}
+
 export type NotificationChannel = {
     id: ID
     type: 'email' | 'telegram' | 'discord'
@@ -259,7 +262,6 @@ export type DashboardOverview = {
         projects: number
         applications: number
         databases: number
-        compose: number
         servers: number
         running: number
         failed: number

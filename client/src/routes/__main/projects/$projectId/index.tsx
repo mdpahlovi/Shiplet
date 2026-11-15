@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Code2, CpuBolt, Database, Globe, Layers, Play, Plus, Rocket2, Search, Server, Stop, Trash } from 'reicon-react'
+import { Code2, CpuBolt, Database, Globe, Play, Plus, Rocket2, Search, Server, Stop, Trash } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/projects/$projectId/')({
     component: ProjectDetailPage,
@@ -67,7 +67,6 @@ function ProjectDetailPage() {
     const [buildType, setBuildType] = useState<BuildType>('nixpacks')
     const [engine, setEngine] = useState<DatabaseEngine>('postgres')
     const [version, setVersion] = useState('16')
-    const [composeFile, setComposeFile] = useState('services:\n  web:\n    image: nginx:alpine\n    restart: unless-stopped\n')
 
     const { data: project, isLoading } = useQuery({
         queryKey: ['project', projectId],
@@ -187,7 +186,6 @@ function ProjectDetailPage() {
             buildType: kind === 'application' ? buildType : undefined,
             engine: kind === 'database' ? engine : undefined,
             version: kind === 'database' ? version : undefined,
-            composeFile: kind === 'compose' ? composeFile : undefined,
         })
     }
 
@@ -207,7 +205,7 @@ function ProjectDetailPage() {
 
             <PageHeader
                 title={project.name}
-                subtitle={project.description || 'Manage applications, databases and Docker Compose stacks in this project.'}
+                subtitle={project.description || 'Manage applications and databases in this project.'}
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         <Button
@@ -241,10 +239,6 @@ function ProjectDetailPage() {
                             {
                                 value: 'database',
                                 label: `Databases (${project.services.filter((s) => s.kind === 'database').length})`,
-                            },
-                            {
-                                value: 'compose',
-                                label: `Compose (${project.services.filter((s) => s.kind === 'compose').length})`,
                             },
                         ] as const
                     ).map((item) => (
@@ -285,9 +279,7 @@ function ProjectDetailPage() {
                                     <CpuBolt />
                                 </EmptyMedia>
                                 <EmptyTitle>No services in this view</EmptyTitle>
-                                <EmptyDescription>
-                                    Deploy a Git repository, spin up a managed Postgres/Redis database, or import a Docker Compose stack.
-                                </EmptyDescription>
+                                <EmptyDescription>Deploy a Git repository or spin up a managed Postgres/Redis database.</EmptyDescription>
                             </EmptyHeader>
                             <EmptyContent>
                                 <div className="flex flex-wrap justify-center gap-2">
@@ -298,10 +290,6 @@ function ProjectDetailPage() {
                                     <Button size="sm" variant="outline" onClick={() => openCreateModal('database')}>
                                         <Database data-icon="inline-start" />
                                         New Database
-                                    </Button>
-                                    <Button size="sm" variant="outline" onClick={() => openCreateModal('compose')}>
-                                        <Layers data-icon="inline-start" />
-                                        New Compose
                                     </Button>
                                 </div>
                             </EmptyContent>
@@ -317,13 +305,7 @@ function ProjectDetailPage() {
                                 <CardHeader>
                                     <div className="flex items-center gap-3">
                                         <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
-                                            {svc.kind === 'database' ? (
-                                                <Database size={18} />
-                                            ) : svc.kind === 'compose' ? (
-                                                <Layers size={18} />
-                                            ) : (
-                                                <CpuBolt size={18} />
-                                            )}
+                                            {svc.kind === 'database' ? <Database size={18} /> : <CpuBolt size={18} />}
                                         </div>
                                         <div className="min-w-0">
                                             <CardTitle className="truncate">
@@ -447,17 +429,16 @@ function ProjectDetailPage() {
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>Create Service</DialogTitle>
-                        <DialogDescription>Deploy an application, database or Docker Compose stack.</DialogDescription>
+                        <DialogDescription>Deploy an application or a managed database.</DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleCreateSubmit} className="flex flex-col gap-4 pt-2">
                         {/* Service type selector */}
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-2 gap-2">
                             {(
                                 [
-                                    { key: 'application', label: 'Application', sub: 'Git or Docker', icon: CpuBolt },
+                                    { key: 'application', label: 'Application', sub: 'Git or image', icon: CpuBolt },
                                     { key: 'database', label: 'Database', sub: 'PG, MySQL, Redis…', icon: Database },
-                                    { key: 'compose', label: 'Compose', sub: 'Multi-container', icon: Layers },
                                 ] as const
                             ).map((item) => {
                                 const Icon = item.icon
@@ -490,9 +471,7 @@ function ProjectDetailPage() {
                                         id="svc-name"
                                         value={name}
                                         onChange={(e) => setName(e.target.value)}
-                                        placeholder={
-                                            kind === 'database' ? 'Primary Postgres' : kind === 'compose' ? 'Analytics Stack' : 'Web App'
-                                        }
+                                        placeholder={kind === 'database' ? 'Primary Postgres' : 'Web App'}
                                         required
                                     />
                                 </Field>
@@ -637,22 +616,6 @@ function ProjectDetailPage() {
                                         </Select>
                                     </Field>
                                 </div>
-                            ) : null}
-
-                            {kind === 'compose' ? (
-                                <Field>
-                                    <FieldLabel htmlFor="svc-compose">docker-compose.yml</FieldLabel>
-                                    <Textarea
-                                        id="svc-compose"
-                                        value={composeFile}
-                                        onChange={(e) => setComposeFile(e.target.value)}
-                                        rows={5}
-                                        className="font-mono text-xs"
-                                    />
-                                    <FieldDescription>
-                                        You can edit the full stack and environment variables after creation.
-                                    </FieldDescription>
-                                </Field>
                             ) : null}
 
                             <Field>

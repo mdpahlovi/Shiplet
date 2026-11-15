@@ -1,6 +1,5 @@
 import { PageHeader } from '@/components/layout/page-header'
 import { ApplicationView } from '@/components/services/application-view'
-import { ComposeView } from '@/components/services/compose-view'
 import { DatabaseView } from '@/components/services/database-view'
 import { ServiceStatusBadge } from '@/components/shared/status-badge'
 import { Badge } from '@/components/ui/badge'
@@ -170,19 +169,10 @@ function ServiceDetailPage() {
                     isDeploying={service.status === 'deploying' || actionMutation.isPending}
                     onDeleted={() => void navigate({ to: '/projects/$projectId', params: { projectId } })}
                 />
-            ) : service.kind === 'database' ? (
+            ) : (
                 <DatabaseView
                     service={service}
                     serverIp={targetServer?.ip}
-                    onDeleted={() => void navigate({ to: '/projects/$projectId', params: { projectId } })}
-                />
-            ) : (
-                <ComposeView
-                    service={service}
-                    projectEnv={project?.env}
-                    serverIp={targetServer?.ip}
-                    onDeploy={() => actionMutation.mutate('deploy')}
-                    isDeploying={service.status === 'deploying' || actionMutation.isPending}
                     onDeleted={() => void navigate({ to: '/projects/$projectId', params: { projectId } })}
                 />
             )}

@@ -60,11 +60,6 @@ export function buildDeployScript(
                 lines.push(['debug', '===> EXPORTING'])
             }
         }
-    } else if (service.kind === 'compose') {
-        lines.push(['info', `Reading compose file ${service.composePath}`])
-        lines.push(['debug', 'Validating docker-compose.yml'])
-        lines.push(['info', 'Pulling service images'])
-        lines.push(['debug', 'Network shiplet-network  Created'])
     } else {
         lines.push(['info', `Pulling ${service.engine}:${service.version}`])
         lines.push(['debug', `Creating volume ${service.appName}-data`])
@@ -124,13 +119,6 @@ const RUNTIME_MESSAGES: Record<string, Array<[LogLine['level'], string]>> = {
         ['info', 'connection authorized: user=app database=app'],
         ['warn', 'too many connections for role "app" (limit 100)'],
         ['debug', 'autovacuum: processing table "public.events"'],
-    ],
-    compose: [
-        ['info', 'worker | Processing job #8812 (send-email)'],
-        ['info', 'web    | GET / 200 22ms'],
-        ['debug', 'redis  | Background saving started'],
-        ['info', 'worker | Job #8812 completed in 340ms'],
-        ['warn', 'web    | Retrying webhook delivery (attempt 2)'],
     ],
 }
 

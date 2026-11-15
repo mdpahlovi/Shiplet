@@ -11,6 +11,7 @@ import type {
     DatabaseEngine,
     Deployment,
     DeploymentDetail,
+    Destination,
     Domain,
     LogLine,
     MetricPoint,
@@ -22,6 +23,7 @@ import type {
     ServiceKind,
     ServiceSummary,
     SourceType,
+    SshKey,
     Template,
 } from './types'
 
@@ -63,7 +65,6 @@ export type CreateServicePayload = {
     version?: string
     databaseUser?: string
     databasePassword?: string
-    composeFile?: string
 }
 
 export const api = {
@@ -122,6 +123,18 @@ export const api = {
             unwrap<Service>(baseAxios.post(`/templates/${id}/deploy`, payload)),
     },
     settings: {
+        sshKeys: {
+            list: () => unwrap<SshKey[]>(baseAxios.get('/ssh-keys')),
+            create: (payload: { name: string; publicKey?: string }) => unwrap<SshKey>(baseAxios.post('/ssh-keys', payload)),
+            remove: (id: string) => unwrap<null>(baseAxios.delete(`/ssh-keys/${id}`)),
+        },
+        destinations: {
+            list: () => unwrap<Destination[]>(baseAxios.get('/destinations')),
+            create: (payload: Omit<Destination, 'id' | 'createdAt'> & { accessKey?: string; secretKey?: string }) =>
+                unwrap<Destination>(baseAxios.post('/destinations', payload)),
+            remove: (id: string) => unwrap<null>(baseAxios.delete(`/destinations/${id}`)),
+            test: (id: string) => unwrap<{ ok: boolean; bucket: string }>(baseAxios.post(`/destinations/${id}/test`)),
+        },
         notifications: {
             list: () => unwrap<NotificationChannel[]>(baseAxios.get('/notifications')),
             create: (payload: Omit<NotificationChannel, 'id' | 'createdAt' | 'enabled'>) =>

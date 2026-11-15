@@ -2,7 +2,6 @@ import type {
     ActivityEvent,
     Application,
     Backup,
-    Compose,
     DashboardOverview,
     Database,
     DatabaseEngine,
@@ -19,7 +18,7 @@ import type { DeploymentRecord } from './db'
 import { db, persist, resetDb } from './db'
 import { HttpError, route } from './router'
 import { buildDeployScript, QUEUE_DURATION, runtimeLogs } from './simulate'
-import { templateCompose, TEMPLATES } from './templates'
+import { TEMPLATES } from './templates'
 import { daysAgo, hash, now, randomPassword, randomSha, seeded, slugify, uid } from './utils'
 
 /* ------------------------------------------------------------------ */
@@ -203,7 +202,6 @@ route('GET', '/dashboard', (): DashboardOverview => {
             projects: db.projects.length,
             applications: db.services.filter((s) => s.kind === 'application').length,
             databases: db.services.filter((s) => s.kind === 'database').length,
-            compose: db.services.filter((s) => s.kind === 'compose').length,
             servers: db.servers.length,
             running: db.services.filter((s) => s.status === 'running').length,
             failed: db.services.filter((s) => s.status === 'failed').length,
@@ -314,7 +312,7 @@ route('POST', '/projects/:id/services', ({ params, body }) => {
             autoDeploy: sourceType === 'github',
             healthCheckPath: '/',
         } satisfies Application
-    } else if (body.kind === 'database') {
+    } else {
         const engine: DatabaseEngine = body.engine ?? 'postgres'
         const defaults = DB_DEFAULTS[engine]
         service = {
@@ -329,24 +327,11 @@ route('POST', '/projects/:id/services', ({ params, body }) => {
             externalPort: null,
             backupSchedule: { enabled: false, cron: '0 3 * * *', retention: 7, destinationId: null },
         } satisfies Database
-    } else {
-        service = {
-            ...base,
-            kind: 'compose',
-            source: { type: 'git', repository: body.repository ?? '', branch: body.branch || 'main', buildPath: '/', image: '' },
-            composePath: 'docker-compose.yml',
-            composeFile: body.composeFile || 'services:\n  app:\n    image: nginx:alpine\n    restart: unless-stopped\n',
-            domains: [],
-            autoDeploy: false,
-        } satisfies Compose
     }
 
     db.services.push(service)
     project.updatedAt = now()
-    logActivity(
-        'create',
-        `${service.kind === 'database' ? 'Database' : service.kind === 'compose' ? 'Compose stack' : 'Application'} ${service.name} created in ${project.name}`,
-    )
+    logActivity('create', `${service.kind === 'database' ? 'Database' : 'Application'} ${service.name} created in ${project.name}`)
     if (service.kind === 'database') startDeployment(service, 'manual', 'Database provisioned')
     persist()
     return service
@@ -435,13 +420,11 @@ function domainService(id: string) {
     return svc
 }
 
-function validateDomain(svc: Application | Compose, body: Partial<Domain>, ignoreId?: string) {
+function validateDomain(svc: Application, body: Partial<Domain>, ignoreId?: string) {
     required(body.host, 'Host')
     if (!/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(body.host!)) throw new HttpError(422, 'Enter a valid hostname')
     const taken = db.services.some(
-        (s) =>
-            s.kind !== 'database' &&
-            s.domains.some((d) => d.host === body.host && (d.path ?? '/') === (body.path ?? '/') && d.id !== ignoreId),
+        (s) => s.kind !== 'database' && s.domains.some((d) => d.host === body.host && d.path === (body.path ?? '/') && d.id !== ignoreId),
     )
     if (taken) throw new HttpError(409, `${body.host} is already used by another service`)
     void svc
@@ -657,9 +640,9 @@ route('POST', '/templates/:id/deploy', ({ params, body }) => {
     required(body?.projectId, 'Project')
     const project = find(db.projects, body.projectId, 'Project')
     const server = find(db.servers, body.serverId ?? db.servers[0].id, 'Server')
-    const service: Compose = {
+    const service: Application = {
         id: uid('svc_'),
-        kind: 'compose',
+        kind: 'application',
         projectId: project.id,
         serverId: server.id,
         name: body.name || template.name,
@@ -671,11 +654,12 @@ route('POST', '/templates/:id/deploy', ({ params, body }) => {
         createdAt: now(),
         updatedAt: now(),
         lastDeployedAt: null,
-        source: { type: 'git', repository: '', branch: 'main', buildPath: '/', image: '' },
-        composePath: 'docker-compose.yml',
-        composeFile: templateCompose(template),
+        source: { type: 'docker', repository: '', branch: '', buildPath: '/', image: `${template.id}:${template.version}` },
+        build: { type: 'dockerfile', dockerfilePath: 'Dockerfile', publishDirectory: '', buildCommand: '', startCommand: '' },
         domains: [],
+        ports: [],
         autoDeploy: false,
+        healthCheckPath: '/',
     }
     db.services.push(service)
     project.updatedAt = now()

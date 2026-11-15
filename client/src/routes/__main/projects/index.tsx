@@ -34,7 +34,7 @@ import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { CpuBolt, Database, Edit2, Folder2, FolderAdd, Layers, More, Plus, Search, Trash } from 'reicon-react'
+import { CpuBolt, Database, Edit2, Folder2, FolderAdd, More, Plus, Search, Trash } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/projects/')({
     component: ProjectsPage,
@@ -126,7 +126,7 @@ function ProjectsPage() {
         <div className="flex flex-col gap-4">
             <PageHeader
                 title="Projects"
-                subtitle="Organize your applications, managed databases and Docker Compose stacks."
+                subtitle="Organize your applications and managed databases."
                 actions={
                     <Button onClick={openCreate}>
                         <Plus data-icon="inline-start" />
@@ -169,7 +169,7 @@ function ProjectsPage() {
                                 <EmptyDescription>
                                     {search
                                         ? 'Try clearing your search filter or create a new project.'
-                                        : 'Create your first project to deploy Git applications, databases or Docker Compose stacks.'}
+                                        : 'Create your first project to deploy Git applications or managed databases.'}
                                 </EmptyDescription>
                             </EmptyHeader>
                             <EmptyContent>
@@ -186,7 +186,6 @@ function ProjectsPage() {
                     {filtered.map((project) => {
                         const apps = project.services.filter((s) => s.kind === 'application').length
                         const dbs = project.services.filter((s) => s.kind === 'database').length
-                        const compose = project.services.filter((s) => s.kind === 'compose').length
 
                         return (
                             <Card key={project.id} className="transition-shadow hover:shadow-sm">
@@ -234,9 +233,6 @@ function ProjectsPage() {
                                         </Badge>
                                         <Badge variant="outline">
                                             <Database /> {dbs} {dbs === 1 ? 'Database' : 'Databases'}
-                                        </Badge>
-                                        <Badge variant="outline">
-                                            <Layers /> {compose} Compose
                                         </Badge>
                                     </div>
 
@@ -287,7 +283,7 @@ function ProjectsPage() {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Create Project</DialogTitle>
-                        <DialogDescription>Group related applications, databases and compose stacks.</DialogDescription>
+                        <DialogDescription>Group related applications and databases.</DialogDescription>
                     </DialogHeader>
                     <form
                         onSubmit={(e) => {

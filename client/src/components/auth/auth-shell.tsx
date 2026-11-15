@@ -26,11 +26,11 @@ export function AuthShell({ children, title, subtitle, footer }: AuthShellProps)
                     <div className="relative z-10 my-auto flex flex-col gap-6">
                         <div className="flex flex-col gap-2">
                             <h2 className="text-foreground text-3xl leading-tight font-bold tracking-tight">
-                                Deploy apps, databases & Docker stacks on your own servers.
+                                Deploy apps & databases on your own servers.
                             </h2>
                             <p className="text-muted-foreground text-sm leading-relaxed">
-                                Full control of your infrastructure with zero vendor lock-in. Automatic HTTPS via Traefik, Nixpacks &
-                                Dockerfile builds, managed database backups, and multi-server orchestration.
+                                Full control of your infrastructure with zero vendor lock-in. Automatic HTTPS via Traefik, managed database
+                                backups, and multi-server orchestration.
                             </p>
                         </div>
 

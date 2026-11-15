@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, CloseCircle, CpuBolt, Database, Layers } from 'reicon-react'
+import { ArrowUpRight, CloseCircle, CpuBolt, Database } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/deployments')({
     component: GlobalDeploymentsPage,
@@ -113,13 +113,7 @@ function GlobalDeploymentsPage() {
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="flex min-w-0 items-center gap-2.5">
                                                 <div className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg">
-                                                    {dep.serviceKind === 'database' ? (
-                                                        <Database size={14} />
-                                                    ) : dep.serviceKind === 'compose' ? (
-                                                        <Layers size={14} />
-                                                    ) : (
-                                                        <CpuBolt size={14} />
-                                                    )}
+                                                    {dep.serviceKind === 'database' ? <Database size={14} /> : <CpuBolt size={14} />}
                                                 </div>
                                                 <div className="min-w-0">
                                                     <p className="text-foreground truncate text-xs font-semibold">{dep.serviceName}</p>

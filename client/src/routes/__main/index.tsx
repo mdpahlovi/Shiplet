@@ -11,20 +11,7 @@ import { api } from '@/lib/api'
 import { formatDuration, formatRelativeTime } from '@/lib/format'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import {
-    Activity,
-    ArrowUpRight,
-    CheckCircle,
-    CpuBolt,
-    Database,
-    Folder2,
-    Grid2,
-    Layers,
-    Plus,
-    Rocket2,
-    Server,
-    ShieldCheck,
-} from 'reicon-react'
+import { Activity, ArrowUpRight, CheckCircle, CpuBolt, Database, Folder2, Grid2, Plus, Rocket2, Server, ShieldCheck } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/')({
     component: DashboardPage,
@@ -41,7 +28,7 @@ function DashboardPage() {
         return <DashboardSkeleton />
     }
 
-    const totalServices = data.counts.applications + data.counts.databases + data.counts.compose
+    const totalServices = data.counts.applications + data.counts.databases
     const onlineServers = data.servers.filter((s) => s.status === 'online').length
     const maxDailyDeploys = Math.max(1, ...data.deploymentsByDay.map((d) => d.success + d.failed))
 
@@ -85,7 +72,6 @@ function DashboardPage() {
                             <Badge variant="secondary">{data.counts.projects} projects</Badge>
                             <Badge variant="outline">{data.counts.applications} apps</Badge>
                             <Badge variant="outline">{data.counts.databases} DBs</Badge>
-                            <Badge variant="outline">{data.counts.compose} compose</Badge>
                         </div>
                     </CardContent>
                 </Card>
@@ -288,7 +274,7 @@ function DashboardPage() {
                 <Card className="lg:col-span-2">
                     <CardHeader>
                         <CardTitle>Recent Deployments</CardTitle>
-                        <CardDescription>Latest builds across applications, databases and compose stacks</CardDescription>
+                        <CardDescription>Latest builds across applications and databases</CardDescription>
                         <CardAction>
                             <Button variant="ghost" size="xs" render={<Link to="/deployments" />}>
                                 All deployments
@@ -313,13 +299,7 @@ function DashboardPage() {
                                         <TableCell>
                                             <div className="flex items-center gap-2.5">
                                                 <div className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-lg">
-                                                    {dep.serviceKind === 'database' ? (
-                                                        <Database size={14} />
-                                                    ) : dep.serviceKind === 'compose' ? (
-                                                        <Layers size={14} />
-                                                    ) : (
-                                                        <CpuBolt size={14} />
-                                                    )}
+                                                    {dep.serviceKind === 'database' ? <Database size={14} /> : <CpuBolt size={14} />}
                                                 </div>
                                                 <div className="min-w-0">
                                                     <p className="text-foreground truncate font-medium">{dep.serviceName}</p>

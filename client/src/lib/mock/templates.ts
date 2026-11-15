@@ -1,6 +1,6 @@
 import type { Template } from '@/lib/api/types'
 
-/** One-click app catalogue. Each entry is deployed as a Compose service. */
+/** One-click app catalogue. Each entry is deployed as a prebuilt image. */
 export const TEMPLATES: Template[] = [
     {
         id: 'ghost',
@@ -179,16 +179,3 @@ export const TEMPLATES: Template[] = [
         accent: '#509EE3',
     },
 ]
-
-export function templateCompose(template: Template) {
-    return `services:
-  ${template.id}:
-    image: ${template.id}:${template.version}
-    restart: unless-stopped
-    volumes:
-      - ${template.id}_data:/data
-
-volumes:
-  ${template.id}_data:
-`
-}

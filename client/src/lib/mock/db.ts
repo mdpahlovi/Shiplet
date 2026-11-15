@@ -2,7 +2,6 @@ import type {
     ActivityEvent,
     Application,
     Backup,
-    Compose,
     Database,
     Deployment,
     Destination,
@@ -247,9 +246,9 @@ function seed(): DB {
         backupSchedule: { enabled: false, cron: '0 4 * * *', retention: 7, destinationId: null },
     }
 
-    const n8n: Compose = {
+    const n8n: Application = {
         id: 'svc_n8n',
-        kind: 'compose',
+        kind: 'application',
         projectId: 'prj_tools',
         serverId: 'srv_local',
         name: 'n8n',
@@ -261,23 +260,12 @@ function seed(): DB {
         createdAt: daysAgo(25),
         updatedAt: daysAgo(6),
         lastDeployedAt: daysAgo(6),
-        source: { type: 'git', repository: '', branch: 'main', buildPath: '/', image: '' },
-        composePath: 'docker-compose.yml',
-        composeFile: `services:
-  n8n:
-    image: docker.n8n.io/n8nio/n8n:1.72.1
-    restart: unless-stopped
-    environment:
-      - N8N_HOST=\${N8N_HOST}
-      - GENERIC_TIMEZONE=\${GENERIC_TIMEZONE}
-    volumes:
-      - n8n_data:/home/node/.n8n
-
-volumes:
-  n8n_data:
-`,
+        source: { type: 'docker', repository: '', branch: '', buildPath: '/', image: 'docker.n8n.io/n8nio/n8n:1.72.1' },
+        build: { type: 'dockerfile', dockerfilePath: 'Dockerfile', publishDirectory: '', buildCommand: '', startCommand: '' },
         domains: [{ id: 'dom_4', host: 'n8n.acme.dev', path: '/', port: 5678, https: true, certificate: 'letsencrypt' }],
+        ports: [],
         autoDeploy: false,
+        healthCheckPath: '/',
     }
 
     const plausible: Application = {
@@ -373,7 +361,7 @@ volumes:
                     : Math.floor(seeded(seedKey) * 14 * 24 * 60)
             const outcome: 'success' | 'failed' =
                 (i === 0 && svc.status === 'failed') || (i > 0 && seeded(seedKey + 'f') < 0.12) ? 'failed' : 'success'
-            const sha = svc.kind === 'database' || (svc.kind === 'application' && svc.source.type === 'docker') ? null : randomSha()
+            const sha = svc.kind === 'database' || svc.source.type === 'docker' ? null : randomSha()
             const { script, durationMs } = buildDeployScript(svc, sha, outcome)
             const createdAt = minutesAgo(ageMinutes)
             deployments.push({
@@ -457,7 +445,7 @@ volumes:
         notifications: [
             {
                 id: 'ntf_slack',
-                type: 'slack',
+                type: 'telegram',
                 name: '#deploys',
                 target: 'https://hooks.slack.com/services/T000/B000/XXXX',
                 events: ['deploy.success', 'deploy.failed', 'server.down'],

@@ -1,5 +1,12 @@
 import { PageHeader } from '@/components/layout/page-header'
-import { GitProvidersSettings, NotificationsSettings, RegistriesSettings, SystemSettings } from '@/components/settings/platform-settings'
+import {
+    DestinationsSettings,
+    GitProvidersSettings,
+    NotificationsSettings,
+    RegistriesSettings,
+    SshKeysSettings,
+    SystemSettings,
+} from '@/components/settings/platform-settings'
 import { ProfileForm } from '@/components/settings/profile-form'
 import { SecurityForm } from '@/components/settings/security-form'
 import { toast } from '@/components/ui/toast'
@@ -8,7 +15,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { z } from 'zod'
 
-const VALID_TABS = ['profile', 'security', 'git', 'registries', 'notifications'] as const
+const VALID_TABS = ['profile', 'security', 'git', 'registries', 'ssh', 'destinations', 'notifications'] as const
 
 type SettingsTab = (typeof VALID_TABS)[number]
 
@@ -28,6 +35,8 @@ const TABS: { value: SettingsTab; label: string }[] = [
     { value: 'security', label: 'Security' },
     { value: 'git', label: 'Git Providers' },
     { value: 'registries', label: 'Registries' },
+    { value: 'ssh', label: 'SSH Keys' },
+    { value: 'destinations', label: 'S3 Backups' },
     { value: 'notifications', label: 'Notifications' },
 ]
 
@@ -93,6 +102,8 @@ function RouteComponent() {
             {tab === 'security' ? <SecurityForm /> : null}
             {tab === 'git' ? <GitProvidersSettings /> : null}
             {tab === 'registries' ? <RegistriesSettings /> : null}
+            {tab === 'ssh' ? <SshKeysSettings /> : null}
+            {tab === 'destinations' ? <DestinationsSettings /> : null}
             {tab === 'notifications' ? <NotificationsSettings /> : null}
 
             <SystemSettings />

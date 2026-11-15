@@ -7,7 +7,7 @@ import { MODULE_KEYS, MODULES } from '@/lib/module'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { CpuBolt, Database, Folder2, Grid2, Layers, Search, Server, Widget5 } from 'reicon-react'
+import { CpuBolt, Database, Folder2, Grid2, Search, Server, Widget5 } from 'reicon-react'
 
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const navigate = useNavigate()
@@ -95,8 +95,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                     <div className="flex min-w-0 items-center gap-2.5">
                                         {svc.kind === 'database' ? (
                                             <Database size={15} className="text-primary shrink-0" />
-                                        ) : svc.kind === 'compose' ? (
-                                            <Layers size={15} className="text-primary shrink-0" />
                                         ) : (
                                             <CpuBolt size={15} className="text-primary shrink-0" />
                                         )}

@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { CheckCircle, CloseCircle, CpuBolt, Database, Layers, ShieldCheck, Trash } from 'reicon-react'
+import { CheckCircle, CloseCircle, CpuBolt, Database, ShieldCheck, Trash } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/servers/$serverId')({
     component: ServerDetailPage,
@@ -257,13 +257,7 @@ function ServerDetailPage() {
                                 >
                                     <div className="flex min-w-0 items-center gap-2.5">
                                         <div className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-lg">
-                                            {svc.kind === 'database' ? (
-                                                <Database size={15} />
-                                            ) : svc.kind === 'compose' ? (
-                                                <Layers size={15} />
-                                            ) : (
-                                                <CpuBolt size={15} />
-                                            )}
+                                            {svc.kind === 'database' ? <Database size={15} /> : <CpuBolt size={15} />}
                                         </div>
                                         <div className="min-w-0">
                                             <p className="text-foreground truncate text-xs font-semibold">{svc.name}</p>

@@ -20,8 +20,9 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
-import type { ErrorResponse, GitProvider, NotificationChannel, NotificationEvent, Registry, RegistryType } from '@/lib/api'
+import type { Destination, ErrorResponse, GitProvider, NotificationChannel, NotificationEvent, Registry, RegistryType } from '@/lib/api'
 import {
     api,
     githubApi,
@@ -36,7 +37,7 @@ import {
 import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ArrowUpRight, Bell, Box, Code2, Copy, Edit2, Plus, Refresh, Trash } from 'reicon-react'
+import { ArrowUpRight, Bell, Box, CloudStorage, Code2, Copy, Edit2, Key, Plus, Refresh, ShieldCheck, Trash } from 'reicon-react'
 import { z } from 'zod'
 
 /* ------------------------------------------------------------------ */
@@ -938,8 +939,7 @@ export function RegistriesSettings() {
             <CardHeader>
                 <CardTitle>Container Registries</CardTitle>
                 <CardDescription>
-                    Store built images and pull private images from Docker Hub, GitHub Container Registry, GitLab Registry or a custom OCI
-                    registry.
+                    Pull private images from Docker Hub, GitHub Registry, GitLab Registry or a custom OCI registry.
                 </CardDescription>
                 <CardAction>
                     <Button size="sm" onClick={openCreate}>
@@ -1061,6 +1061,328 @@ export function RegistriesSettings() {
 }
 
 /* ------------------------------------------------------------------ */
+/* SSH Keys                                                            */
+/* ------------------------------------------------------------------ */
+
+export function SshKeysSettings() {
+    const queryClient = useQueryClient()
+    const [open, setOpen] = useState(false)
+    const [name, setName] = useState('')
+    const [publicKey, setPublicKey] = useState('')
+
+    const { data: keys = [] } = useQuery({
+        queryKey: ['ssh-keys'],
+        queryFn: () => api.settings.sshKeys.list(),
+    })
+
+    const createMutation = useMutation({
+        mutationFn: () => api.settings.sshKeys.create({ name: name.trim(), publicKey: publicKey.trim() || undefined }),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['ssh-keys'] })
+            setOpen(false)
+            setName('')
+            setPublicKey('')
+            toast.add({ type: 'success', title: 'SSH key added' })
+        },
+    })
+
+    const removeMutation = useMutation({
+        mutationFn: (id: string) => api.settings.sshKeys.remove(id),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['ssh-keys'] })
+            toast.add({ type: 'info', title: 'SSH key deleted' })
+        },
+    })
+
+    return (
+        <Card className="[--card-spacing:--spacing(6)]">
+            <CardHeader>
+                <CardTitle>SSH Keys</CardTitle>
+                <CardDescription>Used for authenticating with remote servers and managing cluster nodes.</CardDescription>
+                <CardAction>
+                    <Button size="sm" onClick={() => setOpen(true)}>
+                        <Plus data-icon="inline-start" />
+                        Add / Generate Key
+                    </Button>
+                </CardAction>
+            </CardHeader>
+            <CardContent className="gap-4">
+                {keys.map((k) => (
+                    <div
+                        key={k.id}
+                        className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
+                    >
+                        <div className="flex min-w-0 items-center gap-4">
+                            <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
+                                <Key size={16} />
+                            </div>
+                            <div className="flex min-w-0 flex-col gap-1">
+                                <p className="text-foreground text-sm font-semibold">{k.name}</p>
+                                <p className="text-muted-foreground truncate font-mono text-xs">{k.fingerprint}</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            <Button
+                                variant="outline"
+                                size="xs"
+                                onClick={async () => {
+                                    await navigator.clipboard.writeText(k.publicKey)
+                                    toast.add({ type: 'success', title: 'Public key copied' })
+                                }}
+                            >
+                                <Copy data-icon="inline-start" />
+                                Copy Public Key
+                            </Button>
+                            <Button variant="ghost" size="icon-xs" onClick={() => removeMutation.mutate(k.id)}>
+                                <Trash />
+                            </Button>
+                        </div>
+                    </div>
+                ))}
+            </CardContent>
+
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Add or Generate SSH Key</DialogTitle>
+                        <DialogDescription>Leave Public Key blank to auto-generate a new Ed25519 keypair.</DialogDescription>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault()
+                            createMutation.mutate()
+                        }}
+                        className="flex flex-col gap-4"
+                    >
+                        <Field>
+                            <FieldLabel htmlFor="ssh-name">Key Name</FieldLabel>
+                            <Input
+                                id="ssh-name"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                placeholder="hetzner-production"
+                                required
+                            />
+                        </Field>
+                        <Field>
+                            <FieldLabel htmlFor="ssh-pub">Public Key (optional)</FieldLabel>
+                            <Textarea
+                                id="ssh-pub"
+                                value={publicKey}
+                                onChange={(e) => setPublicKey(e.target.value)}
+                                rows={3}
+                                placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI..."
+                                className="font-mono text-xs"
+                            />
+                        </Field>
+                        <DialogFooter>
+                            <Button type="button" variant="muted" onClick={() => setOpen(false)}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={!name.trim() || createMutation.isPending}>
+                                Save Key
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </Card>
+    )
+}
+
+/* ------------------------------------------------------------------ */
+/* S3 Backup Destinations                                              */
+/* ------------------------------------------------------------------ */
+
+export function DestinationsSettings() {
+    const queryClient = useQueryClient()
+    const [open, setOpen] = useState(false)
+    const [name, setName] = useState('')
+    const [provider, setProvider] = useState<Destination['provider']>('r2')
+    const [bucket, setBucket] = useState('')
+    const [region, setRegion] = useState('auto')
+    const [endpoint, setEndpoint] = useState('')
+
+    const { data: destinations = [] } = useQuery({
+        queryKey: ['destinations'],
+        queryFn: () => api.settings.destinations.list(),
+    })
+
+    const createMutation = useMutation({
+        mutationFn: () =>
+            api.settings.destinations.create({
+                name: name.trim(),
+                provider,
+                bucket: bucket.trim(),
+                region: region.trim() || 'auto',
+                endpoint: endpoint.trim(),
+            }),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['destinations'] })
+            setOpen(false)
+            setName('')
+            setBucket('')
+            setEndpoint('')
+            toast.add({ type: 'success', title: 'Backup destination added' })
+        },
+    })
+
+    const testMutation = useMutation({
+        mutationFn: (id: string) => api.settings.destinations.test(id),
+        onSuccess: (res) => {
+            toast.add({
+                type: 'success',
+                title: 'Bucket connection verified',
+                description: `Read/write access to ${res.bucket} succeeded.`,
+            })
+        },
+    })
+
+    const removeMutation = useMutation({
+        mutationFn: (id: string) => api.settings.destinations.remove(id),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['destinations'] })
+            toast.add({ type: 'info', title: 'Destination removed' })
+        },
+    })
+
+    return (
+        <Card className="[--card-spacing:--spacing(6)]">
+            <CardHeader>
+                <CardTitle>S3 Backup Destinations</CardTitle>
+                <CardDescription>Object storage buckets for automated database backups.</CardDescription>
+                <CardAction>
+                    <Button size="sm" onClick={() => setOpen(true)}>
+                        <Plus data-icon="inline-start" />
+                        Add S3 Bucket
+                    </Button>
+                </CardAction>
+            </CardHeader>
+            <CardContent className="gap-4">
+                {destinations.map((d) => (
+                    <div
+                        key={d.id}
+                        className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
+                    >
+                        <div className="flex items-center gap-4">
+                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
+                                <CloudStorage size={16} />
+                            </div>
+                            <div className="flex flex-col gap-1">
+                                <div className="flex items-center gap-2">
+                                    <p className="text-foreground text-sm font-semibold">{d.name}</p>
+                                    <Badge variant="outline" className="uppercase">
+                                        {d.provider}
+                                    </Badge>
+                                </div>
+                                <p className="text-muted-foreground font-mono text-xs">
+                                    s3://{d.bucket} ({d.region})
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            <Button variant="outline" size="xs" onClick={() => testMutation.mutate(d.id)}>
+                                <ShieldCheck data-icon="inline-start" />
+                                Test Connection
+                            </Button>
+                            <Button variant="ghost" size="icon-xs" onClick={() => removeMutation.mutate(d.id)}>
+                                <Trash />
+                            </Button>
+                        </div>
+                    </div>
+                ))}
+            </CardContent>
+
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Add S3 Storage Destination</DialogTitle>
+                        <DialogDescription>Supports AWS S3, Cloudflare R2, Backblaze B2 and MinIO.</DialogDescription>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault()
+                            createMutation.mutate()
+                        }}
+                        className="flex flex-col gap-4"
+                    >
+                        <div className="grid grid-cols-2 gap-3">
+                            <Field>
+                                <FieldLabel htmlFor="dst-name">Name</FieldLabel>
+                                <Input
+                                    id="dst-name"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    placeholder="Backblaze Offsite"
+                                    required
+                                />
+                            </Field>
+                            <Field>
+                                <FieldLabel>Provider</FieldLabel>
+                                <Select value={provider} onValueChange={(v) => v && setProvider(v)}>
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectGroup>
+                                            <SelectItem value="r2">Cloudflare R2</SelectItem>
+                                            <SelectItem value="s3">Amazon S3</SelectItem>
+                                            <SelectItem value="b2">Backblaze B2</SelectItem>
+                                            <SelectItem value="minio">MinIO</SelectItem>
+                                        </SelectGroup>
+                                    </SelectContent>
+                                </Select>
+                            </Field>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <Field>
+                                <FieldLabel htmlFor="dst-bucket">Bucket Name</FieldLabel>
+                                <Input
+                                    id="dst-bucket"
+                                    value={bucket}
+                                    onChange={(e) => setBucket(e.target.value)}
+                                    placeholder="shiplet-db-backups"
+                                    className="font-mono text-xs"
+                                    required
+                                />
+                            </Field>
+                            <Field>
+                                <FieldLabel htmlFor="dst-region">Region</FieldLabel>
+                                <Input
+                                    id="dst-region"
+                                    value={region}
+                                    onChange={(e) => setRegion(e.target.value)}
+                                    placeholder="us-east-1"
+                                    className="font-mono text-xs"
+                                />
+                            </Field>
+                        </div>
+                        <Field>
+                            <FieldLabel htmlFor="dst-endpoint">S3 Endpoint URL</FieldLabel>
+                            <Input
+                                id="dst-endpoint"
+                                value={endpoint}
+                                onChange={(e) => setEndpoint(e.target.value)}
+                                placeholder="https://s3.us-east-1.amazonaws.com"
+                                className="font-mono text-xs"
+                            />
+                        </Field>
+                        <DialogFooter>
+                            <Button type="button" variant="muted" onClick={() => setOpen(false)}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={!name.trim() || !bucket.trim() || createMutation.isPending}>
+                                Save Destination
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </Card>
+    )
+}
+
+/* ------------------------------------------------------------------ */
 /* Notifications & Alerts                                              */
 /* ------------------------------------------------------------------ */
 
@@ -1136,9 +1458,7 @@ export function NotificationsSettings() {
         <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
                 <CardTitle>Notifications & Webhooks</CardTitle>
-                <CardDescription>
-                    Receive real-time alerts on Slack, Discord, Telegram, Email or custom Webhook when deployments or servers fail.
-                </CardDescription>
+                <CardDescription>Receive real-time alerts via Email, Telegram or Discord when deployments or servers fail.</CardDescription>
                 <CardAction>
                     <Button size="sm" onClick={() => setOpen(true)}>
                         <Plus data-icon="inline-start" />
