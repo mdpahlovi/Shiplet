@@ -1,6 +1,6 @@
 import axios from '@/lib/axios'
 import type { AxiosResponse } from './base'
-import { apiPrefix, baseURL } from './base'
+import { apiPrefix } from './base'
 import type { GitProvider } from './git-provider'
 
 export type CreateGitlabPayload = {
@@ -23,7 +23,7 @@ export type UpdateGitlabPayload = {
     shared?: boolean
 }
 
-export const gitlabCallbackUri = `${baseURL}${apiPrefix}/gitlab/callback`
+export const gitlabCallbackUri = `${window.location.origin}${apiPrefix}/gitlab/callback`
 
 export const gitlabApi = {
     create: async (payload: CreateGitlabPayload) =>

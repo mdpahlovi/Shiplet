@@ -1,7 +1,7 @@
 // NOTE: This is only for static/mock data shown in the UI.
 
 import type { AxiosResponse } from '@/lib/api'
-import { apiPrefix, baseURL } from '@/lib/api'
+import { apiPrefix } from '@/lib/api'
 import { mockAdapter } from '@/lib/mock'
 import axios from 'axios'
 import type {
@@ -28,7 +28,7 @@ import type {
 } from './types'
 
 const baseAxios = axios.create({
-    baseURL: `${baseURL}${apiPrefix}`,
+    baseURL: apiPrefix,
     withCredentials: true,
     adapter: mockAdapter,
 })

@@ -1,4 +1,3 @@
-export const baseURL = import.meta.env.PUBLIC_SERVER || 'http://localhost:4000'
 export const apiPrefix = '/api'
 
 export type ErrorResponse = { status: number; message: string }
@@ -23,6 +22,6 @@ export type AxiosResponse<T, TMeta extends 'meta' | undefined = undefined> = TMe
 export function resolveImage(image: string | null | undefined): string {
     if (!image) return '/placeholder.jpg'
     if (image.startsWith('http://') || image.startsWith('https://')) return image
-    if (image.startsWith('/public')) return `${baseURL}${image}`
+    if (image.startsWith('/public')) return image
     return image
 }

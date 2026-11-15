@@ -1,8 +1,8 @@
-import { apiPrefix, baseURL } from '@/lib/api/base'
+import { apiPrefix } from '@/lib/api/base'
 import axios from 'axios'
 
 const baseAxios = axios.create({
-    baseURL: `${baseURL}${apiPrefix}`,
+    baseURL: apiPrefix,
     withCredentials: true,
 })
 

@@ -1,5 +1,4 @@
 import { toast } from '@/components/ui/toast'
-import { baseURL } from '@/lib/api/base'
 import { queryClient } from '@/lib/query-client'
 import { queryOptions } from '@tanstack/react-query'
 import { organizationClient } from 'better-auth/client/plugins'
@@ -15,7 +14,6 @@ export const auth = createAuthClient({
         },
     },
     plugins: [organizationClient()],
-    baseURL,
 })
 
 export type Session = typeof auth.$Infer.Session

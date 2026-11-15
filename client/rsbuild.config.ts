@@ -6,6 +6,11 @@ import { tanstackRouter } from '@tanstack/router-plugin/rspack'
 export default defineConfig({
     server: {
         port: 3000,
+        proxy: {
+            '/api': 'http://localhost:4000',
+            '/openapi': 'http://localhost:4000',
+            '/public': 'http://localhost:4000',
+        },
     },
     source: {
         entry: {
