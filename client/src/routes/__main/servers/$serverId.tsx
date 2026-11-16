@@ -219,7 +219,7 @@ function ServerDetailPage() {
                         {(validation?.checks ?? []).map((chk) => (
                             <div
                                 key={chk.name}
-                                className="border-border bg-muted/40 flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs"
+                                className="border-border bg-muted/40 flex items-center justify-between rounded-xl border px-3 py-2 text-xs"
                             >
                                 <span className="font-medium">{chk.name}</span>
                                 {chk.ok ? (

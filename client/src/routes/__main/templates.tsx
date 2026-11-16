@@ -117,7 +117,7 @@ function TemplatesPage() {
             />
 
             <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-                <div className="bg-card flex w-max flex-wrap items-center gap-1 rounded-full p-1">
+                <div className="bg-card flex max-w-max flex-wrap items-center gap-1 rounded-2xl p-1">
                     {CATEGORIES.map((cat) => (
                         <button
                             key={cat.value}
@@ -135,7 +135,7 @@ function TemplatesPage() {
                     ))}
                 </div>
 
-                <div className="relative max-w-xs flex-1">
+                <div className="relative max-w-sm min-w-64 flex-1">
                     <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
                     <Input
                         type="search"

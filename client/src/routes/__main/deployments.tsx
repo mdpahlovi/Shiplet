@@ -72,7 +72,7 @@ function GlobalDeploymentsPage() {
         <div className="flex flex-col gap-4">
             <PageHeader title="Deployments" subtitle="Real-time build queue, commit logs and container rollouts across every project." />
 
-            <div className="bg-card flex w-max flex-wrap items-center gap-1 rounded-full p-1">
+            <div className="bg-card flex max-w-max flex-wrap items-center gap-1 rounded-2xl p-1">
                 {STATUS_FILTERS.map((f) => (
                     <button
                         key={f.value}

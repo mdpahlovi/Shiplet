@@ -125,7 +125,7 @@ export function DomainsPanel({
                             return (
                                 <div
                                     key={dom.id}
-                                    className="border-border bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5"
+                                    className="border-border bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
                                 >
                                     <div className="flex min-w-0 items-center gap-3">
                                         <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">

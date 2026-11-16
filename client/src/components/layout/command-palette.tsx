@@ -90,7 +90,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                                 }),
                                         )
                                     }
-                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors"
+                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors"
                                 >
                                     <div className="flex min-w-0 items-center gap-2.5">
                                         {svc.kind === 'database' ? (
@@ -119,7 +119,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                     key={prj.id}
                                     type="button"
                                     onClick={() => go(() => void navigate({ to: '/projects/$projectId', params: { projectId: prj.id } }))}
-                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors"
+                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <Folder2 size={15} className="text-primary shrink-0" />
@@ -139,7 +139,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                     key={srv.id}
                                     type="button"
                                     onClick={() => go(() => void navigate({ to: '/servers/$serverId', params: { serverId: srv.id } }))}
-                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors"
+                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <Server size={15} className="text-primary shrink-0" />
@@ -159,7 +159,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                     key={mod.path}
                                     type="button"
                                     onClick={() => go(() => void navigate({ to: mod.path }))}
-                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors"
+                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         {mod.path === '/templates' ? (

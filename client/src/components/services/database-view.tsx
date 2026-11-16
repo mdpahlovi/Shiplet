@@ -223,7 +223,7 @@ export function DatabaseView({
                                         { label: 'Database Name', value: service.databaseName },
                                         { label: 'Username', value: service.databaseUser },
                                     ].map((item) => (
-                                        <div key={item.label} className="border-border rounded-xl border p-2.5">
+                                        <div key={item.label} className="border-border rounded-xl border px-3 py-2">
                                             <p className="text-muted-foreground text-[11px]">{item.label}</p>
                                             <div className="flex items-center justify-between gap-1">
                                                 <code className="text-foreground truncate font-mono text-xs font-semibold">
@@ -242,7 +242,7 @@ export function DatabaseView({
                                     ))}
                                 </div>
 
-                                <div className="border-border flex items-center justify-between rounded-xl border p-2.5">
+                                <div className="border-border flex items-center justify-between rounded-xl border px-3 py-2">
                                     <div>
                                         <p className="text-muted-foreground text-[11px]">Password</p>
                                         <code className="text-foreground font-mono text-xs font-semibold">
@@ -271,7 +271,7 @@ export function DatabaseView({
                             </CardHeader>
                             <CardContent>
                                 <FieldGroup>
-                                    <div className="bg-muted/50 flex items-center justify-between rounded-xl p-3.5">
+                                    <div className="bg-muted/50 flex items-center justify-between rounded-xl p-3">
                                         <div>
                                             <p className="text-foreground text-xs font-semibold">Expose Publicly on Host</p>
                                             <p className="text-muted-foreground text-xs">
