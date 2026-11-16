@@ -1,17 +1,18 @@
-const trimSlash = (url: string) => url.replace(/\/+$/, "");
+import { BadRequest } from "./errors";
 
-export const clientOrigins = (process.env.CLIENT ?? "")
-    .split(",")
-    .map((o) => o.trim())
-    .filter(Boolean);
+/** Returns the public URL derived from the incoming request, respecting reverse proxy headers. */
+export const requestUrl = (request: Request) => {
+    const headers = request.headers;
+    const url = new URL(request.url);
+    const host = headers.get("x-forwarded-host")?.split(",")[0]?.trim() || headers.get("host") || url.host;
+    if (!host) {
+        throw new BadRequest("Unable to determine the request origin");
+    }
+    const proto = headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || url.protocol.replace(/:$/, "");
+    return `${proto}://${host}`;
+};
 
-/** Public base URL of this API server (used for OAuth callbacks and webhooks). */
-export const serverUrl = () => trimSlash(process.env.BETTER_AUTH_URL || `http://localhost:${process.env.PORT ?? 4000}`);
-
-/** Base URL of the web client (used to redirect users back after OAuth flows). */
-export const clientUrl = () => trimSlash(clientOrigins.find((o) => o !== "*") ?? "http://localhost:3000");
-
-/** Whether a URL points to a host that external services (GitHub, GitLab) cannot reach. */
+/** Returns whether a URL points to a localhost, private, or otherwise non-public host. */
 export const isLocalUrl = (url: string) => {
     let hostname: string;
     try {

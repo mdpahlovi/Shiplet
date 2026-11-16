@@ -6,14 +6,6 @@ import { db } from "../database";
 import { member, organization as organizationTable } from "../database/schema";
 import { email } from "./email";
 
-const clientOrigins = (process.env.CLIENT ?? "")
-    .split(",")
-    .map((o) => o.trim())
-    .filter(Boolean);
-const allowAll = clientOrigins.includes("*");
-
-const isProduction = process.env.NODE_ENV === "production";
-
 const getInitialOrganization = async (userId: string) => {
     const rows = await db
         .select({ organization: organizationTable })
@@ -27,12 +19,30 @@ const getInitialOrganization = async (userId: string) => {
 };
 
 export const auth = betterAuth({
-    appName: process.env.APP_NAME || "Shiplet",
-    baseURL: process.env.BETTER_AUTH_URL!,
+    appName: "Shiplet",
     secret: process.env.BETTER_AUTH_SECRET!,
     database: drizzleAdapter(db, {
         provider: "pg",
     }),
+    trustedOrigins: async (request) => {
+        const origins = new Set<string>();
+
+        if (request) {
+            const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+            const proto = request.headers.get("x-forwarded-proto");
+
+            if (host) {
+                origins.add(`${proto}://${host}`);
+                origins.add(`https://${host}`);
+                origins.add(`http://${host}`);
+            }
+        }
+
+        origins.add("http://localhost:3000");
+        origins.add("https://*.trycloudflare.com");
+
+        return Array.from(origins);
+    },
     emailVerification: {
         sendOnSignUp: true,
         sendVerificationEmail: async (data) => {
@@ -52,13 +62,9 @@ export const auth = betterAuth({
         },
     },
     plugins: [organization(), openAPI()],
-    trustedOrigins: allowAll ? ["*"] : clientOrigins,
     advanced: {
         cookiePrefix: "shiplet",
-        defaultCookieAttributes: {
-            sameSite: isProduction ? "none" : "lax",
-            secure: isProduction,
-        },
+        trustedProxyHeaders: true,
     },
     databaseHooks: {
         session: {

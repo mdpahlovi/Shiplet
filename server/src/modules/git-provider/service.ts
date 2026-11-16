@@ -51,7 +51,6 @@ export function toPublicGitProvider(
                   url: gl.url,
                   internalUrl: gl.internalUrl,
                   applicationId: gl.applicationId,
-                  redirectUri: gl.redirectUri,
                   groupName: gl.groupName,
                   expiresAt: gl.expiresAt,
                   connected: Boolean(gl.accessToken),

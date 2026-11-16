@@ -7,9 +7,9 @@ export default defineConfig({
     server: {
         port: 3000,
         proxy: {
-            '/api': 'http://localhost:4000',
-            '/openapi': 'http://localhost:4000',
-            '/public': 'http://localhost:4000',
+            '/api': { target: 'http://localhost:4000', changeOrigin: false },
+            '/openapi': { target: 'http://localhost:4000', changeOrigin: false },
+            '/public': { target: 'http://localhost:4000', changeOrigin: false },
         },
     },
     source: {

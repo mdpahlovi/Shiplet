@@ -30,10 +30,10 @@ function buildAuthorizeUrl(url: string, applicationId: string, redirectUri: stri
 }
 
 export abstract class Gitlab {
-    static async create(actor: Actor, body: GitlabModel["createBody"]) {
+    static async create(actor: Actor, request: Request, body: GitlabModel["createBody"]) {
         const url = normalizeGitlabUrl(body.url);
         const internalUrl = body.internalUrl?.trim() ? normalizeGitlabUrl(body.internalUrl) : null;
-        const redirectUri = gitlabRedirectUri();
+        const redirectUri = gitlabRedirectUri(request);
         const applicationId = body.applicationId.trim();
 
         const [createdProvider] = await db
@@ -54,7 +54,6 @@ export abstract class Gitlab {
                 url,
                 internalUrl,
                 applicationId,
-                redirectUri,
                 secret: encrypt(body.secret.trim()),
                 webhookSecret: encrypt(crypto.randomBytes(24).toString("hex")),
                 groupName: emptyToNull(body.groupName),
@@ -121,7 +120,7 @@ export abstract class Gitlab {
         };
     }
 
-    static async getAuthorizeUrl(actor: Actor, providerId: string) {
+    static async getAuthorizeUrl(actor: Actor, request: Request, providerId: string) {
         const existing = await GitProvider.find(actor, providerId);
         await assertCanManage(actor, existing.provider.userId);
 
@@ -129,7 +128,7 @@ export abstract class Gitlab {
             throw new BadRequest("This provider is not a GitLab OAuth application");
         }
 
-        const redirectUri = existing.gitlab.redirectUri || gitlabRedirectUri();
+        const redirectUri = gitlabRedirectUri(request);
         const state = signState<OAuthState>({
             providerId: existing.provider.id,
             organizationId: actor.organizationId,
@@ -145,7 +144,7 @@ export abstract class Gitlab {
         };
     }
 
-    static async handleCallback(query: GitlabModel["callbackQuery"]): Promise<string> {
+    static async handleCallback(request: Request, query: GitlabModel["callbackQuery"]): Promise<string> {
         if (query.error) {
             return settingsRedirect({ error: query.error_description || query.error });
         }
@@ -170,6 +169,7 @@ export abstract class Gitlab {
             const tokens = await exchangeGitlabToken(row, {
                 grant_type: "authorization_code",
                 code: query.code,
+                redirect_uri: gitlabRedirectUri(request),
             });
 
             await db

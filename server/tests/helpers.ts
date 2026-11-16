@@ -66,7 +66,7 @@ export async function request<T = any>(method: string, path: string, { cookie, b
         init.body = typeof body === "string" ? body : JSON.stringify(body);
     }
 
-    const res = await app.handle(new Request(`http://localhost${path}`, init));
+    const res = await app.handle(new Request(`http://localhost:4000${path}`, init));
     const text = await res.text();
     let data: T;
     try {

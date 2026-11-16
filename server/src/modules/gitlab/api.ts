@@ -3,7 +3,7 @@ import { db } from "../../database";
 import { gitlab } from "../../database/schema";
 import { decryptNullable, encryptNullable } from "../../lib/crypto";
 import { BadRequest, NotFound } from "../../lib/errors";
-import { serverUrl } from "../../lib/url";
+import { requestUrl } from "../../lib/url";
 import { registerGitClient, type BranchItem, type GitClient, type RepositoryItem } from "../git-provider/client";
 
 type GitlabRow = typeof gitlab.$inferSelect;
@@ -28,7 +28,11 @@ export function gitlabBase(row: Pick<GitlabRow, "url" | "internalUrl">): string 
     return normalizeGitlabUrl(row.internalUrl || row.url);
 }
 
-export const gitlabRedirectUri = () => `${serverUrl()}/api/gitlab/callback`;
+export const gitlabRedirectUri = (request: Request) => `${requestUrl(request)}/api/gitlab/callback`;
+
+type GitlabTokenParams =
+    | { grant_type: "authorization_code"; code: string; redirect_uri: string }
+    | { grant_type: "refresh_token"; refresh_token: string };
 
 type TokenPayload = {
     access_token: string;
@@ -39,8 +43,8 @@ type TokenPayload = {
 
 /** Exchanges an authorization code or refresh token against the GitLab OAuth token endpoint. */
 export async function exchangeGitlabToken(
-    row: Pick<GitlabRow, "url" | "internalUrl" | "applicationId" | "secret" | "redirectUri">,
-    params: { grant_type: "authorization_code"; code: string } | { grant_type: "refresh_token"; refresh_token: string },
+    row: Pick<GitlabRow, "url" | "internalUrl" | "applicationId" | "secret">,
+    params: GitlabTokenParams,
 ): Promise<{ accessToken: string; refreshToken: string | null; expiresAt: number | null }> {
     const clientSecret = decryptNullable(row.secret);
     if (!row.applicationId || !clientSecret) {
@@ -51,7 +55,6 @@ export async function exchangeGitlabToken(
     const body = new URLSearchParams({
         client_id: row.applicationId,
         client_secret: clientSecret,
-        redirect_uri: row.redirectUri || gitlabRedirectUri(),
         ...params,
     });
 

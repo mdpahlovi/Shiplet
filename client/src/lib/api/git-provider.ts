@@ -18,7 +18,6 @@ export type GitlabDetails = {
     url: string
     internalUrl: string | null
     applicationId: string | null
-    redirectUri: string | null
     groupName: string | null
     expiresAt: number | null
     connected: boolean

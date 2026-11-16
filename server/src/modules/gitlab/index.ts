@@ -8,7 +8,7 @@ const errorResponse = t.Object({ code: t.String(), message: t.String() });
 
 export const gitlab = new Elysia({ name: "gitlab", prefix: "api/gitlab" })
     .use(auth)
-    .post("/", (ctx) => Gitlab.create(getActor(ctx), ctx.body), {
+    .post("/", (ctx) => Gitlab.create(getActor(ctx), ctx.request, ctx.body), {
         auth: true,
         body: GitlabModel.createBody,
         response: { 200: GitlabModel.createResponse, 400: errorResponse },
@@ -29,7 +29,7 @@ export const gitlab = new Elysia({ name: "gitlab", prefix: "api/gitlab" })
             description: "Updates GitLab OAuth application settings. Omit secret (or send empty string) to keep the existing one.",
         },
     })
-    .get("/:id/authorize", (ctx) => Gitlab.getAuthorizeUrl(getActor(ctx), ctx.params.id), {
+    .get("/:id/authorize", (ctx) => Gitlab.getAuthorizeUrl(getActor(ctx), ctx.request, ctx.params.id), {
         auth: true,
         params: GitlabModel.params,
         response: { 200: GitlabModel.authorizeResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
@@ -41,8 +41,8 @@ export const gitlab = new Elysia({ name: "gitlab", prefix: "api/gitlab" })
     })
     .get(
         "/callback",
-        async ({ query, redirect }) => {
-            const url = await Gitlab.handleCallback(query);
+        async ({ request, query, redirect }) => {
+            const url = await Gitlab.handleCallback(request, query);
             return redirect(url, 302);
         },
         {

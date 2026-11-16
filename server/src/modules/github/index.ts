@@ -8,7 +8,7 @@ const errorResponse = t.Object({ code: t.String(), message: t.String() });
 
 export const github = new Elysia({ name: "github", prefix: "api/github" })
     .use(auth)
-    .get("/manifest", (ctx) => Github.getManifest(getActor(ctx), ctx.query), {
+    .get("/manifest", (ctx) => Github.getManifest(getActor(ctx), ctx.request, ctx.query), {
         auth: true,
         query: GithubModel.manifestQuery,
         response: { 200: GithubModel.manifestResponse, 400: errorResponse },

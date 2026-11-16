@@ -17,7 +17,6 @@ const gitlabDetails = t.Object({
     url: t.String(),
     internalUrl: t.Nullable(t.String()),
     applicationId: t.Nullable(t.String()),
-    redirectUri: t.Nullable(t.String()),
     groupName: t.Nullable(t.String()),
     expiresAt: t.Nullable(t.Number()),
     connected: t.Boolean(),

@@ -6,7 +6,7 @@ import { assertCanManage, type Actor } from "../../lib/access";
 import { decryptNullable, encryptNullable } from "../../lib/crypto";
 import { BadRequest, NotFound, Unauthorized } from "../../lib/errors";
 import { signState, verifyState } from "../../lib/state";
-import { clientUrl, isLocalUrl, serverUrl } from "../../lib/url";
+import { isLocalUrl, requestUrl } from "../../lib/url";
 import { GitProvider } from "../git-provider/service";
 import { githubApiBase, normalizeGithubUrl, verifyGithubWebhookSignature } from "./api";
 import type { GithubModel } from "./model";
@@ -37,16 +37,12 @@ type ManifestConversionResponse = {
 };
 
 export const settingsRedirect = (params: Record<string, string>) => {
-    const target = new URL(`${clientUrl()}/settings`);
-    target.searchParams.set("tab", "git");
-    for (const [k, v] of Object.entries(params)) {
-        target.searchParams.set(k, v);
-    }
-    return target.toString();
+    const search = new URLSearchParams({ tab: "git", ...params }).toString();
+    return `/settings${search ? `?${search}` : ""}`;
 };
 
 export abstract class Github {
-    static getManifest(actor: Actor, query: GithubModel["manifestQuery"]) {
+    static getManifest(actor: Actor, request: Request, query: GithubModel["manifestQuery"]) {
         const url = normalizeGithubUrl(query.url);
         const name = query.name.trim();
         const shared = Boolean(query.shared);
@@ -59,10 +55,10 @@ export abstract class Github {
             shared,
         });
 
-        const srv = serverUrl();
+        const srv = requestUrl(request);
         const manifest: Record<string, unknown> = {
             name: `shiplet-${nanoid(6).toLowerCase()}`,
-            url: clientUrl(),
+            url: srv,
             redirect_url: `${srv}/api/github/callback`,
             setup_url: `${srv}/api/github/setup`,
             public: false,
@@ -83,9 +79,7 @@ export abstract class Github {
         }
 
         const orgSlug = query.organization?.trim();
-        const actionPath = orgSlug
-            ? `/organizations/${encodeURIComponent(orgSlug)}/settings/apps/new`
-            : "/settings/apps/new";
+        const actionPath = orgSlug ? `/organizations/${encodeURIComponent(orgSlug)}/settings/apps/new` : "/settings/apps/new";
         const actionUrl = `${url}${actionPath}?state=${encodeURIComponent(state)}`;
 
         return {
@@ -174,10 +168,7 @@ export abstract class Github {
             return settingsRedirect({ error: "Invalid or expired GitHub installation state" });
         }
 
-        await db
-            .update(github)
-            .set({ installationId: query.installation_id })
-            .where(eq(github.gitProviderId, state.providerId));
+        await db.update(github).set({ installationId: query.installation_id }).where(eq(github.gitProviderId, state.providerId));
 
         return settingsRedirect({ connected: "github" });
     }
@@ -219,7 +210,11 @@ export abstract class Github {
 
         let row: typeof github.$inferSelect | undefined;
         if (hookTargetId && /^\d+$/.test(hookTargetId)) {
-            [row] = await db.select().from(github).where(eq(github.appId, Number(hookTargetId))).limit(1);
+            [row] = await db
+                .select()
+                .from(github)
+                .where(eq(github.appId, Number(hookTargetId)))
+                .limit(1);
         }
         if (!row && payload.installation?.id) {
             [row] = await db
@@ -240,7 +235,10 @@ export abstract class Github {
             if (payload.action === "deleted") {
                 await db.update(github).set({ installationId: null }).where(eq(github.id, row.id));
             } else if (payload.action === "created") {
-                await db.update(github).set({ installationId: String(payload.installation.id) }).where(eq(github.id, row.id));
+                await db
+                    .update(github)
+                    .set({ installationId: String(payload.installation.id) })
+                    .where(eq(github.id, row.id));
             }
         }
 

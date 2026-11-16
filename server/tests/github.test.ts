@@ -132,7 +132,7 @@ describe("GitHub App integration flow", () => {
             `/api/github/setup?installation_id=554433&setup_action=install&state=${encodeURIComponent(installState)}`,
         );
         expect(setupRes.status).toBe(302);
-        expect(setupRes.headers.get("location")).toBe("http://localhost:3000/settings?tab=git&connected=github");
+        expect(setupRes.headers.get("location")).toBe("/settings?tab=git&connected=github");
 
         // Install URL endpoint works for re-installing / reconfiguring
         const installUrlRes = await request("GET", `/api/github/${created.id}/install`, { cookie: owner.cookie });

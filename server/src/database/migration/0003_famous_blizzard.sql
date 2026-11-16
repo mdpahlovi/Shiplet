@@ -1,0 +1,1 @@
+ALTER TABLE "gitlab" DROP COLUMN "redirect_uri";

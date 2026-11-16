@@ -22,6 +22,13 @@
       "when": 1794579476535,
       "tag": "0002_chunky_ricochet",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794806736109,
+      "tag": "0003_famous_blizzard",
+      "breakpoints": true
     }
   ]
 }

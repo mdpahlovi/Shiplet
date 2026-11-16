@@ -11,7 +11,6 @@ export const gitlab = pgTable("gitlab", {
     url: text("url").default("https://gitlab.com").notNull(),
     internalUrl: text("internal_url"),
     applicationId: text("application_id"),
-    redirectUri: text("redirect_uri"),
     secret: text("secret"),
     accessToken: text("access_token"),
     refreshToken: text("refresh_token"),

@@ -50,11 +50,11 @@ describe("GitLab OAuth integration flow", () => {
         const { provider, authorizeUrl } = createRes.body.data;
         expect(provider.name).toBe("Acme GitLab");
         expect(provider.gitlab.connected).toBe(false);
-        expect(provider.gitlab.redirectUri).toBe("http://localhost:4000/api/gitlab/callback");
 
         const authUrl = new URL(authorizeUrl);
         expect(authUrl.origin + authUrl.pathname).toBe("https://gitlab.com/oauth/authorize");
         expect(authUrl.searchParams.get("client_id")).toBe("gl_app_id_123");
+        expect(authUrl.searchParams.get("redirect_uri")).toBe("http://localhost:4000/api/gitlab/callback");
         expect(authUrl.searchParams.get("scope")).toBe("api read_user read_repository");
         const state = authUrl.searchParams.get("state")!;
 
@@ -86,7 +86,7 @@ describe("GitLab OAuth integration flow", () => {
             `/api/gitlab/callback?code=gl_auth_code_999&state=${encodeURIComponent(state)}`,
         );
         expect(callbackRes.status).toBe(302);
-        expect(callbackRes.headers.get("location")).toBe("http://localhost:3000/settings?tab=git&connected=gitlab");
+        expect(callbackRes.headers.get("location")).toBe("/settings?tab=git&connected=gitlab");
 
         // Verify authorize URL endpoint works for reconnecting
         const reconnectRes = await request("GET", `/api/gitlab/${provider.id}/authorize`, { cookie: owner.cookie });

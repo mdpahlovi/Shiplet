@@ -89,15 +89,15 @@ All secrets (registry passwords, GitHub App private keys, client secrets, webhoo
 
 - In the Shiplet UI (**Settings → Git Providers → Connect GitHub**), enter a connection name and optional GitHub Organization slug.
 - Shiplet generates a GitHub App manifest and submits it to GitHub:
-    - Callback URL: `${BETTER_AUTH_URL}/api/github/callback`
-    - Setup URL: `${BETTER_AUTH_URL}/api/github/setup`
-    - Webhook URL: `${BETTER_AUTH_URL}/api/github/webhook` (automatically omitted when `BETTER_AUTH_URL` is a local address)
+    - Callback URL: `<public-url>/api/github/callback`
+    - Setup URL: `<public-url>/api/github/setup`
+    - Webhook URL: `<public-url>/api/github/webhook` (automatically omitted when the public URL is a local address)
 - After registering and installing the GitHub App on your repositories, Shiplet stores the installation ID and uses RS256 App JWTs to mint short-lived installation access tokens.
 
 ### 2. GitLab OAuth Application
 
 - In your GitLab instance (**User Settings → Applications** or **Group Settings → Applications**), create an OAuth application with:
-    - **Redirect URI**: `${BETTER_AUTH_URL}/api/gitlab/callback`
+    - **Redirect URI**: `<public-url>/api/gitlab/callback`
     - **Confidential**: Checked
     - **Scopes**: `api`, `read_user`, `read_repository`
 - In Shiplet (**Settings → Git Providers → Connect GitLab**), paste the **Application ID** and **Secret** (and optional **Internal URL** if GitLab is reachable over a private network) and click **Save & Authorize**.
