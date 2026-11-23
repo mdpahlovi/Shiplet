@@ -25,14 +25,11 @@ function toSlug(value: string): string {
 }
 
 export const Route = createFileRoute('/__auth/create-organization')({
-    beforeLoad: async ({ location }) => {
+    beforeLoad: async () => {
         const session = await getSessionQuery().catch(() => null)
 
         if (!session?.user) {
-            throw redirect({
-                to: '/signin',
-                search: { next: location.href },
-            })
+            throw redirect({ to: '/signin' })
         }
         if (session.session.activeOrganizationId) {
             throw redirect({ to: '/' })

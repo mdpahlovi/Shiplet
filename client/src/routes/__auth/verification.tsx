@@ -2,8 +2,8 @@ import { AuthShell } from '@/components/auth/auth-shell'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
-import { auth } from '@/lib/auth'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { auth, getSessionQuery } from '@/lib/auth'
+import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useEffect, useState, useTransition } from 'react'
 import { ArrowLeft, Envelope } from 'reicon-react'
 import { z } from 'zod'
@@ -21,6 +21,16 @@ const verificationSearchSchema = z.object({
 
 export const Route = createFileRoute('/__auth/verification')({
     validateSearch: verificationSearchSchema,
+    beforeLoad: async () => {
+        const session = await getSessionQuery().catch(() => null)
+
+        if (!session?.user) {
+            throw redirect({ to: '/signin' })
+        }
+        if (session.user.emailVerified) {
+            throw redirect({ to: '/' })
+        }
+    },
     component: VerificationPage,
 })
 

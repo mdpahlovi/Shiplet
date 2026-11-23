@@ -6,17 +6,18 @@
         "typecheck": "tsc --noEmit",
         "dev": "bun run --watch src/index.ts",
         "db:generate": "bunx drizzle-kit generate",
-        "db:migrate": "bun ./src/database/migrate.ts"
+        "db:migrate": "bun ./src/database/migrate.ts",
+        "auth:generate": "bun --bun x auth@latest generate --config src/lib/auth.ts --output src/database/schema/auth.ts -y"
     },
     "dependencies": {
         "@elysia/openapi": "^1.4.17",
         "@elysia/static": "^1.4.12",
-        "better-auth": "^1.7.18",
+        "better-auth": "^1.7.27",
         "drizzle-orm": "^0.45.4",
         "drizzle-typebox": "^0.3.3",
         "elysia": "latest",
         "nanoid": "^6.0.2",
-        "nodemailer": "^10.4.0"
+        "nodemailer": "^10.6.1"
     },
     "devDependencies": {
         "@types/nodemailer": "^8.0.2",
