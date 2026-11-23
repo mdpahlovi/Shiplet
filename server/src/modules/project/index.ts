@@ -1,0 +1,82 @@
+import { Elysia, t } from "elysia";
+import { getActor } from "../../lib/access";
+import { auth } from "../auth";
+import { ProjectModel } from "./model";
+import { Project } from "./service";
+
+const errorResponse = t.Object({ code: t.String(), message: t.String() });
+
+export const project = new Elysia({ name: "project", prefix: "api/projects" })
+    .use(auth)
+    .get("/", (ctx) => Project.list(getActor(ctx)), {
+        auth: true,
+        response: { 200: ProjectModel.listResponse },
+        detail: {
+            tags: ["Project"],
+            summary: "List projects",
+            description: "Lists projects in the organization with the namespace state.",
+        },
+    })
+    .post("/", (ctx) => Project.create(getActor(ctx), ctx.body), {
+        auth: true,
+        body: ProjectModel.createBody,
+        response: { 200: ProjectModel.projectResponse, 400: errorResponse, 409: errorResponse, 502: errorResponse },
+        detail: {
+            tags: ["Project"],
+            summary: "Create a project",
+            description: "Creates a Kubernetes namespace and the project that owns it.",
+        },
+    })
+    .get("/namespaces", (ctx) => Project.availableNamespaces(getActor(ctx)), {
+        auth: true,
+        response: { 200: ProjectModel.availableResponse, 403: errorResponse, 502: errorResponse },
+        detail: {
+            tags: ["Project"],
+            summary: "List importable namespaces",
+            description: "Lists cluster namespaces that are not yet attached to a project.",
+        },
+    })
+    .post("/import", (ctx) => Project.import(getActor(ctx), ctx.body), {
+        auth: true,
+        body: ProjectModel.importBody,
+        response: {
+            200: ProjectModel.projectResponse,
+            400: errorResponse,
+            403: errorResponse,
+            404: errorResponse,
+            409: errorResponse,
+            502: errorResponse,
+        },
+        detail: {
+            tags: ["Project"],
+            summary: "Import an existing namespace",
+            description: "Adopts an existing namespace as a project.",
+        },
+    })
+    .get("/:id", (ctx) => Project.get(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ProjectModel.params,
+        response: { 200: ProjectModel.projectResponse, 404: errorResponse },
+        detail: { tags: ["Project"], summary: "Get a project" },
+    })
+    .put("/:id", (ctx) => Project.update(getActor(ctx), ctx.params.id, ctx.body), {
+        auth: true,
+        params: ProjectModel.params,
+        body: ProjectModel.updateBody,
+        response: { 200: ProjectModel.projectResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Project"],
+            summary: "Update a project",
+            description: "Updates the name and description.",
+        },
+    })
+    .delete("/:id", (ctx) => Project.remove(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ProjectModel.params,
+        response: { 200: ProjectModel.deleteResponse, 403: errorResponse, 404: errorResponse, 502: errorResponse },
+        detail: {
+            tags: ["Project"],
+            summary: "Delete a project",
+            description: "Deletes the project and its Kubernetes namespace.",
+        },
+    });

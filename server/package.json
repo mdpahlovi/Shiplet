@@ -12,6 +12,7 @@
     "dependencies": {
         "@elysia/openapi": "^1.4.17",
         "@elysia/static": "^1.4.12",
+        "@kubernetes/client-node": "^2.0.2",
         "better-auth": "^1.7.27",
         "drizzle-orm": "^0.45.4",
         "drizzle-typebox": "^0.3.3",
