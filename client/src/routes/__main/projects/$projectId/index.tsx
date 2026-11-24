@@ -10,7 +10,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -29,7 +28,7 @@ import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Code2, CpuBolt, Database, Globe, Play, Plus, Rocket2, Search, Server, Stop, Trash } from 'reicon-react'
+import { Code2, CpuBolt, Database, Globe, Play, Plus, Rocket2, Search, Stop, Trash } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/projects/$projectId/')({
     component: ProjectDetailPage,
@@ -160,8 +159,6 @@ function ProjectDetailPage() {
         }
         return true
     })
-
-    const serverMap = new Map((servers ?? []).map((s) => [s.id, s]))
 
     function openCreateModal(defaultKind: ServiceKind = 'application') {
         setKind(defaultKind)
@@ -298,129 +295,96 @@ function ProjectDetailPage() {
                 </Card>
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {filteredServices.map((svc) => {
-                        const srv = serverMap.get(svc.serverId)
-                        return (
-                            <Card key={svc.id} className="transition-shadow hover:shadow-sm">
-                                <CardHeader>
-                                    <div className="flex items-center gap-3">
-                                        <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
-                                            {svc.kind === 'database' ? <Database size={18} /> : <CpuBolt size={18} />}
-                                        </div>
-                                        <div className="min-w-0">
-                                            <CardTitle className="truncate">
-                                                <Link
-                                                    to="/projects/$projectId/services/$serviceId"
-                                                    params={{ projectId, serviceId: svc.id }}
-                                                    className="hover:text-primary transition-colors"
-                                                >
-                                                    {svc.name}
-                                                </Link>
-                                            </CardTitle>
-                                            <CardDescription className="truncate font-mono">{svc.appName}</CardDescription>
-                                        </div>
+                    {filteredServices.map((svc) => (
+                        <Card key={svc.id} className="transition-shadow hover:shadow-sm">
+                            <CardHeader>
+                                <div className="flex items-center gap-3">
+                                    <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
+                                        {svc.kind === 'database' ? <Database size={18} /> : <CpuBolt size={18} />}
                                     </div>
-                                    <CardAction>
-                                        <ServiceStatusBadge status={svc.status} />
-                                    </CardAction>
-                                </CardHeader>
-
-                                <CardContent className="flex-1 gap-3">
-                                    {svc.description ? (
-                                        <p className="text-muted-foreground -mt-1 line-clamp-2 text-sm">{svc.description}</p>
-                                    ) : null}
-
-                                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                        <Badge variant="outline" className="capitalize">
-                                            {svc.kind}
-                                        </Badge>
-                                        {svc.engine ? (
-                                            <Badge variant="secondary" className="uppercase">
-                                                {svc.engine}
-                                            </Badge>
-                                        ) : null}
-                                        {svc.sourceType ? (
-                                            <Badge variant="secondary" className="capitalize">
-                                                {svc.sourceType}
-                                            </Badge>
-                                        ) : null}
-                                        {srv ? (
-                                            <Badge variant="outline">
-                                                <Server />
-                                                {srv.name}
-                                            </Badge>
-                                        ) : null}
+                                    <div className="min-w-0">
+                                        <CardTitle className="truncate">
+                                            <Link
+                                                to="/projects/$projectId/services/$serviceId"
+                                                params={{ projectId, serviceId: svc.id }}
+                                                className="hover:text-primary transition-colors"
+                                            >
+                                                {svc.name}
+                                            </Link>
+                                        </CardTitle>
+                                        <CardDescription className="truncate font-mono">{svc.appName}</CardDescription>
                                     </div>
+                                </div>
+                                <CardAction>
+                                    <ServiceStatusBadge status={svc.status} />
+                                </CardAction>
+                            </CardHeader>
 
-                                    {svc.domain ? (
-                                        <div className="bg-muted/50 flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs">
-                                            <Globe size={13} className="text-primary shrink-0" />
-                                            <a
-                                                href={`https://${svc.domain}`}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="text-foreground hover:text-primary truncate font-mono hover:underline"
-                                            >
-                                                https://{svc.domain}
-                                            </a>
-                                        </div>
-                                    ) : null}
-                                </CardContent>
+                            <CardContent className="flex-1 gap-3">
+                                {svc.description ? (
+                                    <p className="text-muted-foreground -mt-1 line-clamp-2 text-sm">{svc.description}</p>
+                                ) : null}
 
-                                <CardFooter className="border-border justify-between gap-2 border-t text-xs">
-                                    <span className="text-muted-foreground truncate">
-                                        {svc.lastDeployedAt ? `Deployed ${formatRelativeTime(svc.lastDeployedAt)}` : 'Not deployed yet'}
-                                    </span>
-                                    <div className="flex items-center gap-1">
-                                        {svc.status === 'running' ? (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                title="Stop service"
-                                                onClick={() => actionMutation.mutate({ id: svc.id, action: 'stop' })}
-                                            >
-                                                <Stop />
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                title="Deploy / start"
-                                                onClick={() =>
-                                                    actionMutation.mutate({
-                                                        id: svc.id,
-                                                        action: svc.kind === 'database' && svc.lastDeployedAt ? 'start' : 'deploy',
-                                                    })
-                                                }
-                                            >
-                                                {svc.kind === 'database' && svc.lastDeployedAt ? <Play /> : <Rocket2 />}
-                                            </Button>
-                                        )}
+                                {svc.domain ? (
+                                    <div className="bg-muted/50 flex items-center gap-2 rounded-lg px-3 py-2 text-xs">
+                                        <Globe size={13} className="text-primary shrink-0" />
+                                        <a
+                                            href={`https://${svc.domain}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="text-foreground hover:text-primary truncate font-mono hover:underline"
+                                        >
+                                            https://{svc.domain}
+                                        </a>
+                                    </div>
+                                ) : null}
+                            </CardContent>
+
+                            <CardFooter className="border-border justify-between gap-2 border-t text-xs">
+                                <span className="text-muted-foreground truncate">
+                                    {svc.lastDeployedAt ? `Deployed ${formatRelativeTime(svc.lastDeployedAt)}` : 'Not deployed yet'}
+                                </span>
+                                <div className="flex items-center gap-1">
+                                    {svc.status === 'running' ? (
                                         <Button
                                             variant="ghost"
                                             size="icon-xs"
-                                            title="Delete service"
-                                            onClick={() => setDeletingService(svc)}
+                                            title="Stop service"
+                                            onClick={() => actionMutation.mutate({ id: svc.id, action: 'stop' })}
                                         >
-                                            <Trash />
+                                            <Stop />
                                         </Button>
+                                    ) : (
                                         <Button
-                                            variant="outline"
-                                            size="xs"
-                                            render={
-                                                <Link
-                                                    to="/projects/$projectId/services/$serviceId"
-                                                    params={{ projectId, serviceId: svc.id }}
-                                                />
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            title="Deploy / start"
+                                            onClick={() =>
+                                                actionMutation.mutate({
+                                                    id: svc.id,
+                                                    action: svc.kind === 'database' && svc.lastDeployedAt ? 'start' : 'deploy',
+                                                })
                                             }
                                         >
-                                            Manage
+                                            {svc.kind === 'database' && svc.lastDeployedAt ? <Play /> : <Rocket2 />}
                                         </Button>
-                                    </div>
-                                </CardFooter>
-                            </Card>
-                        )
-                    })}
+                                    )}
+                                    <Button variant="ghost" size="icon-xs" title="Delete service" onClick={() => setDeletingService(svc)}>
+                                        <Trash />
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="xs"
+                                        render={
+                                            <Link to="/projects/$projectId/services/$serviceId" params={{ projectId, serviceId: svc.id }} />
+                                        }
+                                    >
+                                        Manage
+                                    </Button>
+                                </div>
+                            </CardFooter>
+                        </Card>
+                    ))}
                 </div>
             )}
 

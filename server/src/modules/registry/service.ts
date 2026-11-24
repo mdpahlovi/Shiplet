@@ -10,9 +10,9 @@ import type { RegistryModel } from "./model";
 type RegistryRow = typeof registry.$inferSelect;
 
 /** Strips secrets and adds per-actor permissions. */
-const toPublic = ({ password: _password, organizationId: _organizationId, ...rest }: RegistryRow, actor: Actor, isManager: boolean) => ({
+const toPublic = ({ password: _password, organizationId: _organizationId, ...rest }: RegistryRow, canManage: boolean) => ({
     ...rest,
-    canManage: isManager || rest.userId === actor.userId,
+    canManage,
 });
 
 const emptyToNull = (value: string | null | undefined) => (value?.trim() ? value.trim() : null);
@@ -39,16 +39,18 @@ export abstract class Registry {
         return {
             success: true,
             message: "Registries retrieved successfully",
-            data: rows.map((row) => toPublic(row, actor, isManager)),
+            data: rows.map((row) => toPublic(row, isManager || row.userId === actor.userId)),
         };
     }
 
     static async get(actor: Actor, id: string) {
         const row = await Registry.find(actor, id);
+        const isManager = await isOrganizationManager(actor);
+
         return {
             success: true,
             message: "Registry retrieved successfully",
-            data: toPublic(row, actor, await isOrganizationManager(actor)),
+            data: toPublic(row, isManager || row.userId === actor.userId),
         };
     }
 
@@ -71,7 +73,7 @@ export abstract class Registry {
         return {
             success: true,
             message: "Registry created successfully",
-            data: toPublic(row, actor, await isOrganizationManager(actor)),
+            data: toPublic(row, true),
         };
     }
 
@@ -99,7 +101,7 @@ export abstract class Registry {
         return {
             success: true,
             message: "Registry updated successfully",
-            data: toPublic(row, actor, await isOrganizationManager(actor)),
+            data: toPublic(row, true),
         };
     }
 

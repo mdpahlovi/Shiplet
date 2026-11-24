@@ -5,7 +5,6 @@ type RegistryType = RegistryModel["registryType"];
 
 const TIMEOUT_MS = 10_000;
 
-/** Default `docker login` hosts for well-known registries. */
 export const REGISTRY_HOSTS: Record<Exclude<RegistryType, "custom">, string> = {
     dockerhub: "docker.io",
     ghcr: "ghcr.io",
@@ -18,10 +17,7 @@ const API_HOST_ALIASES: Record<string, string> = {
     "index.docker.io": "registry-1.docker.io",
 };
 
-/**
- * Normalizes a registry URL to the host form used by `docker login` (e.g. `ghcr.io`, `registry.example.com:5000`).
- * An explicit `http://` scheme is preserved for insecure registries.
- */
+/** Normalizes a URL to the `docker login` host form, preserving `http://` for insecure registries. */
 export function normalizeRegistryUrl(type: RegistryType, url: string) {
     if (type !== "custom") return REGISTRY_HOSTS[type];
 
@@ -65,9 +61,8 @@ const request = (url: string, headers: Record<string, string> = {}) =>
 type Credentials = { url: string; username: string; password: string };
 
 /**
- * Verifies registry credentials using the Docker Registry HTTP API v2 authentication handshake
- * (the same flow `docker login` performs), without requiring the Docker CLI.
- * Resolves with a success message or throws `BadRequest` with the reason.
+ * Verifies credentials via the Docker Registry v2 authentication handshake (no Docker CLI required).
+ * Returns a success message or throws `BadRequest` with the reason.
  */
 export async function verifyRegistryCredentials({ url, username, password }: Credentials): Promise<string> {
     const base = registryApiBase(url);

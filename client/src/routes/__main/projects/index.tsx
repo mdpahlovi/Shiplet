@@ -1,5 +1,4 @@
 import { PageHeader } from '@/components/layout/page-header'
-import { ServiceStatusBadge } from '@/components/shared/status-badge'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -10,7 +9,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -34,7 +32,7 @@ import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { CpuBolt, Database, Edit2, Folder2, FolderAdd, More, Plus, Search, Trash } from 'reicon-react'
+import { Edit2, Folder2, FolderAdd, Link6, More, Plus, Search, Trash } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/projects/')({
     component: ProjectsPage,
@@ -183,98 +181,84 @@ function ProjectsPage() {
                 </Card>
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {filtered.map((project) => {
-                        const apps = project.services.filter((s) => s.kind === 'application').length
-                        const dbs = project.services.filter((s) => s.kind === 'database').length
-
-                        return (
-                            <Card key={project.id} className="transition-shadow hover:shadow-sm">
-                                <CardHeader>
-                                    <CardTitle>
-                                        <Link
-                                            to="/projects/$projectId"
-                                            params={{ projectId: project.id }}
-                                            className="hover:text-primary transition-colors"
-                                        >
-                                            {project.name}
-                                        </Link>
-                                    </CardTitle>
-                                    <CardDescription>{project.description || 'No description provided'}</CardDescription>
-                                    <CardAction>
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger
-                                                render={<Button variant="ghost" size="icon-sm" aria-label="Project options" />}
-                                            >
-                                                <More />
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuGroup>
-                                                    <DropdownMenuItem onClick={() => openEdit(project)}>
-                                                        <Edit2 />
-                                                        Edit project
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuGroup>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuGroup>
-                                                    <DropdownMenuItem variant="destructive" onClick={() => setDeleting(project)}>
-                                                        <Trash />
-                                                        Delete project
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuGroup>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </CardAction>
-                                </CardHeader>
-
-                                <CardContent className="flex-1 gap-3">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                        <Badge variant="outline">
-                                            <CpuBolt /> {apps} {apps === 1 ? 'App' : 'Apps'}
-                                        </Badge>
-                                        <Badge variant="outline">
-                                            <Database /> {dbs} {dbs === 1 ? 'Database' : 'Databases'}
-                                        </Badge>
-                                    </div>
-
-                                    {project.services.length > 0 ? (
-                                        <div className="bg-muted/50 flex flex-col gap-2 rounded-lg p-2">
-                                            {project.services.slice(0, 3).map((svc) => (
-                                                <Link
-                                                    key={svc.id}
-                                                    to="/projects/$projectId/services/$serviceId"
-                                                    params={{ projectId: project.id, serviceId: svc.id }}
-                                                    className="flex items-center justify-between gap-2 rounded-lg pr-1 pl-2 text-xs first:pt-1 last:pb-1"
-                                                >
-                                                    <span className="text-foreground truncate font-medium">{svc.name}</span>
-                                                    <ServiceStatusBadge status={svc.status} />
-                                                </Link>
-                                            ))}
-                                            {project.services.length > 3 ? (
-                                                <p className="text-muted-foreground px-2 pb-1 text-[11px]">
-                                                    +{project.services.length - 3} more services
-                                                </p>
-                                            ) : null}
-                                        </div>
-                                    ) : (
-                                        <p className="text-muted-foreground bg-muted/50 rounded-lg px-4 py-3 text-center text-xs">
-                                            Empty project. Click to add your first service.
-                                        </p>
-                                    )}
-                                </CardContent>
-
-                                <CardFooter className="border-border justify-between border-t text-xs">
-                                    <span className="text-muted-foreground">Updated {formatRelativeTime(project.updatedAt)}</span>
-                                    <Button
-                                        variant="link"
-                                        size="xs"
-                                        render={<Link to="/projects/$projectId" params={{ projectId: project.id }} />}
+                    {filtered.map((project) => (
+                        <Card key={project.id} className="transition-shadow hover:shadow-sm">
+                            <CardHeader>
+                                <CardTitle>
+                                    <Link
+                                        to="/projects/$projectId"
+                                        params={{ projectId: project.id }}
+                                        className="hover:text-primary transition-colors"
                                     >
-                                        Open project
-                                    </Button>
-                                </CardFooter>
-                            </Card>
-                        )
-                    })}
+                                        {project.name}
+                                    </Link>
+                                </CardTitle>
+                                <CardDescription>{project.description || 'No description provided'}</CardDescription>
+                                <CardAction>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger
+                                            render={<Button variant="ghost" size="icon-sm" aria-label="Project options" />}
+                                        >
+                                            <More />
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuGroup>
+                                                <DropdownMenuItem onClick={() => openEdit(project)}>
+                                                    <Edit2 />
+                                                    Edit project
+                                                </DropdownMenuItem>
+                                            </DropdownMenuGroup>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuGroup>
+                                                <DropdownMenuItem variant="destructive" onClick={() => setDeleting(project)}>
+                                                    <Trash />
+                                                    Delete project
+                                                </DropdownMenuItem>
+                                            </DropdownMenuGroup>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </CardAction>
+                            </CardHeader>
+
+                            <CardContent className="flex-1 gap-3">
+                                {project.services.length > 0 ? (
+                                    <div className="bg-muted/50 flex flex-col rounded-lg p-1.5">
+                                        {project.services.slice(0, 3).map((svc) => (
+                                            <Link
+                                                key={svc.id}
+                                                to="/projects/$projectId/services/$serviceId"
+                                                params={{ projectId: project.id, serviceId: svc.id }}
+                                                className="flex items-center justify-between gap-2 rounded-lg px-1.5 py-0.5 text-xs"
+                                            >
+                                                <span className="text-foreground truncate font-medium">{svc.name}</span>
+                                                <Link6 size={12} />
+                                            </Link>
+                                        ))}
+                                        {project.services.length > 3 ? (
+                                            <p className="text-muted-foreground px-1.5 py-0.5 text-[11px]">
+                                                +{project.services.length - 3} more services
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                ) : (
+                                    <p className="text-muted-foreground bg-muted/50 rounded-lg px-4 py-3 text-center text-xs">
+                                        Empty project. Click to add your first service.
+                                    </p>
+                                )}
+                            </CardContent>
+
+                            <CardFooter className="border-border justify-between border-t text-xs">
+                                <span className="text-muted-foreground">Updated {formatRelativeTime(project.updatedAt)}</span>
+                                <Button
+                                    variant="link"
+                                    size="xs"
+                                    render={<Link to="/projects/$projectId" params={{ projectId: project.id }} />}
+                                >
+                                    Open project
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    ))}
                 </div>
             )}
 
