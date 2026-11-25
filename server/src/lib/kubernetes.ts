@@ -4,6 +4,7 @@ import {
     BatchV1Api,
     CoreV1Api,
     createConfiguration,
+    CustomObjectsApi,
     type HttpLibrary,
     KubeConfig,
     type RequestContext,
@@ -70,6 +71,7 @@ const config = buildConfiguration();
 export const core = config ? new CoreV1Api(config) : kubeConfig.makeApiClient(CoreV1Api);
 export const apps = config ? new AppsV1Api(config) : kubeConfig.makeApiClient(AppsV1Api);
 export const batch = config ? new BatchV1Api(config) : kubeConfig.makeApiClient(BatchV1Api);
+export const custom = config ? new CustomObjectsApi(config) : kubeConfig.makeApiClient(CustomObjectsApi);
 
 /** Runs a Kubernetes API call and maps its failures to HTTP errors. */
 export async function cluster<T>(call: () => Promise<T>): Promise<T> {

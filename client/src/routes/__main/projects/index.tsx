@@ -166,7 +166,7 @@ function ImportNamespaceDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Import Namespace</DialogTitle>
+                    <DialogTitle>Import Project</DialogTitle>
                     <DialogDescription>Adopt an existing cluster namespace as a project.</DialogDescription>
                 </DialogHeader>
                 <form
@@ -317,11 +317,11 @@ function ProjectsPage() {
                     <div className="flex items-center gap-2">
                         <Button variant="outline" onClick={() => setImportOpen(true)}>
                             <Folder2 data-icon="inline-start" />
-                            Import Namespace
+                            Import Project
                         </Button>
                         <Button onClick={() => setCreateOpen(true)}>
                             <Plus data-icon="inline-start" />
-                            New Project
+                            Create Project
                         </Button>
                     </div>
                 }

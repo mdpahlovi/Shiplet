@@ -1,5 +1,4 @@
 import { PageHeader } from '@/components/layout/page-header'
-import { ServiceStatusBadge } from '@/components/shared/status-badge'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -10,9 +9,10 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -228,15 +228,9 @@ function ProjectDetailPage() {
                 <div className="bg-card flex max-w-max flex-wrap items-center gap-1 rounded-2xl p-1">
                     {(
                         [
-                            { value: 'all', label: `All (${project.services.length})` },
-                            {
-                                value: 'application',
-                                label: `Apps (${project.services.filter((s) => s.kind === 'application').length})`,
-                            },
-                            {
-                                value: 'database',
-                                label: `Databases (${project.services.filter((s) => s.kind === 'database').length})`,
-                            },
+                            { value: 'all', label: `All` },
+                            { value: 'application', label: `Apps` },
+                            { value: 'database', label: `Databases` },
                         ] as const
                     ).map((item) => (
                         <button
@@ -298,33 +292,20 @@ function ProjectDetailPage() {
                     {filteredServices.map((svc) => (
                         <Card key={svc.id} className="transition-shadow hover:shadow-sm">
                             <CardHeader>
-                                <div className="flex items-center gap-3">
-                                    <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
-                                        {svc.kind === 'database' ? <Database size={18} /> : <CpuBolt size={18} />}
-                                    </div>
-                                    <div className="min-w-0">
-                                        <CardTitle className="truncate">
-                                            <Link
-                                                to="/projects/$projectId/services/$serviceId"
-                                                params={{ projectId, serviceId: svc.id }}
-                                                className="hover:text-primary transition-colors"
-                                            >
-                                                {svc.name}
-                                            </Link>
-                                        </CardTitle>
-                                        <CardDescription className="truncate font-mono">{svc.appName}</CardDescription>
-                                    </div>
-                                </div>
-                                <CardAction>
-                                    <ServiceStatusBadge status={svc.status} />
-                                </CardAction>
+                                <CardTitle className="flex items-center justify-between gap-2">
+                                    <Link
+                                        to="/projects/$projectId/services/$serviceId"
+                                        params={{ projectId, serviceId: svc.id }}
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        {svc.name}
+                                    </Link>
+                                    <Badge variant="outline">{svc.appName}</Badge>
+                                </CardTitle>
+                                <CardDescription>{svc.description || 'No description provided'}</CardDescription>
                             </CardHeader>
 
                             <CardContent className="flex-1 gap-3">
-                                {svc.description ? (
-                                    <p className="text-muted-foreground -mt-1 line-clamp-2 text-sm">{svc.description}</p>
-                                ) : null}
-
                                 {svc.domain ? (
                                     <div className="bg-muted/50 flex items-center gap-2 rounded-lg px-3 py-2 text-xs">
                                         <Globe size={13} className="text-primary shrink-0" />

@@ -23,7 +23,7 @@ export const gitlab = pgTable("gitlab", {
         .references(() => gitProvider.id, { onDelete: "cascade" }),
 });
 
-export const gitlabProviderRelations = relations(gitlab, ({ one }) => ({
+export const gitlabRelations = relations(gitlab, ({ one }) => ({
     gitProvider: one(gitProvider, {
         fields: [gitlab.gitProviderId],
         references: [gitProvider.id],

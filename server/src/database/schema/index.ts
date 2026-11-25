@@ -1,4 +1,6 @@
 export * from "./auth";
+export * from "./chart-source";
+export * from "./database";
 export * from "./git-provider";
 export * from "./github";
 export * from "./gitlab";
