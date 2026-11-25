@@ -107,7 +107,7 @@ export type ServiceSummary = Pick<Service, 'id' | 'kind' | 'name' | 'appName' | 
 /* Projects                                                            */
 /* ------------------------------------------------------------------ */
 
-export type Project = {
+export type MockProject = {
     id: ID
     name: string
     description: string
@@ -116,7 +116,7 @@ export type Project = {
     updatedAt: ISODate
 }
 
-export type ProjectSummary = Project & {
+export type ProjectSummary = MockProject & {
     services: ServiceSummary[]
 }
 

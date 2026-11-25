@@ -15,8 +15,8 @@ import type {
     Domain,
     LogLine,
     MetricPoint,
+    MockProject,
     NotificationChannel,
-    Project,
     ProjectSummary,
     Server,
     Service,
@@ -75,7 +75,7 @@ export const api = {
         list: () => unwrap<ProjectSummary[]>(baseAxios.get('/projects')),
         get: (id: string) => unwrap<ProjectSummary>(baseAxios.get(`/projects/${id}`)),
         create: (payload: { name: string; description?: string }) => unwrap<ProjectSummary>(baseAxios.post('/projects', payload)),
-        update: (id: string, payload: Partial<Project>) => unwrap<ProjectSummary>(baseAxios.patch(`/projects/${id}`, payload)),
+        update: (id: string, payload: Partial<MockProject>) => unwrap<ProjectSummary>(baseAxios.patch(`/projects/${id}`, payload)),
         remove: (id: string) => unwrap<null>(baseAxios.delete(`/projects/${id}`)),
         createService: (projectId: string, payload: CreateServicePayload) =>
             unwrap<Service>(baseAxios.post(`/projects/${projectId}/services`, payload)),

@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
 import { project } from "../../database/schema";
@@ -41,22 +41,38 @@ export abstract class Project {
         return row;
     }
 
-    static async list(actor: Actor) {
-        const [rows, isManager] = await Promise.all([
+    static async list(actor: Actor, query: ProjectModel["listQuery"]) {
+        const { search, page, limit } = query;
+        const pattern = search ? `%${search.trim()}%` : undefined;
+
+        const where = and(
+            eq(project.organizationId, actor.organizationId),
+            pattern ? or(ilike(project.name, pattern), ilike(project.description, pattern), ilike(project.namespace, pattern)) : undefined,
+        );
+
+        const [rows, isManager, count] = await Promise.all([
             db.query.project.findMany({
                 with: withServices,
-                where: eq(project.organizationId, actor.organizationId),
+                where,
                 orderBy: desc(project.createdAt),
+                limit,
+                offset: (page - 1) * limit,
             }),
             isOrganizationManager(actor),
+            db
+                .select({ value: sql<number>`count(*)::int` })
+                .from(project)
+                .where(where),
         ]);
 
         const data = await Promise.all(rows.map((row) => toPublic(row, isManager || row.userId === actor.userId)));
+        const total = count[0]?.value ?? 0;
 
         return {
             success: true,
             message: "Projects retrieved successfully",
             data,
+            meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
         };
     }
 

@@ -1,3 +1,4 @@
+import { useAppForm } from '@/components/form/form-context'
 import { PageHeader } from '@/components/layout/page-header'
 import {
     AlertDialog,
@@ -9,60 +10,60 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuGroup,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
-import type { ProjectSummary } from '@/lib/api'
-import { api } from '@/lib/api'
+import type { AvailableNamespace, ErrorResponse, Project } from '@/lib/api'
+import { projectsApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Edit2, Folder2, FolderAdd, Link6, More, Plus, Search, Trash } from 'reicon-react'
+import { Edit2, Folder2, FolderAdd, Link6, Plus, Trash } from 'reicon-react'
+import { z } from 'zod'
 
 export const Route = createFileRoute('/__main/projects/')({
     component: ProjectsPage,
 })
 
-function ProjectsPage() {
+const emptyToUndefined = (value: string) => value || undefined
+
+const projectName = z.string().trim().min(1, 'Project name is required').max(100)
+const description = z.string().trim().max(500).transform(emptyToUndefined)
+const optionalName = z.string().trim().max(100).transform(emptyToUndefined)
+const kubernetesNamespace = z
+    .string()
+    .trim()
+    .max(63)
+    .refine((value) => !value || /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(value), {
+        message: 'Use lowercase letters, numbers and dashes',
+    })
+    .transform(emptyToUndefined)
+
+const createSchema = z.object({ name: projectName, namespace: kubernetesNamespace, description })
+const importSchema = z.object({
+    namespace: z.string().min(1, 'Select a namespace'),
+    name: optionalName,
+    description,
+})
+const editSchema = z.object({ name: projectName, description })
+
+function CreateProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const navigate = useNavigate()
     const queryClient = useQueryClient()
-    const [search, setSearch] = useState('')
-    const [createOpen, setCreateOpen] = useState(false)
-    const [editing, setEditing] = useState<ProjectSummary | null>(null)
-    const [deleting, setDeleting] = useState<ProjectSummary | null>(null)
-
-    const [name, setName] = useState('')
-    const [description, setDescription] = useState('')
-
-    const { data: projects, isLoading } = useQuery({
-        queryKey: ['projects'],
-        queryFn: () => api.projects.list(),
-        refetchInterval: 5000,
-    })
 
     const createMutation = useMutation({
-        mutationFn: (payload: { name: string; description?: string }) => api.projects.create(payload),
-        onSuccess: async (created) => {
+        mutationFn: projectsApi.create,
+        onSuccess: async (response) => {
+            const created = response.data.data
             await queryClient.invalidateQueries({ queryKey: ['projects'] })
             await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-            setCreateOpen(false)
-            setName('')
-            setDescription('')
+            onOpenChange(false)
             toast.add({
                 type: 'success',
                 title: 'Project created',
@@ -70,55 +71,242 @@ function ProjectsPage() {
             })
             await navigate({ to: '/projects/$projectId', params: { projectId: created.id } })
         },
-        onError: (err: { message?: string }) => {
-            toast.add({ type: 'error', title: err.message || 'Failed to create project' })
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to create project', description: error.message })
         },
     })
+
+    const form = useAppForm({
+        defaultValues: { name: '', namespace: '', description: '' },
+        validators: { onSubmit: createSchema },
+        onSubmit: async ({ value }) => {
+            await createMutation.mutateAsync(createSchema.parse(value))
+        },
+    })
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Create Project</DialogTitle>
+                    <DialogDescription>Group related applications and databases.</DialogDescription>
+                </DialogHeader>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="flex flex-col gap-4"
+                >
+                    <form.AppField name="name">
+                        {(field) => <field.FormInput label="Project Name" placeholder="e.g. Acme Production" />}
+                    </form.AppField>
+                    <form.AppField name="namespace">
+                        {(field) => <field.FormInput label="Namespace (optional)" placeholder="Generated from the project name if blank" />}
+                    </form.AppField>
+                    <form.AppField name="description">
+                        {(field) => <field.FormTextarea label="Description" placeholder="Short summary of what this project runs" />}
+                    </form.AppField>
+                    <DialogFooter>
+                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <form.AppForm>
+                            <form.FormSubmit label="Create Project" />
+                        </form.AppForm>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function ImportNamespaceDialog({
+    open,
+    onOpenChange,
+    namespaces,
+}: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    namespaces: AvailableNamespace[]
+}) {
+    const navigate = useNavigate()
+    const queryClient = useQueryClient()
+
+    const importMutation = useMutation({
+        mutationFn: projectsApi.importNamespace,
+        onSuccess: async (response) => {
+            const imported = response.data.data
+            await queryClient.invalidateQueries({ queryKey: ['projects'] })
+            await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+            await queryClient.invalidateQueries({ queryKey: ['available-namespaces'] })
+            onOpenChange(false)
+            toast.add({
+                type: 'success',
+                title: 'Project imported',
+                description: `${imported.name} now uses namespace ${imported.namespace}.`,
+            })
+            await navigate({ to: '/projects/$projectId', params: { projectId: imported.id } })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to import namespace', description: error.message })
+        },
+    })
+
+    const form = useAppForm({
+        defaultValues: { namespace: '', name: '', description: '' },
+        validators: { onSubmit: importSchema },
+        onSubmit: async ({ value }) => {
+            await importMutation.mutateAsync(importSchema.parse(value))
+        },
+    })
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Import Namespace</DialogTitle>
+                    <DialogDescription>Adopt an existing cluster namespace as a project.</DialogDescription>
+                </DialogHeader>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="flex flex-col gap-4"
+                >
+                    <form.AppField name="namespace">
+                        {(field) => (
+                            <field.FormSelect
+                                label="Cluster Namespace"
+                                options={namespaces.map((ns) => ({ label: ns.name, value: ns.name }))}
+                                placeholder="Select a namespace"
+                            />
+                        )}
+                    </form.AppField>
+                    <form.AppField name="name">
+                        {(field) => <field.FormInput label="Project Name (optional)" placeholder="Defaults to the namespace name" />}
+                    </form.AppField>
+                    <form.AppField name="description">
+                        {(field) => (
+                            <field.FormTextarea label="Description (optional)" placeholder="Short summary of what this project runs" />
+                        )}
+                    </form.AppField>
+                    <DialogFooter>
+                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <form.AppForm>
+                            <form.FormSubmit label="Import Project" />
+                        </form.AppForm>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function EditProjectDialog({
+    project,
+    open,
+    onOpenChange,
+}: {
+    project: Project | null
+    open: boolean
+    onOpenChange: (open: boolean) => void
+}) {
+    const queryClient = useQueryClient()
 
     const updateMutation = useMutation({
-        mutationFn: (payload: { id: string; name: string; description: string }) =>
-            api.projects.update(payload.id, { name: payload.name, description: payload.description }),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['projects'] })
-            setEditing(null)
-            toast.add({ type: 'success', title: 'Project updated' })
+        mutationFn: (payload: z.output<typeof editSchema>) => {
+            if (!project) throw new Error('No project selected')
+            return projectsApi.update(project.id, payload)
         },
-        onError: (err: { message?: string }) => {
-            toast.add({ type: 'error', title: err.message || 'Failed to update project' })
+        onSuccess: async (response) => {
+            await queryClient.invalidateQueries({ queryKey: ['projects'] })
+            onOpenChange(false)
+            toast.add({ type: 'success', title: 'Project updated', description: response.data.message })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to update project', description: error.message })
         },
     })
 
+    const form = useAppForm({
+        defaultValues: { name: project?.name ?? '', description: project?.description ?? '' },
+        validators: { onSubmit: editSchema },
+        onSubmit: async ({ value }) => {
+            await updateMutation.mutateAsync(editSchema.parse(value))
+        },
+    })
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Edit Project</DialogTitle>
+                    <DialogDescription>Update project name and description.</DialogDescription>
+                </DialogHeader>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="flex flex-col gap-4"
+                >
+                    <form.AppField name="name">{(field) => <field.FormInput label="Project Name" />}</form.AppField>
+                    <form.AppField name="description">{(field) => <field.FormTextarea label="Description" />}</form.AppField>
+                    <DialogFooter>
+                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <form.AppForm>
+                            <form.FormSubmit label="Save Changes" />
+                        </form.AppForm>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function ProjectsPage() {
+    const queryClient = useQueryClient()
+    const [search, setSearch] = useState('')
+    const [createOpen, setCreateOpen] = useState(false)
+    const [importOpen, setImportOpen] = useState(false)
+    const [editing, setEditing] = useState<Project | null>(null)
+    const [deleting, setDeleting] = useState<Project | null>(null)
+
+    const { data: projectsData, isLoading } = useQuery({
+        queryKey: ['projects', search],
+        queryFn: () => projectsApi.list({ limit: 60, search: search.trim() || undefined }),
+    })
+    const projects = projectsData?.data.data ?? []
+    const total = projectsData?.data.meta.total ?? projects.length
+
+    const { data: namespacesData } = useQuery({
+        queryKey: ['available-namespaces'],
+        queryFn: projectsApi.availableNamespaces,
+        enabled: importOpen,
+    })
+    const availableNamespaces = namespacesData?.data.data ?? []
+
     const deleteMutation = useMutation({
-        mutationFn: (id: string) => api.projects.remove(id),
-        onSuccess: async () => {
+        mutationFn: (id: string) => projectsApi.remove(id),
+        onSuccess: async (response) => {
             await queryClient.invalidateQueries({ queryKey: ['projects'] })
             await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
             setDeleting(null)
-            toast.add({ type: 'info', title: 'Project deleted' })
+            toast.add({ type: 'info', title: 'Project deleted', description: response.data.message })
         },
-        onError: (err: { message?: string }) => {
-            toast.add({ type: 'error', title: err.message || 'Failed to delete project' })
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to delete project', description: error.message })
         },
     })
-
-    const filtered = (projects ?? []).filter(
-        (p) =>
-            p.name.toLowerCase().includes(search.toLowerCase()) ||
-            p.description.toLowerCase().includes(search.toLowerCase()) ||
-            p.services.some((s) => s.name.toLowerCase().includes(search.toLowerCase())),
-    )
-
-    function openCreate() {
-        setName('')
-        setDescription('')
-        setCreateOpen(true)
-    }
-
-    function openEdit(project: ProjectSummary) {
-        setName(project.name)
-        setDescription(project.description)
-        setEditing(project)
-    }
 
     return (
         <div className="flex flex-col gap-4">
@@ -126,26 +314,23 @@ function ProjectsPage() {
                 title="Projects"
                 subtitle="Organize your applications and managed databases."
                 actions={
-                    <Button onClick={openCreate}>
-                        <Plus data-icon="inline-start" />
-                        New Project
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" onClick={() => setImportOpen(true)}>
+                            <Folder2 data-icon="inline-start" />
+                            Import Namespace
+                        </Button>
+                        <Button onClick={() => setCreateOpen(true)}>
+                            <Plus data-icon="inline-start" />
+                            New Project
+                        </Button>
+                    </div>
                 }
             />
 
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div className="relative max-w-md flex-1">
-                    <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2" />
-                    <Input
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Filter projects or services..."
-                        className="bg-card pl-10"
-                    />
-                </div>
+                <SearchInput className="max-w-md flex-1" value={search} onValueChange={setSearch} placeholder="Search projects..." />
                 <p className="text-muted-foreground text-xs">
-                    Showing <span className="text-foreground font-semibold">{filtered.length}</span> of {projects?.length ?? 0} projects
+                    Showing <span className="text-foreground font-semibold">{projects.length}</span> of {total} projects
                 </p>
             </div>
 
@@ -155,7 +340,7 @@ function ProjectsPage() {
                         <Skeleton key={i} className="h-56 w-full rounded-lg" />
                     ))}
                 </div>
-            ) : filtered.length === 0 ? (
+            ) : projects.length === 0 ? (
                 <Card>
                     <CardContent>
                         <Empty>
@@ -171,7 +356,7 @@ function ProjectsPage() {
                                 </EmptyDescription>
                             </EmptyHeader>
                             <EmptyContent>
-                                <Button size="sm" onClick={openCreate}>
+                                <Button size="sm" onClick={() => setCreateOpen(true)}>
                                     <FolderAdd data-icon="inline-start" />
                                     Create Project
                                 </Button>
@@ -181,10 +366,10 @@ function ProjectsPage() {
                 </Card>
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {filtered.map((project) => (
+                    {projects.map((project) => (
                         <Card key={project.id} className="transition-shadow hover:shadow-sm">
                             <CardHeader>
-                                <CardTitle>
+                                <CardTitle className="flex items-center justify-between gap-2">
                                     <Link
                                         to="/projects/$projectId"
                                         params={{ projectId: project.id }}
@@ -192,32 +377,9 @@ function ProjectsPage() {
                                     >
                                         {project.name}
                                     </Link>
+                                    <Badge variant="outline">{project.namespace}</Badge>
                                 </CardTitle>
                                 <CardDescription>{project.description || 'No description provided'}</CardDescription>
-                                <CardAction>
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger
-                                            render={<Button variant="ghost" size="icon-sm" aria-label="Project options" />}
-                                        >
-                                            <More />
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end">
-                                            <DropdownMenuGroup>
-                                                <DropdownMenuItem onClick={() => openEdit(project)}>
-                                                    <Edit2 />
-                                                    Edit project
-                                                </DropdownMenuItem>
-                                            </DropdownMenuGroup>
-                                            <DropdownMenuSeparator />
-                                            <DropdownMenuGroup>
-                                                <DropdownMenuItem variant="destructive" onClick={() => setDeleting(project)}>
-                                                    <Trash />
-                                                    Delete project
-                                                </DropdownMenuItem>
-                                            </DropdownMenuGroup>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                </CardAction>
                             </CardHeader>
 
                             <CardContent className="flex-1 gap-3">
@@ -247,119 +409,68 @@ function ProjectsPage() {
                                 )}
                             </CardContent>
 
-                            <CardFooter className="border-border justify-between border-t text-xs">
-                                <span className="text-muted-foreground">Updated {formatRelativeTime(project.updatedAt)}</span>
-                                <Button
-                                    variant="link"
-                                    size="xs"
-                                    render={<Link to="/projects/$projectId" params={{ projectId: project.id }} />}
-                                >
-                                    Open project
-                                </Button>
+                            <CardFooter className="border-border justify-between gap-2 border-t text-xs">
+                                <span className="text-muted-foreground truncate">Updated {formatRelativeTime(project.updatedAt)}</span>
+                                <div className="flex items-center gap-1">
+                                    {project.canManage ? (
+                                        <>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                title="Edit project"
+                                                aria-label="Edit project"
+                                                className="text-muted-foreground hover:text-foreground"
+                                                onClick={() => setEditing(project)}
+                                            >
+                                                <Edit2 />
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                title="Delete project"
+                                                aria-label="Delete project"
+                                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                                onClick={() => setDeleting(project)}
+                                            >
+                                                <Trash />
+                                            </Button>
+                                        </>
+                                    ) : null}
+                                    <Button
+                                        variant="outline"
+                                        size="xs"
+                                        render={<Link to="/projects/$projectId" params={{ projectId: project.id }} />}
+                                    >
+                                        Open project
+                                    </Button>
+                                </div>
                             </CardFooter>
                         </Card>
                     ))}
                 </div>
             )}
 
-            {/* Create Project Dialog */}
-            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Create Project</DialogTitle>
-                        <DialogDescription>Group related applications and databases.</DialogDescription>
-                    </DialogHeader>
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault()
-                            createMutation.mutate({ name, description })
-                        }}
-                        className="flex flex-col gap-4 pt-2"
-                    >
-                        <FieldGroup>
-                            <Field>
-                                <FieldLabel htmlFor="project-name">Project Name</FieldLabel>
-                                <Input
-                                    id="project-name"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="e.g. Acme Production"
-                                    required
-                                />
-                            </Field>
-                            <Field>
-                                <FieldLabel htmlFor="project-desc">Description</FieldLabel>
-                                <Textarea
-                                    id="project-desc"
-                                    value={description}
-                                    onChange={(e) => setDescription(e.target.value)}
-                                    placeholder="Short summary of what this project runs"
-                                    rows={3}
-                                />
-                            </Field>
-                        </FieldGroup>
-                        <DialogFooter>
-                            <Button type="button" variant="muted" onClick={() => setCreateOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={!name.trim() || createMutation.isPending}>
-                                {createMutation.isPending ? 'Creating...' : 'Create Project'}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <CreateProjectDialog key={createOpen ? 'open' : 'closed'} open={createOpen} onOpenChange={setCreateOpen} />
+            <ImportNamespaceDialog
+                key={importOpen ? 'open' : 'closed'}
+                open={importOpen}
+                onOpenChange={setImportOpen}
+                namespaces={availableNamespaces}
+            />
+            <EditProjectDialog
+                key={editing?.id ?? 'closed'}
+                project={editing}
+                open={Boolean(editing)}
+                onOpenChange={(open) => !open && setEditing(null)}
+            />
 
-            {/* Edit Project Dialog */}
-            <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Edit Project</DialogTitle>
-                        <DialogDescription>Update project name and description.</DialogDescription>
-                    </DialogHeader>
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault()
-                            if (!editing) return
-                            updateMutation.mutate({ id: editing.id, name, description })
-                        }}
-                        className="flex flex-col gap-4 pt-2"
-                    >
-                        <FieldGroup>
-                            <Field>
-                                <FieldLabel htmlFor="edit-project-name">Project Name</FieldLabel>
-                                <Input id="edit-project-name" value={name} onChange={(e) => setName(e.target.value)} required />
-                            </Field>
-                            <Field>
-                                <FieldLabel htmlFor="edit-project-desc">Description</FieldLabel>
-                                <Textarea
-                                    id="edit-project-desc"
-                                    value={description}
-                                    onChange={(e) => setDescription(e.target.value)}
-                                    rows={3}
-                                />
-                            </Field>
-                        </FieldGroup>
-                        <DialogFooter>
-                            <Button type="button" variant="muted" onClick={() => setEditing(null)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={!name.trim() || updateMutation.isPending}>
-                                {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
-
-            {/* Delete Confirmation */}
             <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
                 <AlertDialogContent className="bg-card">
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This will permanently remove the project and its {deleting?.services.length ?? 0} associated services,
-                            containers and deployment history.
+                            This will permanently remove the project, its namespace and its {deleting?.services.length ?? 0} associated
+                            services, containers and deployment history.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

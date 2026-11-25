@@ -8,7 +8,7 @@ import type {
     DeploymentDetail,
     Domain,
     MetricPoint,
-    Project,
+    MockProject,
     ProjectSummary,
     Server,
     Service,
@@ -59,7 +59,7 @@ function summarize(s: Service): ServiceSummary {
     }
 }
 
-function projectSummary(p: Project): ProjectSummary {
+function projectSummary(p: MockProject): ProjectSummary {
     return { ...p, services: db.services.filter((s) => s.projectId === p.id).map(summarize) }
 }
 
@@ -227,7 +227,7 @@ route('GET', '/projects', () => [...db.projects].sort((a, b) => b.updatedAt.loca
 
 route('POST', '/projects', ({ body }) => {
     required(body?.name, 'Name')
-    const project: Project = {
+    const project: MockProject = {
         id: uid('prj_'),
         name: body.name.trim(),
         description: body.description ?? '',

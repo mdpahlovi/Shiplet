@@ -35,6 +35,11 @@ export const ProjectModel = {
     origin,
     project,
     params: t.Object({ id: t.String() }),
+    listQuery: t.Object({
+        search: t.Optional(t.String()),
+        page: t.Numeric({ minimum: 1, default: 1 }),
+        limit: t.Numeric({ minimum: 1, maximum: 60, default: 6 }),
+    }),
     createBody: t.Object({
         name,
         description: t.Optional(description),
@@ -50,7 +55,12 @@ export const ProjectModel = {
         description: t.Optional(description),
     }),
     projectResponse: t.Object({ success: t.Boolean(), message: t.String(), data: project }),
-    listResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(project) }),
+    listResponse: t.Object({
+        success: t.Boolean(),
+        message: t.String(),
+        data: t.Array(project),
+        meta: t.Object({ page: t.Number(), limit: t.Number(), total: t.Number(), totalPages: t.Number() }),
+    }),
     availableResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(availableNamespace) }),
     deleteResponse: t.Object({ success: t.Boolean(), message: t.String() }),
 } as const;

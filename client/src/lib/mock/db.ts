@@ -5,8 +5,8 @@ import type {
     Database,
     Deployment,
     Destination,
+    MockProject,
     NotificationChannel,
-    Project,
     Server,
     Service,
     SshKey,
@@ -37,7 +37,7 @@ export type UserRecord = {
 export type DB = {
     version: number
     users: UserRecord[]
-    projects: Project[]
+    projects: MockProject[]
     services: Service[]
     deployments: DeploymentRecord[]
     backups: Backup[]
@@ -118,7 +118,7 @@ function seed(): DB {
         },
     ]
 
-    const projects: Project[] = [
+    const projects: MockProject[] = [
         {
             id: 'prj_acme',
             name: 'Acme Storefront',

@@ -8,13 +8,14 @@ const errorResponse = t.Object({ code: t.String(), message: t.String() });
 
 export const project = new Elysia({ name: "project", prefix: "api/projects" })
     .use(auth)
-    .get("/", (ctx) => Project.list(getActor(ctx)), {
+    .get("/", (ctx) => Project.list(getActor(ctx), ctx.query), {
         auth: true,
+        query: ProjectModel.listQuery,
         response: { 200: ProjectModel.listResponse },
         detail: {
             tags: ["Project"],
             summary: "List projects",
-            description: "Lists projects in the organization with the namespace state.",
+            description: "Lists projects in the organization with namespace state, search, and pagination.",
         },
     })
     .post("/", (ctx) => Project.create(getActor(ctx), ctx.body), {
