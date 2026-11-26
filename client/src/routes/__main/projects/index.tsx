@@ -286,7 +286,7 @@ function ProjectsPage() {
         queryFn: () => projectsApi.list({ limit: 60, search: search.trim() || undefined }),
     })
     const projects = projectsData?.data.data ?? []
-    const total = projectsData?.data.meta.total ?? projects.length
+    const total = projectsData?.data.meta.total ?? 0
 
     const { data: namespacesData } = useQuery({
         queryKey: ['available-namespaces'],

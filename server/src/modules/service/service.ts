@@ -1,0 +1,183 @@
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { db } from "../../database";
+import { chartSource, project, service } from "../../database/schema";
+import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/access";
+import { BadRequest, Conflict, NotFound } from "../../lib/errors";
+import type { ServiceModel } from "./model";
+
+type ServiceRow = typeof service.$inferSelect;
+
+const RELEASE_NAME_PATTERN = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
+
+function slugify(value: string) {
+    return value
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 63)
+        .replace(/-+$/g, "");
+}
+
+function assertValidReleaseName(releaseName: string) {
+    if (releaseName.length > 63 || !RELEASE_NAME_PATTERN.test(releaseName)) {
+        throw new BadRequest(
+            "Release name must be lowercase letters, numbers or '-', start and end with an alphanumeric, max 63 characters",
+        );
+    }
+}
+
+const toPublic = (row: ServiceRow, canManage: boolean) => ({
+    ...row,
+    canManage,
+});
+
+async function assertProjectExists(actor: Actor, projectId: string) {
+    const [row] = await db
+        .select({ id: project.id })
+        .from(project)
+        .where(and(eq(project.id, projectId), eq(project.organizationId, actor.organizationId)))
+        .limit(1);
+
+    if (!row) throw new NotFound("Project not found");
+}
+
+async function assertChartSourceExists(actor: Actor, chartSourceId: string) {
+    const [row] = await db
+        .select({ id: chartSource.id })
+        .from(chartSource)
+        .where(and(eq(chartSource.id, chartSourceId), eq(chartSource.organizationId, actor.organizationId)))
+        .limit(1);
+
+    if (!row) throw new NotFound("Chart source not found");
+}
+
+export abstract class Service {
+    static async find(actor: Actor, id: string) {
+        const [row] = await db
+            .select({ service })
+            .from(service)
+            .innerJoin(project, eq(service.projectId, project.id))
+            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
+            .limit(1);
+
+        if (!row) throw new NotFound("Service not found");
+        return row.service;
+    }
+
+    static async list(actor: Actor, query: ServiceModel["listQuery"]) {
+        await assertProjectExists(actor, query.projectId);
+
+        const { projectId, kind, search, page, limit } = query;
+        const pattern = search ? `%${search.trim()}%` : undefined;
+
+        const where = and(
+            eq(service.projectId, projectId),
+            kind ? eq(service.kind, kind) : undefined,
+            pattern
+                ? or(ilike(service.name, pattern), ilike(service.description, pattern), ilike(service.releaseName, pattern))
+                : undefined,
+        );
+
+        const [rows, isManager, count] = await Promise.all([
+            db
+                .select()
+                .from(service)
+                .where(where)
+                .orderBy(desc(service.createdAt))
+                .limit(limit)
+                .offset((page - 1) * limit),
+            isOrganizationManager(actor),
+            db
+                .select({ value: sql<number>`count(*)::int` })
+                .from(service)
+                .where(where),
+        ]);
+
+        const total = count[0]?.value ?? 0;
+
+        return {
+            success: true,
+            message: "Services retrieved successfully",
+            data: rows.map((row) => toPublic(row, isManager || row.userId === actor.userId)),
+            meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+        };
+    }
+
+    static async get(actor: Actor, id: string) {
+        const row = await Service.find(actor, id);
+        const isManager = await isOrganizationManager(actor);
+
+        return {
+            success: true,
+            message: "Service retrieved successfully",
+            data: toPublic(row, isManager || row.userId === actor.userId),
+        };
+    }
+
+    static async create(actor: Actor, body: ServiceModel["createBody"]) {
+        await assertProjectExists(actor, body.projectId);
+
+        const releaseName = body.releaseName?.trim() || slugify(body.name);
+        assertValidReleaseName(releaseName);
+
+        const [existing] = await db
+            .select({ id: service.id })
+            .from(service)
+            .where(and(eq(service.projectId, body.projectId), eq(service.releaseName, releaseName)))
+            .limit(1);
+        if (existing) throw new Conflict(`Release name "${releaseName}" is already used in this project`);
+
+        if (body.chartSourceId) {
+            await assertChartSourceExists(actor, body.chartSourceId);
+        }
+
+        const [row] = await db
+            .insert(service)
+            .values({
+                name: body.name.trim(),
+                description: body.description?.trim() ?? "",
+                kind: body.kind ?? "application",
+                origin: "created",
+                releaseName,
+                chartSourceId: body.chartSourceId ?? null,
+                projectId: body.projectId,
+                userId: actor.userId,
+            })
+            .returning();
+
+        return {
+            success: true,
+            message: "Service created successfully",
+            data: toPublic(row, true),
+        };
+    }
+
+    static async update(actor: Actor, id: string, body: ServiceModel["updateBody"]) {
+        const existing = await Service.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        const [row] = await db
+            .update(service)
+            .set({
+                ...(body.name !== undefined && { name: body.name.trim() }),
+                ...(body.description !== undefined && { description: body.description.trim() }),
+            })
+            .where(eq(service.id, id))
+            .returning();
+
+        return {
+            success: true,
+            message: "Service updated successfully",
+            data: toPublic(row, true),
+        };
+    }
+
+    static async remove(actor: Actor, id: string) {
+        const existing = await Service.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        await db.delete(service).where(eq(service.id, id));
+
+        return { success: true, message: "Service deleted successfully" };
+    }
+}

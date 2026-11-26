@@ -9,9 +9,9 @@ import type {
     Domain,
     MetricPoint,
     MockProject,
+    MockService,
     ProjectSummary,
     Server,
-    Service,
     ServiceSummary,
 } from '@/lib/api/types'
 import type { DeploymentRecord } from './db'
@@ -42,7 +42,7 @@ function logActivity(type: ActivityEvent['type'], message: string) {
     db.activity = db.activity.slice(0, 50)
 }
 
-function summarize(s: Service): ServiceSummary {
+function summarize(s: MockService): ServiceSummary {
     return {
         id: s.id,
         kind: s.kind,
@@ -122,7 +122,7 @@ export function tick() {
     if (changed) persist()
 }
 
-function startDeployment(svc: Service, trigger: DeploymentRecord['trigger'] = 'manual', title?: string) {
+function startDeployment(svc: MockService, trigger: DeploymentRecord['trigger'] = 'manual', title?: string) {
     const active = db.deployments.find((d) => d.serviceId === svc.id && (d.status === 'queued' || d.status === 'building'))
     if (active) throw new HttpError(409, 'A deployment is already in progress')
 
@@ -287,7 +287,7 @@ route('POST', '/projects/:id/services', ({ params, body }) => {
         lastDeployedAt: null,
     }
 
-    let service: Service
+    let service: MockService
     if (body.kind === 'application') {
         const sourceType = body.sourceType ?? 'github'
         service = {

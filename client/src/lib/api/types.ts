@@ -10,7 +10,7 @@ export type ISODate = string
 /* Services                                                            */
 /* ------------------------------------------------------------------ */
 
-export type ServiceKind = 'application' | 'database'
+export type MockServiceKind = 'application' | 'database'
 export type ServiceStatus = 'running' | 'deploying' | 'stopped' | 'failed' | 'idle'
 
 export type SourceType = 'github' | 'git' | 'docker'
@@ -94,9 +94,9 @@ export type Database = ServiceBase & {
     backupSchedule: BackupSchedule
 }
 
-export type Service = Application | Database
+export type MockService = Application | Database
 
-export type ServiceSummary = Pick<Service, 'id' | 'kind' | 'name' | 'appName' | 'description' | 'status' | 'projectId' | 'serverId'> & {
+export type ServiceSummary = Pick<MockService, 'id' | 'kind' | 'name' | 'appName' | 'description' | 'status' | 'projectId' | 'serverId'> & {
     engine?: DatabaseEngine
     sourceType?: SourceType
     domain?: string
@@ -131,7 +131,7 @@ export type Deployment = {
     id: ID
     serviceId: ID
     serviceName: string
-    serviceKind: ServiceKind
+    serviceKind: MockServiceKind
     projectId: ID
     status: DeploymentStatus
     title: string

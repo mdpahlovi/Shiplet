@@ -1,4 +1,4 @@
-import type { LogLine, Service } from '@/lib/api/types'
+import type { LogLine, MockService } from '@/lib/api/types'
 import { pick } from './utils'
 
 export type ScriptLine = { offset: number; level: LogLine['level']; message: string }
@@ -7,7 +7,7 @@ const QUEUE_MS = 1500
 
 /** Build the log "script" for a deployment. Each line becomes visible `offset` ms after the deployment starts. */
 export function buildDeployScript(
-    service: Service,
+    service: MockService,
     sha: string | null,
     outcome: 'success' | 'failed',
 ): { script: ScriptLine[]; durationMs: number } {
@@ -123,7 +123,7 @@ const RUNTIME_MESSAGES: Record<string, Array<[LogLine['level'], string]>> = {
 }
 
 /** Stable-but-moving runtime logs: a new line roughly every 2 seconds. */
-export function runtimeLogs(service: Service, limit = 150): LogLine[] {
+export function runtimeLogs(service: MockService, limit = 150): LogLine[] {
     if (service.status !== 'running') return []
     const messages = RUNTIME_MESSAGES[service.kind]
     const tick = Math.floor(Date.now() / 2000)

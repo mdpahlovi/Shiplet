@@ -6,9 +6,9 @@ import type {
     Deployment,
     Destination,
     MockProject,
+    MockService,
     NotificationChannel,
     Server,
-    Service,
     SshKey,
 } from '@/lib/api/types'
 import type { ScriptLine } from './simulate'
@@ -38,7 +38,7 @@ export type DB = {
     version: number
     users: UserRecord[]
     projects: MockProject[]
-    services: Service[]
+    services: MockService[]
     deployments: DeploymentRecord[]
     backups: Backup[]
     servers: Server[]
@@ -336,7 +336,7 @@ function seed(): DB {
         healthCheckPath: '/',
     }
 
-    const services: Service[] = [web, api, acmeDb, cache, n8n, plausible, toolsDb, blog]
+    const services: MockService[] = [web, api, acmeDb, cache, n8n, plausible, toolsDb, blog]
 
     // Historical deployments over the last 14 days
     const deployments: DeploymentRecord[] = []

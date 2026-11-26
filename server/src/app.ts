@@ -8,6 +8,7 @@ import { github } from "./modules/github";
 import { gitlab } from "./modules/gitlab";
 import { project } from "./modules/project";
 import { registry } from "./modules/registry";
+import { service } from "./modules/service";
 import { upload } from "./modules/upload";
 import { errors } from "./plugins/errors";
 import { logger } from "./plugins/logger";
@@ -35,6 +36,7 @@ export const app = new Elysia()
     .use(gitProvider)
     .use(github)
     .use(gitlab)
-    .use(project);
+    .use(project)
+    .use(service);
 
 export type App = typeof app;

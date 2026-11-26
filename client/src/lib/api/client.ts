@@ -16,11 +16,11 @@ import type {
     LogLine,
     MetricPoint,
     MockProject,
+    MockService,
+    MockServiceKind,
     NotificationChannel,
     ProjectSummary,
     Server,
-    Service,
-    ServiceKind,
     ServiceSummary,
     SourceType,
     SshKey,
@@ -50,11 +50,11 @@ async function unwrap<T>(promise: Promise<{ data: AxiosResponse<T> }>): Promise<
     return res.data.data
 }
 
-export type CreateServicePayload = {
+export type MockCreateServicePayload = {
     name: string
     appName?: string
     description?: string
-    kind: ServiceKind
+    kind: MockServiceKind
     serverId?: string
     sourceType?: SourceType
     repository?: string
@@ -77,18 +77,18 @@ export const api = {
         create: (payload: { name: string; description?: string }) => unwrap<ProjectSummary>(baseAxios.post('/projects', payload)),
         update: (id: string, payload: Partial<MockProject>) => unwrap<ProjectSummary>(baseAxios.patch(`/projects/${id}`, payload)),
         remove: (id: string) => unwrap<null>(baseAxios.delete(`/projects/${id}`)),
-        createService: (projectId: string, payload: CreateServicePayload) =>
-            unwrap<Service>(baseAxios.post(`/projects/${projectId}/services`, payload)),
+        createService: (projectId: string, payload: MockCreateServicePayload) =>
+            unwrap<MockService>(baseAxios.post(`/projects/${projectId}/services`, payload)),
     },
     services: {
         list: () => unwrap<ServiceSummary[]>(baseAxios.get('/services')),
-        get: (id: string) => unwrap<Service>(baseAxios.get(`/services/${id}`)),
-        update: (id: string, payload: Record<string, unknown>) => unwrap<Service>(baseAxios.patch(`/services/${id}`, payload)),
+        get: (id: string) => unwrap<MockService>(baseAxios.get(`/services/${id}`)),
+        update: (id: string, payload: Record<string, unknown>) => unwrap<MockService>(baseAxios.patch(`/services/${id}`, payload)),
         remove: (id: string) => unwrap<null>(baseAxios.delete(`/services/${id}`)),
         deploy: (id: string) => unwrap<Deployment>(baseAxios.post(`/services/${id}/actions/deploy`)),
-        start: (id: string) => unwrap<Service>(baseAxios.post(`/services/${id}/actions/start`)),
-        stop: (id: string) => unwrap<Service>(baseAxios.post(`/services/${id}/actions/stop`)),
-        restart: (id: string) => unwrap<Service>(baseAxios.post(`/services/${id}/actions/restart`)),
+        start: (id: string) => unwrap<MockService>(baseAxios.post(`/services/${id}/actions/start`)),
+        stop: (id: string) => unwrap<MockService>(baseAxios.post(`/services/${id}/actions/stop`)),
+        restart: (id: string) => unwrap<MockService>(baseAxios.post(`/services/${id}/actions/restart`)),
         deployments: (id: string) => unwrap<Deployment[]>(baseAxios.get(`/services/${id}/deployments`)),
         logs: (id: string, limit = 150) => unwrap<LogLine[]>(baseAxios.get(`/services/${id}/logs`, { params: { limit } })),
         addDomain: (id: string, payload: Partial<Domain>) => unwrap<Domain>(baseAxios.post(`/services/${id}/domains`, payload)),
@@ -120,7 +120,7 @@ export const api = {
     templates: {
         list: () => unwrap<Template[]>(baseAxios.get('/templates')),
         deploy: (id: string, payload: { projectId: string; serverId?: string; name?: string }) =>
-            unwrap<Service>(baseAxios.post(`/templates/${id}/deploy`, payload)),
+            unwrap<MockService>(baseAxios.post(`/templates/${id}/deploy`, payload)),
     },
     settings: {
         sshKeys: {
