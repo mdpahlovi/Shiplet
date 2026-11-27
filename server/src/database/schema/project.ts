@@ -20,7 +20,7 @@ export const project = pgTable(
         origin: projectOrigin("origin").notNull().default("created"),
         organizationId: text("organization_id")
             .notNull()
-            .references(() => organization.id, { onDelete: "cascade" }),
+            .references(() => organization.id, { onDelete: "restrict" }),
         userId: text("user_id")
             .notNull()
             .references(() => user.id, { onDelete: "restrict" }),

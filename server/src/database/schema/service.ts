@@ -26,8 +26,7 @@ export const service = pgTable(
         chartSourceId: text("chart_source_id").references(() => chartSource.id, { onDelete: "restrict" }),
         projectId: text("project_id")
             .notNull()
-            // restrict: remove cluster resources first so workloads are never orphaned.
-            .references(() => project.id, { onDelete: "restrict" }),
+            .references(() => project.id, { onDelete: "cascade" }),
         userId: text("user_id")
             .notNull()
             .references(() => user.id, { onDelete: "restrict" }),
