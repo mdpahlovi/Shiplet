@@ -1,5 +1,6 @@
 import { useAppForm } from '@/components/form/form-context'
 import { PageHeader } from '@/components/layout/page-header'
+import { CreateDatabaseDialog } from '@/components/projects/create-database-dialog'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -37,20 +38,10 @@ export const Route = createFileRoute('/__main/projects/$projectId/')({
 
 const emptyToUndefined = (value: string) => value || undefined
 
-const serviceName = z.string().trim().min(1, 'Service name is required').max(100)
-const description = z.string().trim().max(500).transform(emptyToUndefined)
-const releaseName = z
-    .string()
-    .trim()
-    .max(63)
-    .refine((value) => !value || /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(value), {
-        message: 'Use lowercase letters, numbers and dashes',
-    })
-    .transform(emptyToUndefined)
-const serviceKind = z.enum(['application', 'database', 'template'])
-
-const createSchema = z.object({ name: serviceName, kind: serviceKind, releaseName, description })
-const editSchema = z.object({ name: serviceName, description })
+const editSchema = z.object({
+    name: z.string().trim().min(1, 'Service name is required').max(100),
+    description: z.string().trim().max(500).transform(emptyToUndefined),
+})
 
 const KIND_LABELS: Record<ServiceKind, string> = {
     application: 'Application',
@@ -58,99 +49,10 @@ const KIND_LABELS: Record<ServiceKind, string> = {
     template: 'Template',
 }
 
-const KIND_OPTIONS: { label: string; value: ServiceKind }[] = [
-    { label: 'Application', value: 'application' },
-    { label: 'Database', value: 'database' },
-    { label: 'Template', value: 'template' },
-]
-
 function KindIcon({ kind }: { kind: ServiceKind }) {
     if (kind === 'database') return <Database size={14} className="text-primary shrink-0" />
     if (kind === 'template') return <Grid2 size={14} className="text-primary shrink-0" />
     return <CpuBolt size={14} className="text-primary shrink-0" />
-}
-
-function CreateServiceDialog({
-    projectId,
-    defaultKind,
-    open,
-    onOpenChange,
-}: {
-    projectId: string
-    defaultKind: ServiceKind
-    open: boolean
-    onOpenChange: (open: boolean) => void
-}) {
-    const queryClient = useQueryClient()
-
-    const createMutation = useMutation({
-        mutationFn: servicesApi.create,
-        onSuccess: async (response) => {
-            const created = response.data.data
-            await queryClient.invalidateQueries({ queryKey: ['services', projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['project', projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['projects'] })
-            onOpenChange(false)
-            toast.add({
-                type: 'success',
-                title: 'Service created',
-                description: `${created.name} (${created.releaseName}) added to project.`,
-            })
-        },
-        onError: (error: ErrorResponse) => {
-            toast.add({ type: 'error', title: 'Failed to create service', description: error.message })
-        },
-    })
-
-    const form = useAppForm({
-        defaultValues: { name: '', kind: defaultKind, releaseName: '', description: '' },
-        validators: { onSubmit: createSchema },
-        onSubmit: async ({ value }) => {
-            await createMutation.mutateAsync({ projectId, ...createSchema.parse(value) })
-        },
-    })
-
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Create Service</DialogTitle>
-                    <DialogDescription>Add an application, database, or template to this project.</DialogDescription>
-                </DialogHeader>
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        void form.handleSubmit()
-                    }}
-                    className="flex flex-col gap-4"
-                >
-                    <form.AppField name="kind">
-                        {(field) => <field.FormSelect label="Service Kind" options={KIND_OPTIONS} placeholder="Select a kind" />}
-                    </form.AppField>
-                    <form.AppField name="name">
-                        {(field) => <field.FormInput label="Service Name" placeholder="e.g. Web API" />}
-                    </form.AppField>
-                    <form.AppField name="releaseName">
-                        {(field) => (
-                            <field.FormInput label="Release Name (optional)" placeholder="Generated from the service name if blank" />
-                        )}
-                    </form.AppField>
-                    <form.AppField name="description">
-                        {(field) => <field.FormTextarea label="Description" placeholder="Short summary of what this service runs" />}
-                    </form.AppField>
-                    <DialogFooter>
-                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
-                            Cancel
-                        </Button>
-                        <form.AppForm>
-                            <form.FormSubmit label="Create Service" />
-                        </form.AppForm>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
-    )
 }
 
 function EditServiceDialog({
@@ -228,8 +130,7 @@ function ProjectDetailPage() {
 
     const [kindFilter, setKindFilter] = useState<'all' | ServiceKind>('all')
     const [search, setSearch] = useState('')
-    const [createOpen, setCreateOpen] = useState(false)
-    const [createKind, setCreateKind] = useState<ServiceKind>('application')
+    const [createDatabaseOpen, setCreateDatabaseOpen] = useState(false)
     const [editing, setEditing] = useState<Service | null>(null)
     const [deleting, setDeleting] = useState<Service | null>(null)
 
@@ -265,11 +166,6 @@ function ProjectDetailPage() {
             toast.add({ type: 'error', title: 'Failed to delete service', description: error.message })
         },
     })
-
-    const openCreate = (kind: ServiceKind) => {
-        setCreateKind(kind)
-        setCreateOpen(true)
-    }
 
     if (projectLoading || !project) {
         return (
@@ -319,15 +215,15 @@ function ProjectDetailPage() {
                                 <ChevronDownIcon data-icon="inline-end" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => openCreate('application')}>
+                                <DropdownMenuItem disabled>
                                     <CpuBolt />
                                     Application
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => openCreate('database')}>
+                                <DropdownMenuItem onClick={() => setCreateDatabaseOpen(true)}>
                                     <Database />
                                     Database
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => openCreate('template')}>
+                                <DropdownMenuItem disabled>
                                     <Grid2 />
                                     Template
                                 </DropdownMenuItem>
@@ -395,11 +291,11 @@ function ProjectDetailPage() {
                             </EmptyHeader>
                             <EmptyContent>
                                 <div className="flex flex-wrap justify-center gap-2">
-                                    <Button size="sm" onClick={() => openCreate('application')}>
+                                    <Button size="sm" disabled>
                                         <CpuBolt data-icon="inline-start" />
                                         Create Application
                                     </Button>
-                                    <Button size="sm" variant="outline" onClick={() => openCreate('database')}>
+                                    <Button size="sm" variant="outline" onClick={() => setCreateDatabaseOpen(true)}>
                                         <Database data-icon="inline-start" />
                                         Create Database
                                     </Button>
@@ -479,12 +375,11 @@ function ProjectDetailPage() {
                 </div>
             )}
 
-            <CreateServiceDialog
-                key={createOpen ? `open-${createKind}` : 'closed'}
+            <CreateDatabaseDialog
+                key={createDatabaseOpen ? 'open' : 'closed'}
                 projectId={projectId}
-                defaultKind={createKind}
-                open={createOpen}
-                onOpenChange={setCreateOpen}
+                open={createDatabaseOpen}
+                onOpenChange={setCreateDatabaseOpen}
             />
 
             <EditServiceDialog

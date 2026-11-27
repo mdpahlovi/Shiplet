@@ -26,7 +26,7 @@ type EngineSpec = {
     values: (input: DatabaseInput, secretName: string) => Record<string, unknown>;
 };
 
-const randomKey = () => randomBytes(24).toString("base64url");
+const randomKey = () => randomBytes(24).toString("base64");
 
 export const ENGINES: Record<DatabaseEngine, EngineSpec> = {
     postgresql: {
@@ -54,6 +54,7 @@ export const ENGINES: Record<DatabaseEngine, EngineSpec> = {
             "mysql-replication-password": i.password,
         }),
         values: (i, secretName) => ({
+            image: { repository: "bitnamilegacy/mysql" },
             architecture: i.replica > 0 ? "replication" : "standalone",
             secondary: { replicaCount: i.replica },
             auth: { createDatabase: true, existingSecret: secretName, usePasswordFiles: true },
