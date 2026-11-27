@@ -15,24 +15,38 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
         detail: {
             tags: ["Service"],
             summary: "List services",
-            description: "Lists all services for a project.",
+            description: "Lists services in a project with filtering, search, and pagination.",
         },
     })
-    .post("/", (ctx) => Service.create(getActor(ctx), ctx.body), {
+    .post("/application", (ctx) => Service.createApplication(getActor(ctx), ctx.body), {
         auth: true,
-        body: ServiceModel.createBody,
+        body: ServiceModel.createApplicationBody,
         response: { 200: ServiceModel.serviceResponse, 400: errorResponse, 404: errorResponse, 409: errorResponse },
         detail: {
             tags: ["Service"],
-            summary: "Create a service",
-            description: "Creates a service in the database.",
+            summary: "Create an application service",
+            description: "Creates an application service in a project.",
+        },
+    })
+    .post("/database", (ctx) => Service.createDatabase(getActor(ctx), ctx.body), {
+        auth: true,
+        body: ServiceModel.createDatabaseBody,
+        response: { 200: ServiceModel.serviceResponse, 400: errorResponse, 404: errorResponse, 409: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Create a database service",
+            description: "Creates a database service in a project.",
         },
     })
     .get("/:id", (ctx) => Service.get(getActor(ctx), ctx.params.id), {
         auth: true,
         params: ServiceModel.params,
         response: { 200: ServiceModel.serviceResponse, 404: errorResponse },
-        detail: { tags: ["Service"], summary: "Get a service" },
+        detail: {
+            tags: ["Service"],
+            summary: "Get a service",
+            description: "Retrieves a service by ID.",
+        },
     })
     .put("/:id", (ctx) => Service.update(getActor(ctx), ctx.params.id, ctx.body), {
         auth: true,
@@ -42,7 +56,7 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
         detail: {
             tags: ["Service"],
             summary: "Update a service",
-            description: "Updates service metadata in the database.",
+            description: "Updates the name and description of a service.",
         },
     })
     .delete("/:id", (ctx) => Service.remove(getActor(ctx), ctx.params.id), {
@@ -52,6 +66,6 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
         detail: {
             tags: ["Service"],
             summary: "Delete a service",
-            description: "Deletes a service from the database.",
+            description: "Deletes a service by ID.",
         },
     });

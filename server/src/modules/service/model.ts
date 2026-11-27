@@ -21,6 +21,21 @@ const service = t.Object({
 const name = t.String({ minLength: 1, maxLength: 100 });
 const description = t.String({ maxLength: 500 });
 const releaseName = t.String({ minLength: 1, maxLength: 63 });
+const password = t.String({ minLength: 8, maxLength: 128 });
+
+const dbCommon = {
+    projectId: t.String({ minLength: 1 }),
+    name,
+    description: t.Optional(description),
+    releaseName: t.Optional(releaseName),
+    replica: t.Integer({ minimum: 0, maximum: 5, default: 1 }),
+};
+const sqlFields = {
+    database: t.String({ minLength: 1, maxLength: 63, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }),
+    username: t.String({ minLength: 1, maxLength: 63, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }),
+    password,
+    rootPassword: password,
+};
 
 export const ServiceModel = {
     kind,
@@ -34,14 +49,15 @@ export const ServiceModel = {
         page: t.Numeric({ minimum: 1, default: 1 }),
         limit: t.Numeric({ minimum: 1, maximum: 60, default: 6 }),
     }),
-    createBody: t.Object({
+    createApplicationBody: t.Object({
         projectId: t.String({ minLength: 1 }),
-        name,
-        description: t.Optional(description),
-        kind: t.Optional(kind),
-        releaseName: t.Optional(releaseName),
-        chartSourceId: t.Optional(t.Nullable(t.String({ minLength: 1 }))),
     }),
+    createDatabaseBody: t.Union([
+        t.Object({ ...dbCommon, engine: t.Literal("postgresql"), ...sqlFields }),
+        t.Object({ ...dbCommon, engine: t.Literal("mysql"), ...sqlFields }),
+        t.Object({ ...dbCommon, engine: t.Literal("mongodb"), ...sqlFields }),
+        t.Object({ ...dbCommon, engine: t.Literal("redis"), password }),
+    ]),
     updateBody: t.Object({
         name: t.Optional(name),
         description: t.Optional(description),

@@ -73,6 +73,15 @@ export const apps = config ? new AppsV1Api(config) : kubeConfig.makeApiClient(Ap
 export const batch = config ? new BatchV1Api(config) : kubeConfig.makeApiClient(BatchV1Api);
 export const custom = config ? new CustomObjectsApi(config) : kubeConfig.makeApiClient(CustomObjectsApi);
 
+function parseMessage(body: unknown): string | undefined {
+    try {
+        const parsed = typeof body === "string" ? JSON.parse(body) : body;
+        return parsed?.message;
+    } catch {
+        return undefined;
+    }
+}
+
 /** Runs a Kubernetes API call and maps its failures to HTTP errors. */
 export async function cluster<T>(call: () => Promise<T>): Promise<T> {
     try {
@@ -81,7 +90,7 @@ export async function cluster<T>(call: () => Promise<T>): Promise<T> {
         if (error instanceof HttpError) throw error;
 
         if (error instanceof ApiException) {
-            const message = error.body?.message ?? error.message;
+            const message = parseMessage(error.body) ?? error.message;
 
             if (error.code === 404) throw new NotFound(message);
             if (error.code === 409) throw new Conflict(message);

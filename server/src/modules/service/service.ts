@@ -1,8 +1,10 @@
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { nanoid } from "nanoid";
 import { db } from "../../database";
-import { chartSource, project, service } from "../../database/schema";
+import { chartSource, database, project, service } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/access";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors";
+import { DatabaseDeployer } from "./database";
 import type { ServiceModel } from "./model";
 
 type ServiceRow = typeof service.$inferSelect;
@@ -33,12 +35,13 @@ const toPublic = (row: ServiceRow, canManage: boolean) => ({
 
 async function assertProjectExists(actor: Actor, projectId: string) {
     const [row] = await db
-        .select({ id: project.id })
+        .select({ id: project.id, namespace: project.namespace })
         .from(project)
         .where(and(eq(project.id, projectId), eq(project.organizationId, actor.organizationId)))
         .limit(1);
 
     if (!row) throw new NotFound("Project not found");
+    return row;
 }
 
 async function assertChartSourceExists(actor: Actor, chartSourceId: string) {
@@ -114,42 +117,67 @@ export abstract class Service {
         };
     }
 
-    static async create(actor: Actor, body: ServiceModel["createBody"]) {
+    static async createApplication(actor: Actor, body: ServiceModel["createApplicationBody"]) {
         await assertProjectExists(actor, body.projectId);
-
-        const releaseName = body.releaseName?.trim() || slugify(body.name);
-        assertValidReleaseName(releaseName);
-
-        const [existing] = await db
-            .select({ id: service.id })
-            .from(service)
-            .where(and(eq(service.projectId, body.projectId), eq(service.releaseName, releaseName)))
-            .limit(1);
-        if (existing) throw new Conflict(`Release name "${releaseName}" is already used in this project`);
-
-        if (body.chartSourceId) {
-            await assertChartSourceExists(actor, body.chartSourceId);
-        }
-
-        const [row] = await db
-            .insert(service)
-            .values({
-                name: body.name.trim(),
-                description: body.description?.trim() ?? "",
-                kind: body.kind ?? "application",
-                origin: "created",
-                releaseName,
-                chartSourceId: body.chartSourceId ?? null,
-                projectId: body.projectId,
-                userId: actor.userId,
-            })
-            .returning();
 
         return {
             success: true,
             message: "Service created successfully",
-            data: toPublic(row, true),
+            data: toPublic({}, true),
         };
+    }
+
+    static async createDatabase(actor: Actor, body: ServiceModel["createDatabaseBody"]) {
+        const project = await assertProjectExists(actor, body.projectId);
+
+        const name = body.name.trim();
+        const releaseName = body.releaseName?.trim() || slugify(name);
+        assertValidReleaseName(releaseName);
+
+        const [taken] = await db
+            .select({ id: service.id })
+            .from(service)
+            .where(and(eq(service.projectId, project.id), eq(service.releaseName, releaseName)))
+            .limit(1);
+        if (taken) throw new Conflict(`Release name "${releaseName}" is already used in this project`);
+
+        const id = nanoid();
+        await DatabaseDeployer.deploy({
+            namespace: project.namespace,
+            release: releaseName,
+            input: {
+                engine: body.engine,
+                database: "database" in body ? body.database : undefined,
+                username: "username" in body ? body.username : undefined,
+                password: body.password,
+                rootPassword: "rootPassword" in body ? body.rootPassword : undefined,
+                replica: body.replica,
+            },
+        });
+
+        try {
+            const row = await db.transaction(async (tx) => {
+                const [created] = await tx
+                    .insert(service)
+                    .values({
+                        id,
+                        name,
+                        description: body.description?.trim() ?? "",
+                        kind: "database",
+                        releaseName,
+                        projectId: project.id,
+                        userId: actor.userId,
+                    })
+                    .returning();
+                await tx.insert(database).values({ engine: body.engine, serviceId: id });
+                return created!;
+            });
+
+            return { success: true, message: "Database service created successfully", data: toPublic(row, true) };
+        } catch (error) {
+            await DatabaseDeployer.remove(project.namespace, releaseName).catch(() => {});
+            throw error;
+        }
     }
 
     static async update(actor: Actor, id: string, body: ServiceModel["updateBody"]) {
@@ -175,6 +203,11 @@ export abstract class Service {
     static async remove(actor: Actor, id: string) {
         const existing = await Service.find(actor, id);
         await assertCanManage(actor, existing.userId);
+
+        if (existing.kind === "database") {
+            const project = await assertProjectExists(actor, existing.projectId);
+            await DatabaseDeployer.remove(project.namespace, existing.releaseName);
+        }
 
         await db.delete(service).where(eq(service.id, id));
 
