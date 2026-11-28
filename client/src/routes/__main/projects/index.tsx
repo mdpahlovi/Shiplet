@@ -388,7 +388,7 @@ function ProjectsPage() {
                                         {project.services.slice(0, 3).map((svc) => (
                                             <Link
                                                 key={svc.id}
-                                                to="/projects/$projectId/services/$serviceId"
+                                                to="/projects/$projectId/$serviceId"
                                                 params={{ projectId: project.id, serviceId: svc.id }}
                                                 className="flex items-center justify-between gap-2 rounded-lg px-1.5 py-0.5 text-xs"
                                             >
@@ -439,6 +439,7 @@ function ProjectsPage() {
                                     <Button
                                         variant="outline"
                                         size="xs"
+                                        nativeButton={false}
                                         render={<Link to="/projects/$projectId" params={{ projectId: project.id }} />}
                                     >
                                         Open project
@@ -450,15 +451,15 @@ function ProjectsPage() {
                 </div>
             )}
 
-            <CreateProjectDialog key={createOpen ? 'open' : 'closed'} open={createOpen} onOpenChange={setCreateOpen} />
+            <CreateProjectDialog key={createOpen ? 'create-open' : 'create-closed'} open={createOpen} onOpenChange={setCreateOpen} />
             <ImportNamespaceDialog
-                key={importOpen ? 'open' : 'closed'}
+                key={importOpen ? 'import-open' : 'import-closed'}
                 open={importOpen}
                 onOpenChange={setImportOpen}
                 namespaces={availableNamespaces}
             />
             <EditProjectDialog
-                key={editing?.id ?? 'closed'}
+                key={editing?.id ? `edit-${editing.id}` : 'edit-closed'}
                 project={editing}
                 open={Boolean(editing)}
                 onOpenChange={(open) => !open && setEditing(null)}

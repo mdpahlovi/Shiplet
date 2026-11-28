@@ -131,7 +131,7 @@ export abstract class Service {
         const project = await assertProjectExists(actor, body.projectId);
 
         const name = body.name.trim();
-        const releaseName = body.releaseName?.trim() || slugify(name);
+        const releaseName = slugify(name);
         assertValidReleaseName(releaseName);
 
         const [taken] = await db
@@ -145,14 +145,7 @@ export abstract class Service {
         await DatabaseDeployer.deploy({
             namespace: project.namespace,
             release: releaseName,
-            input: {
-                engine: body.engine,
-                database: "database" in body ? body.database : undefined,
-                username: "username" in body ? body.username : undefined,
-                password: body.password,
-                rootPassword: "rootPassword" in body ? body.rootPassword : undefined,
-                replica: body.replica,
-            },
+            body,
         });
 
         try {

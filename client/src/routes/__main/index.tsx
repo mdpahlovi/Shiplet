@@ -21,7 +21,6 @@ function DashboardPage() {
     const { data, isLoading } = useQuery({
         queryKey: ['dashboard'],
         queryFn: () => api.dashboard.overview(),
-        refetchInterval: 4000,
     })
 
     if (isLoading || !data) {

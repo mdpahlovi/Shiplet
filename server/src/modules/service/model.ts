@@ -20,19 +20,18 @@ const service = t.Object({
 
 const name = t.String({ minLength: 1, maxLength: 100 });
 const description = t.String({ maxLength: 500 });
-const releaseName = t.String({ minLength: 1, maxLength: 63 });
+const identifier = t.String({ minLength: 1, maxLength: 63, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" });
 const password = t.String({ minLength: 8, maxLength: 128 });
 
 const dbCommon = {
     projectId: t.String({ minLength: 1 }),
     name,
     description: t.Optional(description),
-    releaseName: t.Optional(releaseName),
     replica: t.Integer({ minimum: 0, maximum: 5, default: 1 }),
 };
 const sqlFields = {
-    database: t.String({ minLength: 1, maxLength: 63, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }),
-    username: t.String({ minLength: 1, maxLength: 63, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }),
+    database: identifier,
+    username: identifier,
     password,
     rootPassword: password,
 };

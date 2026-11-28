@@ -1,46 +1,39 @@
 import { randomBytes } from "node:crypto";
 import { Conflict, NotFound } from "../../lib/errors";
 import { cluster, core, custom } from "../../lib/kubernetes";
+import { ServiceModel } from "./model";
 
-export type DatabaseEngine = "postgresql" | "mysql" | "mongodb" | "redis";
-
-export type DatabaseInput = {
-    engine: DatabaseEngine;
-    database?: string;
-    username?: string;
-    password: string;
-    rootPassword?: string;
-    // Extra copies besides the primary; 0 deploys a standalone instance.
-    replica: number;
-};
+type DatabaseBody = ServiceModel["createDatabaseBody"];
+type DatabaseEngine = DatabaseBody["engine"];
+type BodyOf<E extends DatabaseEngine> = Extract<DatabaseBody, { engine: E }>;
 
 const FLUX_HELM = { group: "helm.toolkit.fluxcd.io", version: "v2", plural: "helmreleases" } as const;
 const FLUX_SOURCE = { group: "source.toolkit.fluxcd.io", version: "v1", plural: "helmrepositories" } as const;
 const REPOSITORY_NAME = "bitnami";
 
-type EngineSpec = {
+type EngineSpec<E extends DatabaseEngine> = {
     chart: string;
     version: string;
     configTargets?: { username: string; database: string };
-    secret: (input: DatabaseInput) => Record<string, string>;
-    values: (input: DatabaseInput, secretName: string) => Record<string, unknown>;
+    secret: (body: BodyOf<E>) => Record<string, string>;
+    values: (body: BodyOf<E>, secretName: string) => Record<string, unknown>;
 };
 
 const randomKey = () => randomBytes(24).toString("base64");
 
-export const ENGINES: Record<DatabaseEngine, EngineSpec> = {
+export const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
     postgresql: {
         chart: "postgresql",
         version: "18.12.28",
         configTargets: { username: "auth.username", database: "auth.database" },
-        secret: (i) => ({
-            password: i.password,
-            "postgres-password": i.rootPassword ?? i.password,
-            "replication-password": i.password,
+        secret: (body) => ({
+            password: body.password,
+            "postgres-password": body.rootPassword,
+            "replication-password": body.password,
         }),
-        values: (i, secretName) => ({
-            architecture: i.replica > 0 ? "replication" : "standalone",
-            readReplicas: { replicaCount: i.replica },
+        values: (body, secretName) => ({
+            architecture: body.replica > 0 ? "replication" : "standalone",
+            readReplicas: { replicaCount: body.replica },
             auth: { enablePostgresUser: true, existingSecret: secretName, usePasswordFiles: true },
         }),
     },
@@ -48,15 +41,15 @@ export const ENGINES: Record<DatabaseEngine, EngineSpec> = {
         chart: "mysql",
         version: "14.0.3",
         configTargets: { username: "auth.username", database: "auth.database" },
-        secret: (i) => ({
-            "mysql-password": i.password,
-            "mysql-root-password": i.rootPassword ?? i.password,
-            "mysql-replication-password": i.password,
+        secret: (body) => ({
+            "mysql-password": body.password,
+            "mysql-root-password": body.rootPassword,
+            "mysql-replication-password": body.password,
         }),
-        values: (i, secretName) => ({
+        values: (body, secretName) => ({
             image: { repository: "bitnamilegacy/mysql" },
-            architecture: i.replica > 0 ? "replication" : "standalone",
-            secondary: { replicaCount: i.replica },
+            architecture: body.replica > 0 ? "replication" : "standalone",
+            secondary: { replicaCount: body.replica },
             auth: { createDatabase: true, existingSecret: secretName, usePasswordFiles: true },
         }),
     },
@@ -64,15 +57,15 @@ export const ENGINES: Record<DatabaseEngine, EngineSpec> = {
         chart: "mongodb",
         version: "20.0.23",
         configTargets: { username: "auth.usernames[0]", database: "auth.databases[0]" },
-        secret: (i) => ({
-            "mongodb-passwords": i.password,
-            "mongodb-root-password": i.rootPassword ?? i.password,
+        secret: (body) => ({
+            "mongodb-passwords": body.password,
+            "mongodb-root-password": body.rootPassword,
             "mongodb-replica-set-key": randomKey(),
         }),
-        values: (i, secretName) => ({
-            architecture: i.replica > 0 ? "replicaset" : "standalone",
+        values: (body, secretName) => ({
+            architecture: body.replica > 0 ? "replicaset" : "standalone",
             // replica = extra members besides the primary
-            ...(i.replica > 0 && { replicaCount: i.replica + 1 }),
+            ...(body.replica > 0 && { replicaCount: body.replica + 1 }),
             auth: { enabled: true, existingSecret: secretName },
             usePasswordFiles: true,
         }),
@@ -80,10 +73,10 @@ export const ENGINES: Record<DatabaseEngine, EngineSpec> = {
     redis: {
         chart: "redis",
         version: "28.3.16",
-        secret: (i) => ({ password: i.password }),
-        values: (i, secretName) => ({
-            architecture: i.replica > 0 ? "replication" : "standalone",
-            replica: { replicaCount: i.replica },
+        secret: (body) => ({ password: body.password }),
+        values: (body, secretName) => ({
+            architecture: body.replica > 0 ? "replication" : "standalone",
+            replica: { replicaCount: body.replica },
             auth: {
                 enabled: true,
                 existingSecret: secretName,
@@ -107,9 +100,9 @@ async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Erro
 }
 
 export abstract class DatabaseDeployer {
-    static async deploy(params: { namespace: string; release: string; input: DatabaseInput }) {
-        const { namespace, release, input } = params;
-        const spec = ENGINES[input.engine];
+    static async deploy<E extends DatabaseEngine>(params: { namespace: string; release: string; body: BodyOf<E> }) {
+        const { namespace, release, body } = params;
+        const spec = ENGINES[body.engine];
         const secretName = secretNameOf(release);
         const configMapName = configMapNameOf(release);
         const undo: (() => Promise<unknown>)[] = [];
@@ -134,18 +127,18 @@ export abstract class DatabaseDeployer {
             await cluster(() =>
                 core.createNamespacedSecret({
                     namespace,
-                    body: { metadata: { name: secretName, namespace }, type: "Opaque", stringData: spec.secret(input) },
+                    body: { metadata: { name: secretName, namespace }, type: "Opaque", stringData: spec.secret(body) },
                 }),
             );
             undo.push(() => cluster(() => core.deleteNamespacedSecret({ namespace, name: secretName })));
 
-            if (spec.configTargets) {
+            if (spec.configTargets && "database" in body && "username" in body) {
                 await cluster(() =>
                     core.createNamespacedConfigMap({
                         namespace,
                         body: {
                             metadata: { name: configMapName, namespace },
-                            data: { database: input.database ?? "", username: input.username ?? "" },
+                            data: { database: body.database, username: body.username },
                         },
                     }),
                 );
@@ -192,7 +185,7 @@ export abstract class DatabaseDeployer {
                                     },
                                 ],
                             }),
-                            values: spec.values(input, secretName),
+                            values: spec.values(body, secretName),
                         },
                     },
                 }),

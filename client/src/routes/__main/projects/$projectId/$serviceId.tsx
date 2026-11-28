@@ -12,12 +12,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { ArrowUpRight, Play, Refresh, Rocket2, Server, Stop } from 'reicon-react'
 
-export const Route = createFileRoute('/__main/projects/$projectId/services/$serviceId')({
+export const Route = createFileRoute('/__main/projects/$projectId/$serviceId')({
     component: ServiceDetailPage,
 })
 
 function ServiceDetailPage() {
-    const { projectId, serviceId } = Route.useParams()
+    const projectId = 'prj_acme'
+    const serviceId = 'svc_acme_db'
     const navigate = useNavigate()
     const queryClient = useQueryClient()
 
@@ -114,6 +115,7 @@ function ServiceDetailPage() {
                         {primaryDomain ? (
                             <Button
                                 variant="outline"
+                                nativeButton={false}
                                 render={
                                     <a
                                         href={`${primaryDomain.https ? 'https' : 'http'}://${primaryDomain.host}`}

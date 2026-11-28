@@ -311,7 +311,7 @@ function ProjectDetailPage() {
                             <CardHeader>
                                 <CardTitle className="flex items-center justify-between gap-2">
                                     <Link
-                                        to="/projects/$projectId/services/$serviceId"
+                                        to="/projects/$projectId/$serviceId"
                                         params={{ projectId, serviceId: svc.id }}
                                         className="hover:text-primary transition-colors"
                                     >
@@ -362,12 +362,13 @@ function ProjectDetailPage() {
                                     <Button
                                         variant="outline"
                                         size="xs"
+                                        nativeButton={false}
                                         render={
-                                            <Link to="/projects/$projectId/services/$serviceId" params={{ projectId, serviceId: svc.id }} />
+                                            <Link to="/projects/$projectId/$serviceId" params={{ projectId, serviceId: svc.id }}>
+                                                Manage
+                                            </Link>
                                         }
-                                    >
-                                        Manage
-                                    </Button>
+                                    />
                                 </div>
                             </CardFooter>
                         </Card>
@@ -376,14 +377,14 @@ function ProjectDetailPage() {
             )}
 
             <CreateDatabaseDialog
-                key={createDatabaseOpen ? 'open' : 'closed'}
+                key={createDatabaseOpen ? 'create-db-open' : 'create-db-closed'}
                 projectId={projectId}
                 open={createDatabaseOpen}
                 onOpenChange={setCreateDatabaseOpen}
             />
 
             <EditServiceDialog
-                key={editing?.id ?? 'closed'}
+                key={editing?.id ? `edit-${editing.id}` : 'edit-closed'}
                 projectId={projectId}
                 service={editing}
                 open={Boolean(editing)}
