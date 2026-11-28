@@ -20,7 +20,7 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
     })
     .post("/application", (ctx) => Service.createApplication(getActor(ctx), ctx.body), {
         auth: true,
-        body: ServiceModel.createApplicationBody,
+        body: ServiceModel.applicationBody,
         response: { 200: ServiceModel.serviceResponse, 400: errorResponse, 404: errorResponse, 409: errorResponse },
         detail: {
             tags: ["Service"],
@@ -30,7 +30,7 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
     })
     .post("/database", (ctx) => Service.createDatabase(getActor(ctx), ctx.body), {
         auth: true,
-        body: ServiceModel.createDatabaseBody,
+        body: ServiceModel.databaseBody,
         response: { 200: ServiceModel.serviceResponse, 400: errorResponse, 404: errorResponse, 409: errorResponse },
         detail: {
             tags: ["Service"],
@@ -46,6 +46,16 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
             tags: ["Service"],
             summary: "Get a service",
             description: "Retrieves a service by ID.",
+        },
+    })
+    .get("/:id/connection", (ctx) => Service.getConnection(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServiceModel.params,
+        response: { 200: ServiceModel.connectionResponse, 400: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Get database connection details",
+            description: "Retrieves host, port, database, username, password, and rootPassword for a database service.",
         },
     })
     .put("/:id", (ctx) => Service.update(getActor(ctx), ctx.params.id, ctx.body), {

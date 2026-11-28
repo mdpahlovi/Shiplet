@@ -18,6 +18,18 @@ const service = t.Object({
     updatedAt: t.Date(),
 });
 
+const connection = t.Object({
+    engine: t.UnionEnum(["postgresql", "mysql", "mongodb", "redis"]),
+    host: t.String(),
+    readHost: t.Nullable(t.String()),
+    port: t.Number(),
+    replicaSet: t.Nullable(t.String()),
+    database: t.Nullable(t.String()),
+    username: t.Nullable(t.String()),
+    password: t.String(),
+    rootPassword: t.Nullable(t.String()),
+});
+
 const name = t.String({ minLength: 1, maxLength: 100 });
 const description = t.String({ maxLength: 500 });
 const identifier = t.String({ minLength: 1, maxLength: 63, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" });
@@ -48,10 +60,10 @@ export const ServiceModel = {
         page: t.Numeric({ minimum: 1, default: 1 }),
         limit: t.Numeric({ minimum: 1, maximum: 60, default: 6 }),
     }),
-    createApplicationBody: t.Object({
+    applicationBody: t.Object({
         projectId: t.String({ minLength: 1 }),
     }),
-    createDatabaseBody: t.Union([
+    databaseBody: t.Union([
         t.Object({ ...dbCommon, engine: t.Literal("postgresql"), ...sqlFields }),
         t.Object({ ...dbCommon, engine: t.Literal("mysql"), ...sqlFields }),
         t.Object({ ...dbCommon, engine: t.Literal("mongodb"), ...sqlFields }),
@@ -62,6 +74,7 @@ export const ServiceModel = {
         description: t.Optional(description),
     }),
     serviceResponse: t.Object({ success: t.Boolean(), message: t.String(), data: service }),
+    connectionResponse: t.Object({ success: t.Boolean(), message: t.String(), data: connection }),
     listResponse: t.Object({
         success: t.Boolean(),
         message: t.String(),

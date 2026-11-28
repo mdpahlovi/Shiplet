@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { db } from "../../database";
 import { chartSource, database, project, service } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/access";
+import { decrypt, decryptNullable, encrypt } from "../../lib/crypto";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors";
 import { DatabaseDeployer } from "./database";
 import type { ServiceModel } from "./model";
@@ -117,7 +118,36 @@ export abstract class Service {
         };
     }
 
-    static async createApplication(actor: Actor, body: ServiceModel["createApplicationBody"]) {
+    static async getConnection(actor: Actor, id: string) {
+        const [row] = await db
+            .select({ service, database, namespace: project.namespace })
+            .from(service)
+            .innerJoin(project, eq(service.projectId, project.id))
+            .leftJoin(database, eq(database.serviceId, service.id))
+            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
+            .limit(1);
+
+        if (!row) throw new NotFound("Service not found");
+        if (row.service.kind !== "database") throw new BadRequest("Service is not a database");
+        if (!row.database) throw new NotFound("Database details not found");
+
+        const endpoints = await DatabaseDeployer.endpoints(row.namespace, row.service.releaseName, row.database.engine);
+
+        return {
+            success: true,
+            message: "Database connection retrieved successfully",
+            data: {
+                engine: row.database.engine,
+                ...endpoints,
+                database: row.database.database,
+                username: row.database.username,
+                password: decrypt(row.database.password),
+                rootPassword: decryptNullable(row.database.rootPassword),
+            },
+        };
+    }
+
+    static async createApplication(actor: Actor, body: ServiceModel["applicationBody"]) {
         await assertProjectExists(actor, body.projectId);
 
         return {
@@ -127,12 +157,15 @@ export abstract class Service {
         };
     }
 
-    static async createDatabase(actor: Actor, body: ServiceModel["createDatabaseBody"]) {
+    static async createDatabase(actor: Actor, body: ServiceModel["databaseBody"]) {
         const project = await assertProjectExists(actor, body.projectId);
 
         const name = body.name.trim();
         const releaseName = slugify(name);
         assertValidReleaseName(releaseName);
+        if (body.engine === "postgresql" && body.username.toLowerCase().startsWith("pg_")) {
+            throw new BadRequest("Username cannot start with 'pg_' (reserved prefix)");
+        }
 
         const [taken] = await db
             .select({ id: service.id })
@@ -162,7 +195,18 @@ export abstract class Service {
                         userId: actor.userId,
                     })
                     .returning();
-                await tx.insert(database).values({ engine: body.engine, serviceId: id });
+                await tx.insert(database).values({
+                    serviceId: id,
+                    engine: body.engine,
+                    ...(body.engine === "redis"
+                        ? { password: encrypt(body.password) }
+                        : {
+                              database: body.database,
+                              username: body.username,
+                              password: encrypt(body.password),
+                              rootPassword: encrypt(body.rootPassword),
+                          }),
+                });
                 return created!;
             });
 

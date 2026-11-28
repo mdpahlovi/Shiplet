@@ -3,7 +3,7 @@ import { Conflict, NotFound } from "../../lib/errors";
 import { cluster, core, custom } from "../../lib/kubernetes";
 import { ServiceModel } from "./model";
 
-type DatabaseBody = ServiceModel["createDatabaseBody"];
+type DatabaseBody = ServiceModel["databaseBody"];
 type DatabaseEngine = DatabaseBody["engine"];
 type BodyOf<E extends DatabaseEngine> = Extract<DatabaseBody, { engine: E }>;
 
@@ -65,7 +65,10 @@ export const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
         values: (body, secretName) => ({
             architecture: body.replica > 0 ? "replicaset" : "standalone",
             // replica = extra members besides the primary
-            ...(body.replica > 0 && { replicaCount: body.replica + 1 }),
+            ...(body.replica > 0 && {
+                replicaCount: body.replica + 1,
+                arbiter: { enabled: (body.replica + 1) % 2 === 0 },
+            }),
             auth: { enabled: true, existingSecret: secretName },
             usePasswordFiles: true,
         }),
@@ -89,6 +92,7 @@ export const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
 
 const secretNameOf = (release: string) => `${release}-secret`;
 const configMapNameOf = (release: string) => `${release}-configmap`;
+const instanceSelectorOf = (release: string) => `app.kubernetes.io/instance=${release}`;
 
 async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Error) {
     try {
@@ -99,10 +103,49 @@ async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Erro
     }
 }
 
+const PORTS: { [E in DatabaseEngine]: number } = { postgresql: 5432, mysql: 3306, mongodb: 27017, redis: 6379 };
+
+/** Mirrors Bitnami's `common.names.fullname` (no fullnameOverride). */
+function fullnameOf(engine: DatabaseEngine, release: string) {
+    const chart = ENGINES[engine].chart;
+    return (release.includes(chart) ? release : `${release}-${chart}`).slice(0, 63).replace(/-+$/, "");
+}
+
+function serviceNamesOf(engine: DatabaseEngine, release: string, replicated: boolean) {
+    const full = fullnameOf(engine, release);
+    switch (engine) {
+        case "postgresql":
+            return replicated ? { primary: `${full}-primary`, read: `${full}-read` } : { primary: full, read: null };
+        case "mysql":
+            return replicated ? { primary: `${full}-primary`, read: `${full}-secondary` } : { primary: full, read: null };
+        case "redis":
+            return { primary: `${full}-master`, read: replicated ? `${full}-replicas` : null };
+        case "mongodb":
+            // Replica set: seed via the headless Service; the driver discovers members and routes reads.
+            return { primary: replicated ? `${full}-headless` : full, read: null };
+    }
+}
+
 export abstract class DatabaseDeployer {
+    static async endpoints(namespace: string, release: string, engine: DatabaseEngine) {
+        const helmRelease = await cluster(() => custom.getNamespacedCustomObject({ ...FLUX_HELM, namespace, name: release }));
+
+        const architecture = helmRelease.spec?.values?.architecture ?? "standalone";
+        const names = serviceNamesOf(engine, release, architecture !== "standalone");
+        const fqdn = (name: string) => `${name}.${namespace}.svc.cluster.local`;
+
+        return {
+            host: fqdn(names.primary),
+            readHost: names.read ? fqdn(names.read) : null,
+            port: PORTS[engine],
+            replicaSet: engine === "mongodb" && architecture !== "standalone" ? "rs0" : null,
+        };
+    }
+
     static async deploy<E extends DatabaseEngine>(params: { namespace: string; release: string; body: BodyOf<E> }) {
         const { namespace, release, body } = params;
         const spec = ENGINES[body.engine];
+        const targets = spec.configTargets;
         const secretName = secretNameOf(release);
         const configMapName = configMapNameOf(release);
         const undo: (() => Promise<unknown>)[] = [];
@@ -132,7 +175,7 @@ export abstract class DatabaseDeployer {
             );
             undo.push(() => cluster(() => core.deleteNamespacedSecret({ namespace, name: secretName })));
 
-            if (spec.configTargets && "database" in body && "username" in body) {
+            if (targets && "database" in body && "username" in body) {
                 await cluster(() =>
                     core.createNamespacedConfigMap({
                         namespace,
@@ -145,7 +188,6 @@ export abstract class DatabaseDeployer {
                 undo.push(() => cluster(() => core.deleteNamespacedConfigMap({ namespace, name: configMapName })));
             }
 
-            const targets = spec.configTargets;
             await cluster(() =>
                 custom.createNamespacedCustomObject({
                     ...FLUX_HELM,
@@ -197,7 +239,6 @@ export abstract class DatabaseDeployer {
         }
     }
 
-    /** PVCs created by the chart are intentionally kept. */
     static async remove(namespace: string, release: string) {
         await ignore(
             cluster(() => custom.deleteNamespacedCustomObject({ ...FLUX_HELM, namespace, name: release })),
@@ -209,6 +250,15 @@ export abstract class DatabaseDeployer {
         );
         await ignore(
             cluster(() => core.deleteNamespacedConfigMap({ namespace, name: configMapNameOf(release) })),
+            NotFound,
+        );
+        await ignore(
+            cluster(() =>
+                core.deleteCollectionNamespacedPersistentVolumeClaim({
+                    namespace,
+                    labelSelector: instanceSelectorOf(release),
+                }),
+            ),
             NotFound,
         );
     }

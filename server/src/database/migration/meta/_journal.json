@@ -50,6 +50,13 @@
       "when": 1795789402342,
       "tag": "0006_dear_major_mapleleaf",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795889028809,
+      "tag": "0007_military_turbo",
+      "breakpoints": true
     }
   ]
 }
