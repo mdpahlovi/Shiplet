@@ -28,7 +28,7 @@ import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ArchiveAdd, Copy, Eye, EyeOff2, ShieldCheck, Trash } from 'reicon-react'
-import { LogViewer } from './log-viewer'
+import { LogViewer } from './logs/log-viewer'
 
 function buildConnectionUri(conn: DatabaseConnection, host: string, maskPassword: boolean): string {
     const pwd = maskPassword ? '••••••••••••' : conn.password

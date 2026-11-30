@@ -27,6 +27,7 @@
         "better-auth": "^1.7.27",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.2",
+        "fancy-ansi": "^0.2.3",
         "input-otp": "^1.5.0",
         "lucide-react": "^1.78.0",
         "react": "^19.3.1",

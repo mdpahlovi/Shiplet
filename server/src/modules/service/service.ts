@@ -5,7 +5,7 @@ import { chartSource, database, project, service } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/access";
 import { decrypt, decryptNullable, encrypt } from "../../lib/crypto";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors";
-import { DatabaseDeployer } from "./database";
+import { Database } from "./database";
 import type { ServiceModel } from "./model";
 
 type ServiceRow = typeof service.$inferSelect;
@@ -131,7 +131,7 @@ export abstract class Service {
         if (row.service.kind !== "database") throw new BadRequest("Service is not a database");
         if (!row.database) throw new NotFound("Database details not found");
 
-        const endpoints = await DatabaseDeployer.endpoints(row.namespace, row.service.releaseName, row.database.engine);
+        const endpoints = await Database.endpoints(row.namespace, row.service.releaseName, row.database.engine);
 
         return {
             success: true,
@@ -175,7 +175,7 @@ export abstract class Service {
         if (taken) throw new Conflict(`Release name "${releaseName}" is already used in this project`);
 
         const id = nanoid();
-        await DatabaseDeployer.deploy({
+        await Database.deploy({
             namespace: project.namespace,
             release: releaseName,
             body,
@@ -212,7 +212,7 @@ export abstract class Service {
 
             return { success: true, message: "Database service created successfully", data: toPublic(row, true) };
         } catch (error) {
-            await DatabaseDeployer.remove(project.namespace, releaseName).catch(() => {});
+            await Database.remove(project.namespace, releaseName).catch(() => {});
             throw error;
         }
     }
@@ -243,7 +243,7 @@ export abstract class Service {
 
         if (existing.kind === "database") {
             const project = await assertProjectExists(actor, existing.projectId);
-            await DatabaseDeployer.remove(project.namespace, existing.releaseName);
+            await Database.remove(project.namespace, existing.releaseName);
         }
 
         await db.delete(service).where(eq(service.id, id));

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { CloseCircle, Rocket2, TerminalSquare } from 'reicon-react'
-import { LogViewer } from './log-viewer'
+import { LogViewer } from './logs/log-viewer'
 
 export function DeploymentsPanel({ serviceId, onDeploy, isDeploying }: { serviceId: string; onDeploy: () => void; isDeploying?: boolean }) {
     const queryClient = useQueryClient()

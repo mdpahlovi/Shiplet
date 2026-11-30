@@ -24,7 +24,7 @@ import { Code2, CpuBolt, Globe, Plus, Rocket2, Setting2, TerminalSquare, Trash }
 import { DeploymentsPanel } from './deployments-panel'
 import { DomainsPanel } from './domains-panel'
 import { EnvPanel } from './env-panel'
-import { LogViewer } from './log-viewer'
+import { LogViewer } from './logs/log-viewer'
 
 export function ApplicationView({
     service,

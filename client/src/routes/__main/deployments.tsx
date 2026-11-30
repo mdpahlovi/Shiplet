@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/layout/page-header'
-import { LogViewer } from '@/components/services/log-viewer'
+import { LogViewer } from '@/components/services/logs/log-viewer'
 import { DeploymentStatusBadge } from '@/components/shared/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

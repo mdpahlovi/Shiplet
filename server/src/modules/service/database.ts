@@ -126,7 +126,7 @@ function serviceNamesOf(engine: DatabaseEngine, release: string, replicated: boo
     }
 }
 
-export abstract class DatabaseDeployer {
+export abstract class Database {
     static async endpoints(namespace: string, release: string, engine: DatabaseEngine) {
         const helmRelease = await cluster(() => custom.getNamespacedCustomObject({ ...FLUX_HELM, namespace, name: release }));
 
