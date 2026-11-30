@@ -1,10 +1,64 @@
-import { Elysia, t } from "elysia";
+import { Elysia, sse, t } from "elysia";
 import { getActor } from "../../lib/access";
 import { auth } from "../auth";
 import { ServiceModel } from "./model";
 import { Service } from "./service";
 
 const errorResponse = t.Object({ code: t.String(), message: t.String() });
+
+const SSE_HEARTBEAT_MS = 20_000;
+
+async function* streamLogChunks(stream: ReadableStream<Uint8Array>, signal: AbortSignal) {
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+        let pendingRead = reader.read();
+
+        while (!signal.aborted) {
+            const next = await Promise.race([
+                pendingRead.then((result) => ({ kind: "read" as const, result })),
+                new Promise<{ kind: "ping" }>((resolve) => {
+                    timer = setTimeout(() => resolve({ kind: "ping" }), SSE_HEARTBEAT_MS);
+                }),
+            ]);
+            if (timer) {
+                clearTimeout(timer);
+                timer = undefined;
+            }
+
+            if (signal.aborted) break;
+
+            if (next.kind === "ping") {
+                yield sse({ event: "ping", data: "" });
+                continue;
+            }
+
+            if (next.result.done) break;
+
+            const chunk = decoder.decode(next.result.value, { stream: true });
+            if (chunk) {
+                yield sse(chunk);
+            }
+
+            pendingRead = reader.read();
+        }
+
+        const remainder = decoder.decode();
+        if (remainder && !signal.aborted) {
+            yield sse(remainder);
+        }
+    } catch {
+        if (!signal.aborted) {
+            yield sse({ event: "error", data: "Log stream interrupted" });
+        }
+    } finally {
+        if (timer) clearTimeout(timer);
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+    }
+}
 
 export const service = new Elysia({ name: "service", prefix: "api/services" })
     .use(auth)
@@ -58,6 +112,49 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
             description: "Retrieves host, port, database, username, password, and rootPassword for a database service.",
         },
     })
+    .get("/:id/resource", (ctx) => Service.getResource(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServiceModel.params,
+        response: { 200: ServiceModel.resourceResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Get service runtime resources",
+            description: "Lists Kubernetes pods and containers running for a service.",
+        },
+    })
+    .get(
+        "/:id/logs",
+        async function* (ctx) {
+            const { signal } = ctx.request;
+            const stream = await Service.logs(getActor(ctx), ctx.params.id, ctx.query, signal);
+
+            if (signal.aborted) return;
+
+            ctx.set.headers["x-accel-buffering"] = "no";
+
+            if (!stream) {
+                yield sse({ event: "done", data: "" });
+                return;
+            }
+
+            yield sse({ event: "open", data: "" });
+            yield* streamLogChunks(stream, signal);
+
+            if (!signal.aborted) {
+                yield sse({ event: "done", data: "" });
+            }
+        },
+        {
+            auth: true,
+            params: ServiceModel.params,
+            query: ServiceModel.logsQuery,
+            detail: {
+                tags: ["Service"],
+                summary: "Stream pod logs",
+                description: "Streams real-time container stdout/stderr logs for a service pod over Server-Sent Events (SSE).",
+            },
+        },
+    )
     .put("/:id", (ctx) => Service.update(getActor(ctx), ctx.params.id, ctx.body), {
         auth: true,
         params: ServiceModel.params,

@@ -1,5 +1,6 @@
 import type { V1Container, V1Pod, V1PodCondition } from "@kubernetes/client-node";
-import { cluster, core } from "../../lib/kubernetes";
+import { BadRequest, NotFound } from "../../lib/errors";
+import { cluster, core, streamPodLogs } from "../../lib/kubernetes";
 
 const instanceSelectorOf = (release: string) => `app.kubernetes.io/instance=${release}`;
 
@@ -194,5 +195,47 @@ export abstract class Instance {
         });
     }
 
-    static async logs(namespace: string, podName: string) {}
+    static async logs(
+        namespace: string,
+        release: string,
+        options: {
+            podName: string;
+            container?: string;
+            tailLines?: number;
+            sinceSeconds?: number;
+            signal: AbortSignal;
+        },
+    ) {
+        const pod = await cluster(() =>
+            core.readNamespacedPod({
+                namespace,
+                name: options.podName,
+            }),
+        );
+
+        if (pod.metadata?.labels?.["app.kubernetes.io/instance"] !== release) {
+            throw new NotFound("Pod not found");
+        }
+
+        const specInitContainers = pod.spec?.initContainers ?? [];
+        const appContainers = pod.spec?.containers.map((c) => c.name) ?? [];
+        const sidecarContainers = specInitContainers.filter(isRestartableInitContainer).map((c) => c.name);
+        const initContainers = specInitContainers.filter((c) => !isRestartableInitContainer(c)).map((c) => c.name);
+        const allContainers = [...appContainers, ...sidecarContainers, ...initContainers];
+
+        if (options.container && !allContainers.includes(options.container)) {
+            throw new BadRequest(`Container "${options.container}" not found in pod "${options.podName}"`);
+        }
+
+        const container = options.container ?? appContainers[0] ?? sidecarContainers[0] ?? initContainers[0];
+
+        return streamPodLogs({
+            namespace,
+            name: options.podName,
+            container,
+            tailLines: options.tailLines,
+            sinceSeconds: options.sinceSeconds,
+            signal: options.signal,
+        });
+    }
 }

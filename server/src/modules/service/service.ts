@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, ilike, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
 import { chartSource, database, project, service } from "../../database/schema";
@@ -6,6 +6,7 @@ import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/ac
 import { decrypt, decryptNullable, encrypt } from "../../lib/crypto";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors";
 import { Database } from "./database";
+import { Instance } from "./instance";
 import type { ServiceModel } from "./model";
 
 type ServiceRow = typeof service.$inferSelect;
@@ -58,14 +59,14 @@ async function assertChartSourceExists(actor: Actor, chartSourceId: string) {
 export abstract class Service {
     static async find(actor: Actor, id: string) {
         const [row] = await db
-            .select({ service })
+            .select({ ...getTableColumns(service), namespace: project.namespace })
             .from(service)
             .innerJoin(project, eq(service.projectId, project.id))
             .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
             .limit(1);
 
         if (!row) throw new NotFound("Service not found");
-        return row.service;
+        return row;
     }
 
     static async list(actor: Actor, query: ServiceModel["listQuery"]) {
@@ -108,7 +109,7 @@ export abstract class Service {
     }
 
     static async get(actor: Actor, id: string) {
-        const row = await Service.find(actor, id);
+        const { namespace: _, ...row } = await Service.find(actor, id);
         const isManager = await isOrganizationManager(actor);
 
         return {
@@ -145,6 +146,29 @@ export abstract class Service {
                 rootPassword: decryptNullable(row.database.rootPassword),
             },
         };
+    }
+
+    static async getResource(actor: Actor, id: string) {
+        const row = await Service.find(actor, id);
+        const pods = await Instance.list(row.namespace, row.releaseName);
+
+        return {
+            success: true,
+            message: "Service resources retrieved successfully",
+            data: { pods },
+        };
+    }
+
+    static async logs(actor: Actor, id: string, query: ServiceModel["logsQuery"], signal: AbortSignal) {
+        const row = await Service.find(actor, id);
+
+        return Instance.logs(row.namespace, row.releaseName, {
+            podName: query.pod,
+            container: query.container,
+            tailLines: query.tail,
+            sinceSeconds: query.sinceSeconds,
+            signal,
+        });
     }
 
     static async createApplication(actor: Actor, body: ServiceModel["applicationBody"]) {
@@ -242,8 +266,7 @@ export abstract class Service {
         await assertCanManage(actor, existing.userId);
 
         if (existing.kind === "database") {
-            const project = await assertProjectExists(actor, existing.projectId);
-            await Database.remove(project.namespace, existing.releaseName);
+            await Database.remove(existing.namespace, existing.releaseName);
         }
 
         await db.delete(service).where(eq(service.id, id));

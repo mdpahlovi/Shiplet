@@ -30,6 +30,22 @@ const connection = t.Object({
     rootPassword: t.Nullable(t.String()),
 });
 
+const pods = t.Object({
+    name: t.String(),
+    ready: t.Object({
+        ready: t.Number(),
+        total: t.Number(),
+    }),
+    status: t.String(),
+    restarts: t.Number(),
+    lastRestartAt: t.Nullable(t.Date()),
+    createdAt: t.Nullable(t.Date()),
+    ip: t.Nullable(t.String()),
+    node: t.Nullable(t.String()),
+    containers: t.Array(t.String()),
+    initContainers: t.Array(t.String()),
+});
+
 const name = t.String({ minLength: 1, maxLength: 100 });
 const description = t.String({ maxLength: 500 });
 const identifier = t.String({ minLength: 1, maxLength: 63, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" });
@@ -60,6 +76,12 @@ export const ServiceModel = {
         page: t.Numeric({ minimum: 1, default: 1 }),
         limit: t.Numeric({ minimum: 1, maximum: 60, default: 6 }),
     }),
+    logsQuery: t.Object({
+        pod: t.String({ minLength: 1 }),
+        container: t.Optional(t.String({ minLength: 1 })),
+        tail: t.Optional(t.Numeric({ minimum: 1, maximum: 10000, default: 100 })),
+        sinceSeconds: t.Optional(t.Numeric({ minimum: 1 })),
+    }),
     applicationBody: t.Object({
         projectId: t.String({ minLength: 1 }),
     }),
@@ -75,6 +97,13 @@ export const ServiceModel = {
     }),
     serviceResponse: t.Object({ success: t.Boolean(), message: t.String(), data: service }),
     connectionResponse: t.Object({ success: t.Boolean(), message: t.String(), data: connection }),
+    resourceResponse: t.Object({
+        success: t.Boolean(),
+        message: t.String(),
+        data: t.Object({
+            pods: t.Array(pods),
+        }),
+    }),
     listResponse: t.Object({
         success: t.Boolean(),
         message: t.String(),

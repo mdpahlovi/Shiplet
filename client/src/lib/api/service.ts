@@ -1,4 +1,5 @@
 import axios from '@/lib/axios'
+import { apiPrefix } from './base'
 import type { AxiosResponse } from './base'
 
 export type ServiceKind = 'application' | 'database' | 'template'
@@ -26,6 +27,13 @@ export type ServiceListParams = {
     search?: string
     page?: number
     limit?: number
+}
+
+export type ServiceLogsParams = {
+    pod: string
+    container?: string
+    tail?: number
+    sinceSeconds?: number
 }
 
 export type CreateDatabaseCommonPayload = {
@@ -65,10 +73,38 @@ export type DatabaseConnection = {
     rootPassword: string | null
 }
 
+export type ServicePod = {
+    name: string
+    ready: {
+        ready: number
+        total: number
+    }
+    status: string
+    restarts: number
+    lastRestartAt: string | null
+    createdAt: string | null
+    ip: string | null
+    node: string | null
+    containers: string[]
+    initContainers: string[]
+}
+
+export type ServiceResource = {
+    pods: ServicePod[]
+}
+
 export const servicesApi = {
     list: (params: ServiceListParams) => axios.get<AxiosResponse<Service[], 'meta'>>('/services', { params }),
     get: (id: string) => axios.get<AxiosResponse<Service>>(`/services/${id}`),
     connection: (id: string) => axios.get<AxiosResponse<DatabaseConnection>>(`/services/${id}/connection`),
+    resource: (id: string) => axios.get<AxiosResponse<ServiceResource>>(`/services/${id}/resource`),
+    logsStreamUrl: (id: string, params: ServiceLogsParams) => {
+        const searchParams = new URLSearchParams({ pod: params.pod })
+        if (params.container) searchParams.set('container', params.container)
+        if (params.tail !== undefined) searchParams.set('tail', String(params.tail))
+        if (params.sinceSeconds !== undefined) searchParams.set('sinceSeconds', String(params.sinceSeconds))
+        return `${apiPrefix}/services/${encodeURIComponent(id)}/logs?${searchParams.toString()}`
+    },
     createDatabase: (payload: CreateDatabasePayload) => axios.post<AxiosResponse<Service>>('/services/database', payload),
     update: (id: string, payload: UpdateServicePayload) => axios.put<AxiosResponse<Service>>(`/services/${id}`, payload),
     remove: (id: string) => axios.delete<{ success: boolean; message: string }>(`/services/${id}`),

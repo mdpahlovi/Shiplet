@@ -28,7 +28,7 @@ import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ArchiveAdd, Copy, Eye, EyeOff2, ShieldCheck, Trash } from 'reicon-react'
-import { LogViewer } from './logs/log-viewer'
+import { ServiceLogs } from './logs/service-logs'
 
 function buildConnectionUri(conn: DatabaseConnection, host: string, maskPassword: boolean): string {
     const pwd = maskPassword ? '••••••••••••' : conn.password
@@ -334,7 +334,7 @@ export function DatabaseView({ service, onDeleted }: { service: Service; onDelet
                 </TabsContent>
 
                 <TabsContent value="logs">
-                    <LogViewer title={`Database Logs — ${service.releaseName}`} lines={[]} isStreaming={false} />
+                    <ServiceLogs service={service} />
                 </TabsContent>
 
                 <TabsContent value="advanced">
