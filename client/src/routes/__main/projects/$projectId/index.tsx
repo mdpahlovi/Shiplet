@@ -169,12 +169,12 @@ function ProjectDetailPage() {
 
     if (projectLoading || !project) {
         return (
-            <div className="flex flex-col gap-4">
+            <>
                 <Skeleton className="h-5 w-48" />
                 <div className="flex h-12 flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="flex flex-col gap-2">
                         <Skeleton className="h-5 w-32" />
-                        <Skeleton className="h-3.5 w-48" />
+                        <Skeleton className="h-3.5 w-64" />
                     </div>
                     <Skeleton className="h-10 w-38 rounded-full" />
                 </div>
@@ -184,14 +184,14 @@ function ProjectDetailPage() {
                         <Skeleton key={i} className="h-48 w-full rounded-lg" />
                     ))}
                 </div>
-            </div>
+            </>
         )
     }
 
     const hasFilters = Boolean(search.trim()) || kindFilter !== 'all'
 
     return (
-        <div className="flex flex-col gap-4">
+        <>
             <Breadcrumb>
                 <BreadcrumbList>
                     <BreadcrumbItem>
@@ -412,6 +412,6 @@ function ProjectDetailPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </div>
+        </>
     )
 }

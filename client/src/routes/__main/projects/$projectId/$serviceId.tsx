@@ -28,16 +28,24 @@ function ServiceDetailPage() {
 
     if (isLoading || !service) {
         return (
-            <div className="flex flex-col gap-4">
-                <Skeleton className="h-6 w-64" />
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-96 w-full rounded-lg" />
-            </div>
+            <>
+                <Skeleton className="h-5 w-48" />
+                <div className="flex h-12 flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-5 w-32" />
+                        <Skeleton className="h-3.5 w-64" />
+                    </div>
+                </div>
+                <div className="flex flex-1 flex-col gap-2">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="flex-1" />
+                </div>
+            </>
         )
     }
 
     return (
-        <div className="flex flex-col gap-4">
+        <>
             <Breadcrumb>
                 <BreadcrumbList>
                     <BreadcrumbItem>
@@ -61,6 +69,6 @@ function ServiceDetailPage() {
             {service.kind === 'database' ? (
                 <DatabaseView service={service} onDeleted={() => void navigate({ to: '/projects/$projectId', params: { projectId } })} />
             ) : null}
-        </div>
+        </>
     )
 }

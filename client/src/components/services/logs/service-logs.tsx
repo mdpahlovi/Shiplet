@@ -20,28 +20,7 @@ import { useQuery } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PodLogs } from './pod-logs'
-import { resolveContainerSelection, resolvePodSelection } from './utils'
-
-function podStatusBadgeClass(status: string): string {
-    const normalized = status.toLowerCase()
-    if (normalized === 'running' || normalized === 'ready' || normalized === 'completed' || normalized === 'succeeded') {
-        return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-    }
-    if (
-        normalized.includes('error') ||
-        normalized.includes('fail') ||
-        normalized.includes('crash') ||
-        normalized.includes('oom') ||
-        normalized.includes('backoff') ||
-        normalized === 'terminating'
-    ) {
-        return 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/20'
-    }
-    if (normalized.includes('init') || normalized.includes('pending') || normalized.includes('creating')) {
-        return 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/20'
-    }
-    return 'bg-muted text-muted-foreground border-border'
-}
+import { podStatusBadgeClass, resolveContainerSelection, resolvePodSelection } from './utils'
 
 export function ServiceLogs({ service }: { service: Service }) {
     const [selectedPodName, setSelectedPodName] = useState<string | undefined>()

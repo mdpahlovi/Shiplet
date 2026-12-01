@@ -309,7 +309,7 @@ function ProjectsPage() {
     })
 
     return (
-        <div className="flex flex-col gap-4">
+        <>
             <PageHeader
                 title="Projects"
                 subtitle="Organize your applications and managed databases."
@@ -486,6 +486,6 @@ function ProjectsPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </div>
+        </>
     )
 }
