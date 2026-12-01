@@ -65,10 +65,10 @@ export function ServiceLogs({ service }: { service: Service }) {
                         size="xs"
                         onClick={() => void refetchResources()}
                         disabled={resourcesFetching}
-                        title="Refresh pod list"
+                        title="Refresh pods"
                     >
                         <RefreshCw data-icon="inline-start" className={cn('size-3.5', resourcesFetching && 'animate-spin')} />
-                        Refresh pods
+                        Refresh
                     </Button>
                 </CardAction>
             </CardHeader>

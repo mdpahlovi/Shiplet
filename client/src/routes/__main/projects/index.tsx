@@ -24,7 +24,7 @@ import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Edit2, Folder2, FolderAdd, Link6, Plus, Trash } from 'reicon-react'
+import { ArrowUpRight, CpuBolt, Database, Edit2, Folder2, FolderAdd, Grid2, Plus, Trash } from 'reicon-react'
 import { z } from 'zod'
 
 export const Route = createFileRoute('/__main/projects/')({
@@ -273,6 +273,12 @@ function EditProjectDialog({
     )
 }
 
+function ServiceKindIcon({ kind }: { kind: Project['services'][number]['kind'] }) {
+    if (kind === 'database') return <Database size={12} />
+    if (kind === 'template') return <Grid2 size={12} />
+    return <CpuBolt size={12} />
+}
+
 function ProjectsPage() {
     const queryClient = useQueryClient()
     const [search, setSearch] = useState('')
@@ -383,30 +389,33 @@ function ProjectsPage() {
                             </CardHeader>
 
                             <CardContent className="flex-1 gap-3">
-                                {project.services.length > 0 ? (
-                                    <div className="bg-muted/50 flex flex-col rounded-lg p-1.5">
-                                        {project.services.slice(0, 3).map((svc) => (
-                                            <Link
-                                                key={svc.id}
-                                                to="/projects/$projectId/$serviceId"
-                                                params={{ projectId: project.id, serviceId: svc.id }}
-                                                className="flex items-center justify-between gap-2 rounded-lg px-1.5 py-0.5 text-xs"
-                                            >
-                                                <span className="text-foreground truncate font-medium">{svc.name}</span>
-                                                <Link6 size={12} />
-                                            </Link>
-                                        ))}
-                                        {project.services.length > 3 ? (
-                                            <p className="text-muted-foreground px-1.5 py-0.5 text-[11px]">
-                                                +{project.services.length - 3} more services
-                                            </p>
-                                        ) : null}
-                                    </div>
-                                ) : (
-                                    <p className="text-muted-foreground bg-muted/50 rounded-lg px-4 py-3 text-center text-xs">
-                                        Empty project. Click to add your first service.
-                                    </p>
-                                )}
+                                <div className="bg-muted/50 flex flex-col rounded-lg p-1.5 text-xs">
+                                    {project.services.length === 0 ? (
+                                        <span className="text-muted-foreground px-1.5 py-0.5">No services found</span>
+                                    ) : (
+                                        <>
+                                            {project.services.slice(0, 3).map((svc) => (
+                                                <Link
+                                                    key={svc.id}
+                                                    to="/projects/$projectId/$serviceId"
+                                                    params={{ projectId: project.id, serviceId: svc.id }}
+                                                    className="flex items-center justify-between gap-2 rounded-lg px-1.5 py-0.5"
+                                                >
+                                                    <span className="flex min-w-0 items-center gap-1.5">
+                                                        <ServiceKindIcon kind={svc.kind} />
+                                                        <span className="text-foreground truncate font-medium">{svc.name}</span>
+                                                    </span>
+                                                    <ArrowUpRight size={12} />
+                                                </Link>
+                                            ))}
+                                            {project.services.length > 3 ? (
+                                                <p className="text-muted-foreground px-1.5 py-0.5 text-[11px]">
+                                                    +{project.services.length - 3} more services
+                                                </p>
+                                            ) : null}
+                                        </>
+                                    )}
+                                </div>
                             </CardContent>
 
                             <CardFooter className="border-border justify-between gap-2 border-t text-xs">

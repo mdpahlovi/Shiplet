@@ -1,9 +1,11 @@
 import axios from '@/lib/axios'
 import type { AxiosResponse } from './base'
+import type { ServiceKind } from './service'
 
 export type ProjectService = {
     id: string
     name: string
+    kind: ServiceKind
 }
 
 export type ProjectOrigin = 'created' | 'imported'

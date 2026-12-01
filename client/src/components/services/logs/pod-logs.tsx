@@ -179,8 +179,8 @@ export function PodLogs({ serviceId, releaseName, podName, container, podStatus 
     }
 
     return (
-        <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
+        <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-2 sm:items-center">
                 <div className="flex flex-wrap items-center gap-2">
                     <LineCountFilter value={lines} onValueChange={handleLinesChange} />
                     <SinceLogsFilter

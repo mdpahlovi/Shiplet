@@ -10,7 +10,7 @@ import { assertValidNamespace, Namespace, slugify } from "./namespace";
 
 const withServices = {
     services: {
-        columns: { id: true, name: true },
+        columns: { id: true, name: true, kind: true },
     },
 } as const;
 

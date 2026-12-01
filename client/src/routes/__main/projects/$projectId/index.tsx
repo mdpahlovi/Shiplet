@@ -1,6 +1,7 @@
 import { useAppForm } from '@/components/form/form-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { CreateDatabaseDialog } from '@/components/projects/create-database-dialog'
+import { podStatusBadgeClass } from '@/components/services/logs/utils'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -42,18 +43,6 @@ const editSchema = z.object({
     name: z.string().trim().min(1, 'Service name is required').max(100),
     description: z.string().trim().max(500).transform(emptyToUndefined),
 })
-
-const KIND_LABELS: Record<ServiceKind, string> = {
-    application: 'Application',
-    database: 'Database',
-    template: 'Template',
-}
-
-function KindIcon({ kind }: { kind: ServiceKind }) {
-    if (kind === 'database') return <Database size={14} className="text-primary shrink-0" />
-    if (kind === 'template') return <Grid2 size={14} className="text-primary shrink-0" />
-    return <CpuBolt size={14} className="text-primary shrink-0" />
-}
 
 function EditServiceDialog({
     projectId,
@@ -124,6 +113,99 @@ function EditServiceDialog({
     )
 }
 
+function ServiceCard({
+    service,
+    onEdit,
+    onDelete,
+}: {
+    service: Service
+    onEdit: (service: Service) => void
+    onDelete: (service: Service) => void
+}) {
+    const { data: resourceData, isLoading } = useQuery({
+        queryKey: ['service-resource', service.id],
+        queryFn: () => servicesApi.resource(service.id),
+    })
+    const pods = resourceData?.data.data.pods ?? []
+
+    return (
+        <Card className="transition-shadow hover:shadow-sm">
+            <CardHeader>
+                <CardTitle className="flex items-center justify-between gap-2">
+                    <Link
+                        to="/projects/$projectId/$serviceId"
+                        params={{ projectId: service.projectId, serviceId: service.id }}
+                        className="hover:text-primary transition-colors"
+                    >
+                        {service.name}
+                    </Link>
+                    <Badge variant="outline">{service.releaseName}</Badge>
+                </CardTitle>
+                <CardDescription>{service.description || 'No description provided'}</CardDescription>
+            </CardHeader>
+
+            <CardContent className="flex-1 gap-3">
+                <div className="bg-muted/50 flex flex-col rounded-lg p-1.5 text-xs">
+                    {isLoading ? (
+                        <span className="text-muted-foreground px-1.5 py-0.5">Loading pods...</span>
+                    ) : pods.length === 0 ? (
+                        <span className="text-muted-foreground px-1.5 py-0.5">No pods found</span>
+                    ) : (
+                        pods.map((pod) => (
+                            <div key={pod.name} className="flex items-center justify-between gap-2 rounded-lg px-1.5 py-0.5">
+                                <span className="text-foreground truncate font-medium">{pod.name}</span>
+                                <Badge variant="outline" className={cn('h-4 w-14 px-1 py-0 text-[10px]', podStatusBadgeClass(pod.status))}>
+                                    {pod.status}
+                                </Badge>
+                            </div>
+                        ))
+                    )}
+                </div>
+            </CardContent>
+
+            <CardFooter className="border-border justify-between gap-2 border-t text-xs">
+                <span className="text-muted-foreground truncate">Updated {formatRelativeTime(service.updatedAt)}</span>
+                <div className="flex items-center gap-1">
+                    {service.canManage ? (
+                        <>
+                            <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                title="Edit service"
+                                aria-label="Edit service"
+                                className="text-muted-foreground hover:text-foreground"
+                                onClick={() => onEdit(service)}
+                            >
+                                <Edit2 />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                title="Delete service"
+                                aria-label="Delete service"
+                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => onDelete(service)}
+                            >
+                                <Trash />
+                            </Button>
+                        </>
+                    ) : null}
+                    <Button
+                        variant="outline"
+                        size="xs"
+                        nativeButton={false}
+                        render={
+                            <Link to="/projects/$projectId/$serviceId" params={{ projectId: service.projectId, serviceId: service.id }}>
+                                Manage
+                            </Link>
+                        }
+                    />
+                </div>
+            </CardFooter>
+        </Card>
+    )
+}
+
 function ProjectDetailPage() {
     const { projectId } = Route.useParams()
     const queryClient = useQueryClient()
@@ -151,7 +233,6 @@ function ProjectDetailPage() {
             }),
     })
     const services = servicesData?.data.data ?? []
-    const total = servicesData?.data.meta.total ?? 0
 
     const deleteMutation = useMutation({
         mutationFn: (id: string) => servicesApi.remove(id),
@@ -306,72 +387,8 @@ function ProjectDetailPage() {
                 </Card>
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {services.map((svc) => (
-                        <Card key={svc.id} className="transition-shadow hover:shadow-sm">
-                            <CardHeader>
-                                <CardTitle className="flex items-center justify-between gap-2">
-                                    <Link
-                                        to="/projects/$projectId/$serviceId"
-                                        params={{ projectId, serviceId: svc.id }}
-                                        className="hover:text-primary transition-colors"
-                                    >
-                                        {svc.name}
-                                    </Link>
-                                    <Badge variant="outline">{svc.releaseName}</Badge>
-                                </CardTitle>
-                                <CardDescription>{svc.description || 'No description provided'}</CardDescription>
-                            </CardHeader>
-
-                            <CardContent className="flex-1 gap-3">
-                                <div className="bg-muted/50 flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs">
-                                    <div className="flex items-center gap-2">
-                                        <KindIcon kind={svc.kind} />
-                                        <span className="text-foreground font-medium">{KIND_LABELS[svc.kind]}</span>
-                                    </div>
-                                    <span className="text-muted-foreground capitalize">{svc.origin}</span>
-                                </div>
-                            </CardContent>
-
-                            <CardFooter className="border-border justify-between gap-2 border-t text-xs">
-                                <span className="text-muted-foreground truncate">Updated {formatRelativeTime(svc.updatedAt)}</span>
-                                <div className="flex items-center gap-1">
-                                    {svc.canManage ? (
-                                        <>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                title="Edit service"
-                                                aria-label="Edit service"
-                                                className="text-muted-foreground hover:text-foreground"
-                                                onClick={() => setEditing(svc)}
-                                            >
-                                                <Edit2 />
-                                            </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                title="Delete service"
-                                                aria-label="Delete service"
-                                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                                onClick={() => setDeleting(svc)}
-                                            >
-                                                <Trash />
-                                            </Button>
-                                        </>
-                                    ) : null}
-                                    <Button
-                                        variant="outline"
-                                        size="xs"
-                                        nativeButton={false}
-                                        render={
-                                            <Link to="/projects/$projectId/$serviceId" params={{ projectId, serviceId: svc.id }}>
-                                                Manage
-                                            </Link>
-                                        }
-                                    />
-                                </div>
-                            </CardFooter>
-                        </Card>
+                    {services.map((service) => (
+                        <ServiceCard key={service.id} service={service} onEdit={setEditing} onDelete={setDeleting} />
                     ))}
                 </div>
             )}

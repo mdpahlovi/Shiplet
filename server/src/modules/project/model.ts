@@ -1,6 +1,7 @@
 import { t, type UnwrapSchema } from "elysia";
 
 const origin = t.Union([t.Literal("created"), t.Literal("imported")]);
+const serviceKind = t.Union([t.Literal("application"), t.Literal("database"), t.Literal("template")]);
 
 const project = t.Object({
     id: t.String(),
@@ -14,6 +15,7 @@ const project = t.Object({
         t.Object({
             id: t.String(),
             name: t.String(),
+            kind: serviceKind,
         }),
     ),
     canManage: t.Boolean(),
