@@ -3,7 +3,7 @@
 # then saves TUNNEL_CRED_FILE as a Windows user env var.
 
 $TunnelName = "shiplet"
-$Hostnames  = @("shiplet.mdpahlovi.com", "shiplet-api.mdpahlovi.com")
+$Hostname   = "shiplet.mdpahlovi.com"
 $CfDir      = Join-Path $env:USERPROFILE ".cloudflared"
 
 function Assert-Ok($message) {
@@ -44,13 +44,11 @@ if (-not (Test-Path $CredsPath)) {
     throw "Tunnel exists but credentials file is missing: $CredsPath`nCopy it from the machine that created the tunnel, or delete and recreate the tunnel."
 }
 
-# 2. Make sure each DNS record points at the tunnel
+# 2. Make sure the DNS record points at the tunnel
 # --overwrite-dns creates the record, or updates it if it already exists
-foreach ($hostname in $Hostnames) {
-    Write-Host "Routing $hostname -> $TunnelName"
-    cloudflared tunnel route dns --overwrite-dns $TunnelName $hostname
-    Assert-Ok "Failed to route DNS for $hostname"
-}
+Write-Host "Routing $Hostname -> $TunnelName"
+cloudflared tunnel route dns --overwrite-dns $TunnelName $Hostname
+Assert-Ok "Failed to route DNS for $Hostname"
 
 # 3. Save TUNNEL_CRED_FILE so that cloudflared reads it automatically
 [Environment]::SetEnvironmentVariable("TUNNEL_CRED_FILE", $CredsPath, "User")

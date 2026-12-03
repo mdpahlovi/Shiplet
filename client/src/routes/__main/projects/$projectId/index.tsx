@@ -1,5 +1,6 @@
 import { useAppForm } from '@/components/form/form-context'
 import { PageHeader } from '@/components/layout/page-header'
+import { CreateApplicationDialog } from '@/components/projects/create-application-dialog'
 import { CreateDatabaseDialog } from '@/components/projects/create-database-dialog'
 import { podStatusBadgeClass } from '@/components/services/logs/utils'
 import {
@@ -212,6 +213,7 @@ function ProjectDetailPage() {
 
     const [kindFilter, setKindFilter] = useState<'all' | ServiceKind>('all')
     const [search, setSearch] = useState('')
+    const [createApplicationOpen, setCreateApplicationOpen] = useState(false)
     const [createDatabaseOpen, setCreateDatabaseOpen] = useState(false)
     const [editing, setEditing] = useState<Service | null>(null)
     const [deleting, setDeleting] = useState<Service | null>(null)
@@ -296,7 +298,7 @@ function ProjectDetailPage() {
                                 <ChevronDownIcon data-icon="inline-end" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem disabled>
+                                <DropdownMenuItem onClick={() => setCreateApplicationOpen(true)}>
                                     <CpuBolt />
                                     Application
                                 </DropdownMenuItem>
@@ -372,7 +374,7 @@ function ProjectDetailPage() {
                             </EmptyHeader>
                             <EmptyContent>
                                 <div className="flex flex-wrap justify-center gap-2">
-                                    <Button size="sm" disabled>
+                                    <Button size="sm" onClick={() => setCreateApplicationOpen(true)}>
                                         <CpuBolt data-icon="inline-start" />
                                         Create Application
                                     </Button>
@@ -392,6 +394,13 @@ function ProjectDetailPage() {
                     ))}
                 </div>
             )}
+
+            <CreateApplicationDialog
+                key={createApplicationOpen ? 'create-app-open' : 'create-app-closed'}
+                projectId={projectId}
+                open={createApplicationOpen}
+                onOpenChange={setCreateApplicationOpen}
+            />
 
             <CreateDatabaseDialog
                 key={createDatabaseOpen ? 'create-db-open' : 'create-db-closed'}

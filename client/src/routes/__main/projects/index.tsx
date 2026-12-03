@@ -274,9 +274,9 @@ function EditProjectDialog({
 }
 
 function ServiceKindIcon({ kind }: { kind: Project['services'][number]['kind'] }) {
-    if (kind === 'database') return <Database size={12} />
-    if (kind === 'template') return <Grid2 size={12} />
-    return <CpuBolt size={12} />
+    if (kind === 'database') return <Database size={12} className="text-primary" />
+    if (kind === 'template') return <Grid2 size={12} className="text-primary" />
+    return <CpuBolt size={12} className="text-primary" />
 }
 
 function ProjectsPage() {
@@ -451,7 +451,7 @@ function ProjectsPage() {
                                         nativeButton={false}
                                         render={<Link to="/projects/$projectId" params={{ projectId: project.id }} />}
                                     >
-                                        Open project
+                                        Manage
                                     </Button>
                                 </div>
                             </CardFooter>

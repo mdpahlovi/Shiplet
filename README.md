@@ -125,5 +125,4 @@ bun test
 
 The included `cloudflared.yml` and `setup-tunnel.ps1` route a public hostname to the local services:
 
-- `shiplet.mdpahlovi.com` → `http://localhost:3000` (client)
-- `shiplet-api.mdpahlovi.com` → `http://localhost:4000` (API)
+- `shiplet.mdpahlovi.com` → `http://localhost:3000` (client and API; `/api`, `/openapi` and `/public` are reverse-proxied to the backend on port 4000)

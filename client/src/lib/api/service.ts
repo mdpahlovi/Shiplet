@@ -1,10 +1,13 @@
 import axios from '@/lib/axios'
-import { apiPrefix } from './base'
 import type { AxiosResponse } from './base'
+import { apiPrefix } from './base'
 
 export type ServiceKind = 'application' | 'database' | 'template'
 export type ServiceOrigin = 'created' | 'imported'
 export type ServiceDatabaseEngine = 'postgresql' | 'mysql' | 'mongodb' | 'redis'
+export type ServiceBuildTool = 'dockerfile' | 'railpack'
+export type ServiceDeploymentStatus = 'running' | 'done' | 'error' | 'cancelled'
+export type ServiceDeploymentTrigger = 'manual' | 'webhook'
 
 export type Service = {
     id: string
@@ -34,6 +37,34 @@ export type ServiceLogsParams = {
     container?: string
     tail?: number
     sinceSeconds?: number
+}
+
+export type CreateApplicationPayload = {
+    projectId: string
+    name: string
+    description?: string
+    gitProviderId: string
+    registryId: string
+    repository: string
+    branch: string
+    buildPath: string
+    buildTool: ServiceBuildTool
+    dockerfilePath?: string
+    port?: number
+    autoDeploy?: boolean
+    replica: number
+}
+
+export type UpdateApplicationPayload = {
+    gitProviderId?: string
+    registryId?: string
+    repository?: string
+    branch?: string
+    buildPath?: string
+    buildTool?: ServiceBuildTool
+    dockerfilePath?: string
+    port?: number
+    autoDeploy?: boolean
 }
 
 export type CreateDatabaseCommonPayload = {
@@ -105,6 +136,7 @@ export const servicesApi = {
         if (params.sinceSeconds !== undefined) searchParams.set('sinceSeconds', String(params.sinceSeconds))
         return `${apiPrefix}/services/${encodeURIComponent(id)}/logs?${searchParams.toString()}`
     },
+    createApplication: (payload: CreateApplicationPayload) => axios.post<AxiosResponse<Service>>('/services/application', payload),
     createDatabase: (payload: CreateDatabasePayload) => axios.post<AxiosResponse<Service>>('/services/database', payload),
     update: (id: string, payload: UpdateServicePayload) => axios.put<AxiosResponse<Service>>(`/services/${id}`, payload),
     remove: (id: string) => axios.delete<{ success: boolean; message: string }>(`/services/${id}`),
