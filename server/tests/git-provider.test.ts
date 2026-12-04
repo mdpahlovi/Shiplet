@@ -175,6 +175,12 @@ describe("git-providers API", () => {
                 expect(repo).toBe("acme/shiplet");
                 return [{ name: "main", commitSha: "abc1234", protected: true }];
             },
+            async getCommitInfo() {
+                return { sha: "abc1234", message: "test commit" };
+            },
+            async getCloneAuth() {
+                return { cloneUrl: "https://github.com/acme/shiplet.git", username: "x-access-token", token: "tok" };
+            },
         });
 
         const reposRes = await request("GET", `/api/git-providers/${prov.id}/repositories`, { cookie: owner.cookie });

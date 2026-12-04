@@ -1,10 +1,17 @@
-import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
+import crypto from "node:crypto";
 import { db } from "../../database";
 import { github } from "../../database/schema";
 import { decryptNullable } from "../../lib/crypto";
 import { BadRequest, NotFound } from "../../lib/errors";
-import { registerGitClient, type BranchItem, type GitClient, type RepositoryItem } from "../git-provider/client";
+import {
+    registerGitClient,
+    type BranchItem,
+    type CloneAuth,
+    type CommitInfo,
+    type GitClient,
+    type RepositoryItem,
+} from "../git-provider/client";
 
 type GithubRow = typeof github.$inferSelect;
 
@@ -94,7 +101,7 @@ export async function getInstallationToken(row: GithubRow): Promise<string> {
         throw new BadRequest(`Failed to obtain GitHub installation token (HTTP ${res.status})`);
     }
 
-    const data = (await res.json()) as { token: string; expires_at: string };
+    const data = await res.json();
     tokenCache.set(row.id, {
         token: data.token,
         expiresAtMs: new Date(data.expires_at).getTime(),
@@ -185,6 +192,53 @@ export const githubClient: GitClient = {
             commitSha: b.commit.sha,
             protected: Boolean(b.protected),
         }));
+    },
+
+    async getCommitInfo(providerId: string, repo: string, branch: string): Promise<CommitInfo> {
+        const cleaned = repo.trim().replace(/^\/+|\/+$/g, "");
+        if (!/^[^/\s]+\/[^/\s]+$/.test(cleaned)) {
+            throw new BadRequest("Repository must be in owner/repo format");
+        }
+
+        const row = await loadGithubByProviderId(providerId);
+        const token = await getInstallationToken(row);
+        const apiBase = githubApiBase(row.url);
+
+        const res = await fetch(`${apiBase}/repos/${cleaned}/commits/${encodeURIComponent(branch)}`, {
+            headers: {
+                Accept: "application/vnd.github+json",
+                Authorization: `Bearer ${token}`,
+                "User-Agent": "Shiplet",
+            },
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+
+        if (!res.ok) {
+            throw new BadRequest(`GitHub API error while fetching latest commit (HTTP ${res.status})`);
+        }
+
+        const data = await res.json();
+        return {
+            sha: data.sha,
+            message: (data.commit?.message ?? "").split("\n")[0] || "Manual deployment",
+        };
+    },
+
+    async getCloneAuth(providerId: string, repo: string): Promise<CloneAuth> {
+        const cleaned = repo.trim().replace(/^\/+|\/+$/g, "");
+        if (!/^[^/\s]+\/[^/\s]+$/.test(cleaned)) {
+            throw new BadRequest("Repository must be in owner/repo format");
+        }
+
+        const row = await loadGithubByProviderId(providerId);
+        const token = await getInstallationToken(row);
+        const baseUrl = normalizeGithubUrl(row.url);
+
+        return {
+            cloneUrl: `${baseUrl}/${cleaned}.git`,
+            username: "x-access-token",
+            token,
+        };
     },
 };
 

@@ -93,7 +93,7 @@ export async function verifyRegistryCredentials({ url, username, password }: Cre
         if (tokenRes.status === 401 || tokenRes.status === 403) throw new BadRequest("Invalid username or password");
         if (!tokenRes.ok) throw new BadRequest(`Registry token service failed (HTTP ${tokenRes.status})`);
 
-        const { token, access_token } = (await tokenRes.json()) as { token?: string; access_token?: string };
+        const { token, access_token } = await tokenRes.json();
         const bearer = token ?? access_token;
         if (!bearer) throw new BadRequest("Registry token service returned no token");
 
@@ -105,4 +105,33 @@ export async function verifyRegistryCredentials({ url, username, password }: Cre
         const reason = error instanceof Error ? error.message : String(error);
         throw new BadRequest(`Could not reach registry: ${reason}`);
     }
+}
+
+export function buildImageRef(
+    reg: { url: string; username: string; imagePrefix: string | null },
+    namespace: string,
+    release: string,
+    tag: string,
+): string {
+    const host = reg.url.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+    const cleanPrefix = reg.imagePrefix?.trim().replace(/^\/+|\/+$/g, "");
+    const prefix = cleanPrefix || (host === "docker.io" || host === "ghcr.io" ? reg.username.trim() : "");
+    const repo = [host, prefix, `${namespace}-${release}`].filter(Boolean).join("/").toLowerCase();
+    return `${repo}:${tag}`;
+}
+
+export function buildDockerConfigJson({ url, username, password }: Credentials): string {
+    const host = url.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+    const entry = {
+        username,
+        password,
+        auth: Buffer.from(`${username}:${password}`).toString("base64"),
+    };
+
+    const auths: Record<string, typeof entry> = { [host]: entry };
+    if (host === "docker.io" || host === "registry-1.docker.io") {
+        auths["https://index.docker.io/v1/"] = entry;
+    }
+
+    return JSON.stringify({ auths });
 }

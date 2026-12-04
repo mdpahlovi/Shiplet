@@ -112,6 +112,71 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
             description: "Retrieves host, port, database, username, password, and rootPassword for a database service.",
         },
     })
+    .get("/:id/application", (ctx) => Service.getApplication(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServiceModel.params,
+        response: { 200: ServiceModel.applicationResponse, 400: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Get application configuration",
+            description: "Retrieves Git, build, port, and live Kubernetes replica details for an application service.",
+        },
+    })
+    .put("/:id/application", (ctx) => Service.updateApplication(getActor(ctx), ctx.params.id, ctx.body), {
+        auth: true,
+        params: ServiceModel.params,
+        body: ServiceModel.updateApplicationBody,
+        response: { 200: ServiceModel.applicationResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Update application configuration",
+            description: "Updates build, repository, port, auto-deploy, or replica settings for an application service.",
+        },
+    })
+    .post("/:id/deploy", (ctx) => Service.deployApplication(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServiceModel.params,
+        response: { 200: ServiceModel.deploymentResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Trigger application deployment",
+            description: "Starts a new build and rollout for an application service.",
+        },
+    })
+    .get("/:id/deployments", (ctx) => Service.listDeployments(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServiceModel.params,
+        response: { 200: ServiceModel.deploymentListResponse, 400: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "List application deployments",
+            description: "Lists build and deployment history for an application service.",
+        },
+    })
+    .get("/:id/deployments/:deploymentId", (ctx) => Service.getDeployment(getActor(ctx), ctx.params.id, ctx.params.deploymentId), {
+        auth: true,
+        params: ServiceModel.deploymentParams,
+        response: { 200: ServiceModel.deploymentResponse, 400: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Get a deployment",
+            description: "Retrieves a single deployment record including persisted build logs.",
+        },
+    })
+    .post(
+        "/:id/deployments/:deploymentId/cancel",
+        (ctx) => Service.cancelDeployment(getActor(ctx), ctx.params.id, ctx.params.deploymentId),
+        {
+            auth: true,
+            params: ServiceModel.deploymentParams,
+            response: { 200: ServiceModel.deploymentResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+            detail: {
+                tags: ["Service"],
+                summary: "Cancel a running deployment",
+                description: "Stops an active build Job and marks the deployment as cancelled.",
+            },
+        },
+    )
     .get("/:id/resource", (ctx) => Service.getResource(getActor(ctx), ctx.params.id), {
         auth: true,
         params: ServiceModel.params,

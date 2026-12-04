@@ -1,13 +1,14 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
-import { gitProvider, github } from "../../database/schema";
+import { application, gitProvider, github } from "../../database/schema";
 import { assertCanManage, type Actor } from "../../lib/access";
 import { decryptNullable, encryptNullable } from "../../lib/crypto";
 import { BadRequest, NotFound, Unauthorized } from "../../lib/errors";
 import { signState, verifyState } from "../../lib/state";
 import { isLocalUrl, requestUrl } from "../../lib/url";
 import { GitProvider } from "../git-provider/service";
+import { Deployment } from "../service/deployment";
 import { githubApiBase, normalizeGithubUrl, verifyGithubWebhookSignature } from "./api";
 import type { GithubModel } from "./model";
 
@@ -239,6 +240,35 @@ export abstract class Github {
                     .update(github)
                     .set({ installationId: String(payload.installation.id) })
                     .where(eq(github.id, row.id));
+            }
+        } else if (event === "push" && !payload.deleted && typeof payload.ref === "string" && payload.ref.startsWith("refs/heads/")) {
+            const branch = payload.ref.slice("refs/heads/".length);
+            const repository = payload.repository?.full_name;
+            const sha = payload.after;
+            const message =
+                (typeof payload.head_commit?.message === "string" ? payload.head_commit.message.split("\n")[0] : "") ||
+                "Webhook deployment";
+
+            if (repository && sha && !/^0+$/.test(sha)) {
+                const apps = await db
+                    .select({ serviceId: application.serviceId })
+                    .from(application)
+                    .where(
+                        and(
+                            eq(application.gitProviderId, row.gitProviderId),
+                            eq(application.repository, repository),
+                            eq(application.branch, branch),
+                            eq(application.autoDeploy, true),
+                        ),
+                    );
+
+                for (const app of apps) {
+                    void Deployment.trigger({
+                        serviceId: app.serviceId,
+                        trigger: "webhook",
+                        commit: { sha, message },
+                    }).catch(() => {});
+                }
             }
         }
 

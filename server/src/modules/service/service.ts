@@ -1,11 +1,16 @@
 import { and, desc, eq, getTableColumns, ilike, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
-import { chartSource, database, project, service } from "../../database/schema";
+import { application, chartSource, database, deployment, project, service } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/access";
 import { decrypt, decryptNullable, encrypt } from "../../lib/crypto";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors";
+import { GitProvider } from "../git-provider/service";
+import { Registry } from "../registry/service";
+import { Application } from "./application";
+import { Builder } from "./builder";
 import { Database } from "./database";
+import { Deployment } from "./deployment";
 import { Instance } from "./instance";
 import type { ServiceModel } from "./model";
 
@@ -27,6 +32,12 @@ function assertValidReleaseName(releaseName: string) {
         throw new BadRequest(
             "Release name must be lowercase letters, numbers or '-', start and end with an alphanumeric, max 63 characters",
         );
+    }
+}
+
+function assertSafeRelativePath(value: string, label: string) {
+    if (value.split("/").includes("..")) {
+        throw new BadRequest(`${label} cannot contain '..'`);
     }
 }
 
@@ -172,12 +183,194 @@ export abstract class Service {
     }
 
     static async createApplication(actor: Actor, body: ServiceModel["applicationBody"]) {
-        await assertProjectExists(actor, body.projectId);
+        const project = await assertProjectExists(actor, body.projectId);
+        await GitProvider.find(actor, body.gitProviderId);
+        await Registry.find(actor, body.registryId);
+
+        const name = body.name.trim();
+        const releaseName = slugify(name);
+        assertValidReleaseName(releaseName);
+
+        const buildPath = body.buildPath.trim() || "/";
+        const dockerfilePath = body.dockerfilePath?.trim() || "Dockerfile";
+        assertSafeRelativePath(buildPath, "Build path");
+        assertSafeRelativePath(dockerfilePath, "Dockerfile path");
+
+        const [taken] = await db
+            .select({ id: service.id })
+            .from(service)
+            .where(and(eq(service.projectId, project.id), eq(service.releaseName, releaseName)))
+            .limit(1);
+        if (taken) throw new Conflict(`Release name "${releaseName}" is already used in this project`);
+
+        const id = nanoid();
+        const row = await db.transaction(async (tx) => {
+            const [created] = await tx
+                .insert(service)
+                .values({
+                    id,
+                    name,
+                    description: body.description?.trim() ?? "",
+                    kind: "application",
+                    releaseName,
+                    projectId: project.id,
+                    userId: actor.userId,
+                })
+                .returning();
+
+            await tx.insert(application).values({
+                serviceId: id,
+                gitProviderId: body.gitProviderId,
+                registryId: body.registryId,
+                repository: body.repository.trim(),
+                branch: body.branch.trim() || "main",
+                buildPath,
+                buildTool: body.buildTool ?? "railpack",
+                dockerfilePath,
+                port: body.port ?? 3000,
+                autoDeploy: body.autoDeploy ?? true,
+            });
+
+            return created!;
+        });
+
+        await Deployment.trigger({
+            serviceId: id,
+            trigger: "manual",
+            initialReplicas: body.replica ?? 1,
+        }).catch((error) => {
+            console.error(`Initial deployment failed for service ${id}:`, error);
+        });
 
         return {
             success: true,
-            message: "Service created successfully",
-            data: toPublic({}, true),
+            message: "Application service created successfully",
+            data: toPublic(row, true),
+        };
+    }
+
+    static async getApplication(actor: Actor, id: string) {
+        const [row] = await db
+            .select({ service, application })
+            .from(service)
+            .innerJoin(project, eq(service.projectId, project.id))
+            .leftJoin(application, eq(application.serviceId, service.id))
+            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
+            .limit(1);
+
+        if (!row) throw new NotFound("Service not found");
+        if (row.service.kind !== "application") throw new BadRequest("Service is not an application");
+        if (!row.application) throw new NotFound("Application details not found");
+
+        return {
+            success: true,
+            message: "Application retrieved successfully",
+            data: row.application,
+        };
+    }
+
+    static async updateApplication(actor: Actor, id: string, body: ServiceModel["updateApplicationBody"]) {
+        const existing = await Service.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+        if (existing.kind !== "application") throw new BadRequest("Service is not an application");
+
+        if (body.gitProviderId !== undefined) await GitProvider.find(actor, body.gitProviderId);
+        if (body.registryId !== undefined) await Registry.find(actor, body.registryId);
+        if (body.buildPath !== undefined) assertSafeRelativePath(body.buildPath.trim(), "Build path");
+        if (body.dockerfilePath !== undefined) assertSafeRelativePath(body.dockerfilePath.trim(), "Dockerfile path");
+
+        const [updated] = await db
+            .update(application)
+            .set({
+                ...(body.gitProviderId !== undefined && { gitProviderId: body.gitProviderId }),
+                ...(body.registryId !== undefined && { registryId: body.registryId }),
+                ...(body.repository !== undefined && { repository: body.repository.trim() }),
+                ...(body.branch !== undefined && { branch: body.branch.trim() }),
+                ...(body.buildPath !== undefined && { buildPath: body.buildPath.trim() }),
+                ...(body.buildTool !== undefined && { buildTool: body.buildTool }),
+                ...(body.dockerfilePath !== undefined && { dockerfilePath: body.dockerfilePath.trim() }),
+                ...(body.port !== undefined && { port: body.port }),
+                ...(body.autoDeploy !== undefined && { autoDeploy: body.autoDeploy }),
+            })
+            .where(eq(application.serviceId, id))
+            .returning();
+
+        if (!updated) throw new NotFound("Application details not found");
+
+        return {
+            success: true,
+            message: "Application updated successfully",
+            data: updated,
+        };
+    }
+
+    static async deployApplication(actor: Actor, id: string) {
+        const existing = await Service.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+        if (existing.kind !== "application") throw new BadRequest("Service is not an application");
+
+        const created = await Deployment.trigger({ serviceId: id, trigger: "manual" });
+
+        return {
+            success: true,
+            message: "Deployment started",
+            data: created,
+        };
+    }
+
+    static async listDeployments(actor: Actor, id: string) {
+        const existing = await Service.find(actor, id);
+        if (existing.kind !== "application") throw new BadRequest("Service is not an application");
+
+        const [app] = await db.select({ id: application.id }).from(application).where(eq(application.serviceId, id)).limit(1);
+        if (!app) throw new NotFound("Application details not found");
+
+        const rows = await Deployment.list(app.id);
+        return {
+            success: true,
+            message: "Deployments retrieved successfully",
+            data: rows,
+        };
+    }
+
+    static async getDeployment(actor: Actor, id: string, deploymentId: string) {
+        const existing = await Service.find(actor, id);
+        if (existing.kind !== "application") throw new BadRequest("Service is not an application");
+
+        const [row] = await db
+            .select({ deployment })
+            .from(deployment)
+            .innerJoin(application, eq(deployment.applicationId, application.id))
+            .where(and(eq(deployment.id, deploymentId), eq(application.serviceId, id)))
+            .limit(1);
+
+        if (!row) throw new NotFound("Deployment not found");
+
+        return {
+            success: true,
+            message: "Deployment retrieved successfully",
+            data: row.deployment,
+        };
+    }
+
+    static async cancelDeployment(actor: Actor, id: string, deploymentId: string) {
+        const existing = await Service.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+        if (existing.kind !== "application") throw new BadRequest("Service is not an application");
+
+        const [row] = await db
+            .select({ id: deployment.id })
+            .from(deployment)
+            .innerJoin(application, eq(deployment.applicationId, application.id))
+            .where(and(eq(deployment.id, deploymentId), eq(application.serviceId, id)))
+            .limit(1);
+        if (!row) throw new NotFound("Deployment not found");
+
+        const cancelled = await Deployment.cancel(existing.namespace, deploymentId);
+        return {
+            success: true,
+            message: "Deployment cancelled",
+            data: cancelled,
         };
     }
 
@@ -234,7 +427,11 @@ export abstract class Service {
                 return created!;
             });
 
-            return { success: true, message: "Database service created successfully", data: toPublic(row, true) };
+            return {
+                success: true,
+                message: "Database service created successfully",
+                data: toPublic(row, true),
+            };
         } catch (error) {
             await Database.remove(project.namespace, releaseName).catch(() => {});
             throw error;
@@ -267,6 +464,8 @@ export abstract class Service {
 
         if (existing.kind === "database") {
             await Database.remove(existing.namespace, existing.releaseName);
+        } else if (existing.kind === "application") {
+            await Application.remove(existing.namespace, existing.releaseName);
         }
 
         await db.delete(service).where(eq(service.id, id));

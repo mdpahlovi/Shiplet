@@ -2,6 +2,9 @@ import { t, type UnwrapSchema } from "elysia";
 
 const kind = t.Union([t.Literal("application"), t.Literal("database"), t.Literal("template")]);
 const origin = t.Union([t.Literal("created"), t.Literal("imported")]);
+const buildTool = t.Union([t.Literal("dockerfile"), t.Literal("railpack")]);
+const deploymentStatus = t.Union([t.Literal("running"), t.Literal("done"), t.Literal("error"), t.Literal("cancelled")]);
+const deploymentTrigger = t.Union([t.Literal("manual"), t.Literal("webhook")]);
 
 const service = t.Object({
     id: t.String(),
@@ -46,6 +49,38 @@ const pods = t.Object({
     initContainers: t.Array(t.String()),
 });
 
+const application = t.Object({
+    id: t.String(),
+    serviceId: t.String(),
+    gitProviderId: t.String(),
+    registryId: t.String(),
+    repository: t.String(),
+    branch: t.String(),
+    buildPath: t.String(),
+    buildTool,
+    dockerfilePath: t.String(),
+    port: t.Number(),
+    autoDeploy: t.Boolean(),
+    createdAt: t.Date(),
+    updatedAt: t.Date(),
+});
+
+const deployment = t.Object({
+    id: t.String(),
+    applicationId: t.String(),
+    title: t.String(),
+    repository: t.String(),
+    branch: t.String(),
+    commit: t.String(),
+    jobName: t.Nullable(t.String()),
+    logs: t.Nullable(t.String()),
+    status: deploymentStatus,
+    trigger: deploymentTrigger,
+    startedAt: t.Date(),
+    finishedAt: t.Nullable(t.Date()),
+    createdAt: t.Date(),
+});
+
 const name = t.String({ minLength: 1, maxLength: 100 });
 const description = t.String({ maxLength: 500 });
 const identifier = t.String({ minLength: 1, maxLength: 63, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" });
@@ -67,8 +102,12 @@ const sqlFields = {
 export const ServiceModel = {
     kind,
     origin,
+    buildTool,
     service,
+    application,
+    deployment,
     params: t.Object({ id: t.String() }),
+    deploymentParams: t.Object({ id: t.String(), deploymentId: t.String() }),
     listQuery: t.Object({
         projectId: t.String({ minLength: 1 }),
         kind: t.Optional(kind),
@@ -84,6 +123,29 @@ export const ServiceModel = {
     }),
     applicationBody: t.Object({
         projectId: t.String({ minLength: 1 }),
+        name,
+        description: t.Optional(description),
+        gitProviderId: t.String({ minLength: 1 }),
+        registryId: t.String({ minLength: 1 }),
+        repository: t.String({ minLength: 1, maxLength: 300 }),
+        branch: t.String({ minLength: 1, maxLength: 200, default: "main" }),
+        buildPath: t.String({ minLength: 1, maxLength: 300, default: "/" }),
+        buildTool: t.Optional(buildTool),
+        dockerfilePath: t.Optional(t.String({ minLength: 1, maxLength: 300 })),
+        port: t.Optional(t.Integer({ minimum: 1, maximum: 65535 })),
+        autoDeploy: t.Optional(t.Boolean()),
+        replica: t.Optional(t.Integer({ minimum: 1, maximum: 16 })),
+    }),
+    updateApplicationBody: t.Object({
+        gitProviderId: t.Optional(t.String({ minLength: 1 })),
+        registryId: t.Optional(t.String({ minLength: 1 })),
+        repository: t.Optional(t.String({ minLength: 1, maxLength: 300 })),
+        branch: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+        buildPath: t.Optional(t.String({ minLength: 1, maxLength: 300 })),
+        buildTool: t.Optional(buildTool),
+        dockerfilePath: t.Optional(t.String({ minLength: 1, maxLength: 300 })),
+        port: t.Optional(t.Integer({ minimum: 1, maximum: 65535 })),
+        autoDeploy: t.Optional(t.Boolean()),
     }),
     databaseBody: t.Union([
         t.Object({ ...dbCommon, engine: t.Literal("postgresql"), ...sqlFields }),
@@ -96,6 +158,9 @@ export const ServiceModel = {
         description: t.Optional(description),
     }),
     serviceResponse: t.Object({ success: t.Boolean(), message: t.String(), data: service }),
+    applicationResponse: t.Object({ success: t.Boolean(), message: t.String(), data: application }),
+    deploymentResponse: t.Object({ success: t.Boolean(), message: t.String(), data: deployment }),
+    deploymentListResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(deployment) }),
     connectionResponse: t.Object({ success: t.Boolean(), message: t.String(), data: connection }),
     resourceResponse: t.Object({
         success: t.Boolean(),

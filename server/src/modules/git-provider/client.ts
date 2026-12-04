@@ -5,9 +5,22 @@ export type GitProviderType = GitProviderModel["gitProviderType"];
 export type RepositoryItem = GitProviderModel["repository"];
 export type BranchItem = GitProviderModel["branch"];
 
+export type CommitInfo = {
+    sha: string;
+    message: string;
+};
+
+export type CloneAuth = {
+    cloneUrl: string;
+    username: string;
+    token: string;
+};
+
 export interface GitClient {
     listRepositories(providerId: string): Promise<RepositoryItem[]>;
     listBranches(providerId: string, repo: string): Promise<BranchItem[]>;
+    getCommitInfo(providerId: string, repo: string, branch: string): Promise<CommitInfo>;
+    getCloneAuth(providerId: string, repo: string): Promise<CloneAuth>;
 }
 
 const clients = new Map<GitProviderType, GitClient>();

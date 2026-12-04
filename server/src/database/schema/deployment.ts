@@ -19,7 +19,9 @@ export const deployment = pgTable(
         title: text("title").notNull(), // commit message
         repository: text("repository").notNull(),
         branch: text("branch").notNull(),
-        commit: text("commit").notNull(), // commit hash
+        commit: text("commit").notNull(),
+        jobName: text("job_name"),
+        logs: text("logs"),
         status: deploymentStatus("status").notNull().default("running"),
         trigger: deploymentTrigger("trigger").notNull().default("manual"),
         startedAt: timestamp("started_at").notNull().defaultNow(),

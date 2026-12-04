@@ -4,7 +4,14 @@ import { gitlab } from "../../database/schema";
 import { decryptNullable, encryptNullable } from "../../lib/crypto";
 import { BadRequest, NotFound } from "../../lib/errors";
 import { requestUrl } from "../../lib/url";
-import { registerGitClient, type BranchItem, type GitClient, type RepositoryItem } from "../git-provider/client";
+import {
+    registerGitClient,
+    type BranchItem,
+    type CloneAuth,
+    type CommitInfo,
+    type GitClient,
+    type RepositoryItem,
+} from "../git-provider/client";
 
 type GitlabRow = typeof gitlab.$inferSelect;
 
@@ -204,6 +211,47 @@ export const gitlabClient: GitClient = {
             commitSha: b.commit.id,
             protected: Boolean(b.protected),
         }));
+    },
+
+    async getCommitInfo(providerId: string, repo: string, branch: string): Promise<CommitInfo> {
+        const cleaned = repo.trim().replace(/^\/+|\/+$/g, "");
+        if (!cleaned) throw new BadRequest("Repository path or ID is required");
+
+        const row = await loadGitlabByProviderId(providerId);
+        const token = await getValidGitlabToken(row);
+        const apiBase = `${gitlabBase(row)}/api/v4`;
+
+        const res = await fetch(`${apiBase}/projects/${encodeURIComponent(cleaned)}/repository/branches/${encodeURIComponent(branch)}`, {
+            headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: "application/json",
+            },
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+
+        if (!res.ok) {
+            throw new BadRequest(`GitLab API error while fetching latest commit (HTTP ${res.status})`);
+        }
+
+        const data = await res.json();
+        return {
+            sha: data.commit.id,
+            message: (data.commit.title || data.commit.message || "").split("\n")[0] || "Manual deployment",
+        };
+    },
+
+    async getCloneAuth(providerId: string, repo: string): Promise<CloneAuth> {
+        const cleaned = repo.trim().replace(/^\/+|\/+$/g, "");
+        if (!cleaned) throw new BadRequest("Repository path or ID is required");
+
+        const row = await loadGitlabByProviderId(providerId);
+        const token = await getValidGitlabToken(row);
+
+        return {
+            cloneUrl: `${gitlabBase(row)}/${cleaned}.git`,
+            username: "oauth2",
+            token,
+        };
     },
 };
 
