@@ -198,10 +198,10 @@ export abstract class Github {
 
     static async handleWebhook(headers: Headers, rawBody: string) {
         const event = headers.get("x-github-event") || "unknown";
-        const signature = headers.get("x-github-signature-256");
+        const signature = headers.get("x-hub-signature-256");
         const hookTargetId = headers.get("x-github-hook-installation-target-id");
 
-        let payload: { installation?: { id?: number | string }; action?: string };
+        let payload;
         try {
             payload = JSON.parse(rawBody);
         } catch {

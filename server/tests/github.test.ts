@@ -211,7 +211,7 @@ describe("GitHub App integration flow", () => {
             body: webhookPayload,
             headers: {
                 "x-github-event": "installation",
-                "x-github-signature-256": "sha256=bad",
+                "x-hub-signature-256": "sha256=bad",
             },
         });
         expect(badWebhook.status).toBe(401);
@@ -220,7 +220,7 @@ describe("GitHub App integration flow", () => {
             body: webhookPayload,
             headers: {
                 "x-github-event": "installation",
-                "x-github-signature-256": validSig,
+                "x-hub-signature-256": validSig,
             },
         });
         expect(goodWebhook.status).toBe(200);
