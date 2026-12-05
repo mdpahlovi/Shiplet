@@ -120,9 +120,9 @@ export abstract class Github {
                 return settingsRedirect({ error: `GitHub manifest conversion failed (HTTP ${res.status})` });
             }
             converted = (await res.json()) as ManifestConversionResponse;
-        } catch (err) {
-            const msg = err instanceof Error ? err.message : "Could not reach GitHub";
-            return settingsRedirect({ error: msg });
+        } catch (error) {
+            const message = error instanceof Error ? error.message : "Could not reach GitHub";
+            return settingsRedirect({ error: message });
         }
 
         const [createdProvider] = await db

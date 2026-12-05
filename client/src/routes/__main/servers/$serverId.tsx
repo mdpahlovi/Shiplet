@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/layout/page-header'
-import { ServerStatusBadge, ServiceStatusBadge } from '@/components/shared/status-badge'
+import { ServerStatusBadge } from '@/components/shared/status-badge'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { CheckCircle, CloseCircle, CpuBolt, Database, ShieldCheck, Trash } from 'reicon-react'
+import { CheckCircle, CloseCircle, ShieldCheck, Trash } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/servers/$serverId')({
     component: ServerDetailPage,
@@ -156,21 +156,19 @@ function ServerDetailPage() {
                             <CardDescription>CPU and Memory utilization over time</CardDescription>
                         </div>
                         <CardAction>
-                            <div className="bg-muted flex rounded-full p-0.5">
-                                {(['1h', '24h', '7d'] as const).map((r) => (
-                                    <button
-                                        key={r}
-                                        type="button"
-                                        onClick={() => setRange(r)}
-                                        className={cn(
-                                            'rounded-full px-3 py-1 font-mono text-xs font-semibold transition-colors',
-                                            range === r ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground',
-                                        )}
-                                    >
-                                        {r}
-                                    </button>
-                                ))}
-                            </div>
+                            {(['1h', '24h', '7d'] as const).map((r) => (
+                                <button
+                                    key={r}
+                                    type="button"
+                                    onClick={() => setRange(r)}
+                                    className={cn(
+                                        'rounded-full px-3 py-1 font-mono text-xs font-semibold transition-colors',
+                                        range === r ? 'bg-muted text-foreground shadow-xs' : 'text-muted-foreground',
+                                    )}
+                                >
+                                    {r}
+                                </button>
+                            ))}
                         </CardAction>
                     </CardHeader>
                     <CardContent className="gap-4">
@@ -179,7 +177,7 @@ function ServerDetailPage() {
                                 <span className="text-muted-foreground font-medium">CPU %</span>
                                 <span className="tabular-nums">{server.metrics.cpu}% current</span>
                             </div>
-                            <div className="bg-muted/40 flex h-28 items-end gap-1 rounded-xl p-3">
+                            <div className="flex h-28 items-end gap-1">
                                 {sampled.map((pt, idx) => (
                                     <div
                                         key={idx}
@@ -196,7 +194,7 @@ function ServerDetailPage() {
                                 <span className="text-muted-foreground font-medium">Memory %</span>
                                 <span className="tabular-nums">{server.metrics.memory}% current</span>
                             </div>
-                            <div className="bg-muted/40 flex h-28 items-end gap-1 rounded-xl p-3">
+                            <div className="flex h-28 items-end gap-1">
                                 {sampled.map((pt, idx) => (
                                     <div
                                         key={idx}
@@ -215,11 +213,11 @@ function ServerDetailPage() {
                         <CardTitle>Node Diagnostics</CardTitle>
                         <CardDescription>SSH, Docker daemon & Traefik status</CardDescription>
                     </CardHeader>
-                    <CardContent className="gap-2.5">
+                    <CardContent className="gap-2">
                         {(validation?.checks ?? []).map((chk) => (
                             <div
                                 key={chk.name}
-                                className="border-border bg-muted/40 flex items-center justify-between rounded-xl border px-3 py-2 text-xs"
+                                className="bg-muted/50 flex items-center justify-between rounded-xl border px-3 py-2 text-sm"
                             >
                                 <span className="font-medium">{chk.name}</span>
                                 {chk.ok ? (
@@ -236,41 +234,6 @@ function ServerDetailPage() {
                     </CardContent>
                 </Card>
             </div>
-
-            {/* Hosted services on this server */}
-            <Card>
-                <CardHeader>
-                    <CardTitle>Workloads on {server.name}</CardTitle>
-                    <CardDescription>{server.services.length} services scheduled on this node</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {server.services.length === 0 ? (
-                        <p className="text-muted-foreground py-3 text-center text-xs">No services currently deployed to this server.</p>
-                    ) : (
-                        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                            {server.services.map((svc) => (
-                                <Link
-                                    key={svc.id}
-                                    to="/projects/$projectId/services/$serviceId"
-                                    params={{ projectId: svc.projectId, serviceId: svc.id }}
-                                    className="border-border hover:border-primary/40 bg-muted/30 flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors"
-                                >
-                                    <div className="flex min-w-0 items-center gap-2.5">
-                                        <div className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-lg">
-                                            {svc.kind === 'database' ? <Database size={15} /> : <CpuBolt size={15} />}
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="text-foreground truncate text-xs font-semibold">{svc.name}</p>
-                                            <p className="text-muted-foreground truncate font-mono text-[11px]">{svc.appName}</p>
-                                        </div>
-                                    </div>
-                                    <ServiceStatusBadge status={svc.status} />
-                                </Link>
-                            ))}
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
 
             <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 <AlertDialogContent className="bg-card">

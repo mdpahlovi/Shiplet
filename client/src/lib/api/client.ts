@@ -18,12 +18,12 @@ import type {
     MockProject,
     MockService,
     MockServiceKind,
+    MockSshKey,
     NotificationChannel,
     ProjectSummary,
     Server,
     ServiceSummary,
     SourceType,
-    SshKey,
     Template,
 } from './types'
 
@@ -124,8 +124,8 @@ export const api = {
     },
     settings: {
         sshKeys: {
-            list: () => unwrap<SshKey[]>(baseAxios.get('/ssh-keys')),
-            create: (payload: { name: string; publicKey?: string }) => unwrap<SshKey>(baseAxios.post('/ssh-keys', payload)),
+            list: () => unwrap<MockSshKey[]>(baseAxios.get('/ssh-keys')),
+            create: (payload: { name: string; publicKey?: string }) => unwrap<MockSshKey>(baseAxios.post('/ssh-keys', payload)),
             remove: (id: string) => unwrap<null>(baseAxios.delete(`/ssh-keys/${id}`)),
         },
         destinations: {

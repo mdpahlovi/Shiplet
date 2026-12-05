@@ -9,3 +9,4 @@ export * from "./gitlab";
 export * from "./project";
 export * from "./registry";
 export * from "./service";
+export * from "./ssh-key";

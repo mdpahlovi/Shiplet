@@ -222,7 +222,7 @@ export type Template = {
 /* Settings resources                                                  */
 /* ------------------------------------------------------------------ */
 
-export type SshKey = { id: ID; name: string; publicKey: string; fingerprint: string; createdAt: ISODate; lastUsedAt: ISODate | null }
+export type MockSshKey = { id: ID; name: string; publicKey: string; fingerprint: string; createdAt: ISODate; lastUsedAt: ISODate | null }
 
 export type Destination = {
     id: ID

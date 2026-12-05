@@ -180,9 +180,9 @@ export abstract class Gitlab {
                     expiresAt: tokens.expiresAt,
                 })
                 .where(eq(gitlab.id, row.id));
-        } catch (err) {
-            const msg = err instanceof Error ? err.message : "GitLab token exchange failed";
-            return settingsRedirect({ error: msg });
+        } catch (error) {
+            const message = error instanceof Error ? error.message : "GitLab token exchange failed";
+            return settingsRedirect({ error: message });
         }
 
         return settingsRedirect({ connected: "gitlab" });

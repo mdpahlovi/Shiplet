@@ -7,9 +7,9 @@ import type {
     Destination,
     MockProject,
     MockService,
+    MockSshKey,
     NotificationChannel,
     Server,
-    SshKey,
 } from '@/lib/api/types'
 import type { ScriptLine } from './simulate'
 import { buildDeployScript } from './simulate'
@@ -42,7 +42,7 @@ export type DB = {
     deployments: DeploymentRecord[]
     backups: Backup[]
     servers: Server[]
-    sshKeys: SshKey[]
+    sshKeys: MockSshKey[]
     destinations: Destination[]
     notifications: NotificationChannel[]
     activity: ActivityEvent[]

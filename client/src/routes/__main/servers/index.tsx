@@ -14,7 +14,7 @@ import { api } from '@/lib/api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { CheckCircle, CloseCircle, CpuBolt, Plus, ShieldCheck } from 'reicon-react'
+import { CheckCircle, CloseCircle, Plus, ShieldCheck } from 'reicon-react'
 
 export const Route = createFileRoute('/__main/servers/')({
     component: ServersPage,
@@ -130,15 +130,7 @@ function ServersPage() {
                             </CardHeader>
 
                             <CardContent className="gap-4">
-                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                    <Badge variant="outline">{srv.os}</Badge>
-                                    <Badge variant="outline">Docker {srv.dockerVersion}</Badge>
-                                    <Badge variant="secondary">
-                                        <CpuBolt /> {srv.cpuCores} vCPU · {Math.round(srv.memoryMb / 1024)} GB
-                                    </Badge>
-                                </div>
-
-                                <div className="flex flex-col gap-2.5">
+                                <div className="flex flex-col gap-2">
                                     <div className="flex flex-col gap-1">
                                         <div className="flex justify-between text-xs">
                                             <span className="text-muted-foreground">CPU Load</span>

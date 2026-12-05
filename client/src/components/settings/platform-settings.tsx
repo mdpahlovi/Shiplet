@@ -20,9 +20,18 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
-import type { Destination, ErrorResponse, GitProvider, NotificationChannel, NotificationEvent, Registry, RegistryType } from '@/lib/api'
+import type {
+    Destination,
+    ErrorResponse,
+    GitProvider,
+    NotificationChannel,
+    NotificationEvent,
+    Registry,
+    RegistryType,
+    SshKey,
+    SshKeyType,
+} from '@/lib/api'
 import {
     api,
     githubApi,
@@ -32,6 +41,8 @@ import {
     registriesApi,
     REGISTRY_TYPE_LABELS,
     REGISTRY_TYPE_OPTIONS,
+    SSH_KEY_TYPE_OPTIONS,
+    sshKeysApi,
     submitGithubManifestForm,
 } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
@@ -1064,35 +1075,197 @@ export function RegistriesSettings() {
 /* SSH Keys                                                            */
 /* ------------------------------------------------------------------ */
 
+const sshKeyFormSchema = z.object({
+    name: z.string().trim().min(1, 'Key name is required').max(100),
+    description: z.string().trim().max(500),
+    type: z.enum(['ed25519', 'rsa']),
+    publicKey: z.string().trim(),
+    privateKey: z.string().trim(),
+    shared: z.boolean(),
+})
+
+function SshKeyFormDialog({
+    open,
+    onOpenChange,
+    editing,
+}: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    editing: SshKey | null
+}) {
+    const queryClient = useQueryClient()
+    const isEditing = editing !== null
+
+    const saveMutation = useMutation({
+        mutationFn: async (values: z.infer<typeof sshKeyFormSchema>) => {
+            const payload = {
+                name: values.name.trim(),
+                description: values.description.trim() || null,
+                shared: values.shared,
+                ...(values.publicKey.trim() ? { publicKey: values.publicKey.trim() } : {}),
+                ...(values.privateKey.trim() ? { privateKey: values.privateKey.trim() } : {}),
+            }
+
+            if (isEditing) {
+                return sshKeysApi.update(editing.id, payload)
+            } else {
+                return sshKeysApi.create({ ...payload, type: values.type })
+            }
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['ssh-keys'] })
+            onOpenChange(false)
+            toast.add({
+                type: 'success',
+                title: isEditing ? 'SSH key updated' : 'SSH key created',
+            })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: isEditing ? 'Failed to update SSH key' : 'Failed to create SSH key',
+                description: error.message,
+            })
+        },
+    })
+
+    const form = useAppForm({
+        defaultValues: {
+            name: editing?.name ?? '',
+            description: editing?.description ?? '',
+            type: 'ed25519' as SshKeyType,
+            publicKey: '',
+            privateKey: '',
+            shared: editing?.shared ?? false,
+        },
+        validators: {
+            onSubmit: sshKeyFormSchema,
+        },
+        onSubmit: async ({ value }) => {
+            await saveMutation.mutateAsync(value)
+        },
+    })
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{isEditing ? 'Edit SSH Key' : 'Add or Generate SSH Key'}</DialogTitle>
+                    <DialogDescription>
+                        {isEditing
+                            ? 'Update the SSH key metadata, sharing settings, or provide new key material to rotate it.'
+                            : 'Leave key fields blank to auto-generate a keypair, or paste an existing key.'}
+                    </DialogDescription>
+                </DialogHeader>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="flex flex-col gap-4"
+                >
+                    <div className={isEditing ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2'}>
+                        <form.AppField name="name">
+                            {(field) => <field.FormInput label="Key Name" placeholder="hetzner-production" />}
+                        </form.AppField>
+
+                        {!isEditing ? (
+                            <form.AppField name="type">
+                                {(field) => <field.FormSelect label="Generated Key Type" options={SSH_KEY_TYPE_OPTIONS} />}
+                            </form.AppField>
+                        ) : null}
+                    </div>
+
+                    <form.AppField name="description">
+                        {(field) => <field.FormInput label="Description (optional)" placeholder="Production cluster nodes" />}
+                    </form.AppField>
+
+                    <form.AppField name="privateKey">
+                        {(field) => (
+                            <field.FormTextarea
+                                label={isEditing ? 'New Private Key (optional)' : 'Private Key (optional)'}
+                                rows={3}
+                                placeholder={
+                                    isEditing
+                                        ? 'Leave blank to keep existing private key'
+                                        : '-----BEGIN PRIVATE KEY-----\n... (leave blank to auto-generate)'
+                                }
+                                className="font-mono text-xs"
+                            />
+                        )}
+                    </form.AppField>
+
+                    <form.AppField name="publicKey">
+                        {(field) => (
+                            <field.FormTextarea
+                                label={isEditing ? 'New Public Key (optional)' : 'Public Key (optional)'}
+                                rows={3}
+                                placeholder={
+                                    isEditing
+                                        ? 'Leave blank to keep existing public key'
+                                        : 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... (derived or generated automatically)'
+                                }
+                                className="font-mono text-xs"
+                            />
+                        )}
+                    </form.AppField>
+
+                    <form.AppField name="shared">
+                        {(field) => <field.FormCheckbox label="Share this SSH key with all organization members" />}
+                    </form.AppField>
+
+                    <DialogFooter>
+                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <form.AppForm>
+                            <form.FormSubmit label={isEditing ? 'Save Changes' : 'Save Key'} />
+                        </form.AppForm>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
 export function SshKeysSettings() {
     const queryClient = useQueryClient()
-    const [open, setOpen] = useState(false)
-    const [name, setName] = useState('')
-    const [publicKey, setPublicKey] = useState('')
+    const [dialogOpen, setDialogOpen] = useState(false)
+    const [editing, setEditing] = useState<SshKey | null>(null)
+    const [deleting, setDeleting] = useState<SshKey | null>(null)
 
-    const { data: keys = [] } = useQuery({
+    const { data: keyData, isLoading } = useQuery({
         queryKey: ['ssh-keys'],
-        queryFn: () => api.settings.sshKeys.list(),
+        queryFn: sshKeysApi.list,
     })
-
-    const createMutation = useMutation({
-        mutationFn: () => api.settings.sshKeys.create({ name: name.trim(), publicKey: publicKey.trim() || undefined }),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['ssh-keys'] })
-            setOpen(false)
-            setName('')
-            setPublicKey('')
-            toast.add({ type: 'success', title: 'SSH key added' })
-        },
-    })
+    const keys = keyData?.data.data ?? []
 
     const removeMutation = useMutation({
-        mutationFn: (id: string) => api.settings.sshKeys.remove(id),
+        mutationFn: sshKeysApi.remove,
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['ssh-keys'] })
+            setDeleting(null)
             toast.add({ type: 'info', title: 'SSH key deleted' })
         },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Failed to delete SSH key',
+                description: error.message,
+            })
+        },
     })
+
+    function openCreate() {
+        setEditing(null)
+        setDialogOpen(true)
+    }
+
+    function openEdit(key: SshKey) {
+        setEditing(key)
+        setDialogOpen(true)
+    }
 
     return (
         <Card className="[--card-spacing:--spacing(6)]">
@@ -1100,92 +1273,112 @@ export function SshKeysSettings() {
                 <CardTitle>SSH Keys</CardTitle>
                 <CardDescription>Used for authenticating with remote servers and managing cluster nodes.</CardDescription>
                 <CardAction>
-                    <Button size="sm" onClick={() => setOpen(true)}>
+                    <Button size="sm" onClick={openCreate}>
                         <Plus data-icon="inline-start" />
                         Add / Generate Key
                     </Button>
                 </CardAction>
             </CardHeader>
             <CardContent className="gap-4">
-                {keys.map((k) => (
-                    <div
-                        key={k.id}
-                        className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
-                    >
-                        <div className="flex min-w-0 items-center gap-4">
-                            <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
-                                <Key size={16} />
-                            </div>
-                            <div className="flex min-w-0 flex-col gap-1">
-                                <p className="text-foreground text-sm font-semibold">{k.name}</p>
-                                <p className="text-muted-foreground truncate font-mono text-xs">{k.fingerprint}</p>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                            <Button
-                                variant="outline"
-                                size="xs"
-                                onClick={async () => {
-                                    await navigator.clipboard.writeText(k.publicKey)
-                                    toast.add({ type: 'success', title: 'Public key copied' })
-                                }}
-                            >
-                                <Copy data-icon="inline-start" />
-                                Copy Public Key
-                            </Button>
-                            <Button variant="ghost" size="icon-xs" onClick={() => removeMutation.mutate(k.id)}>
-                                <Trash />
-                            </Button>
-                        </div>
+                {isLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                        <Spinner />
                     </div>
-                ))}
+                ) : keys.length === 0 ? (
+                    <Empty className="border">
+                        <EmptyHeader>
+                            <EmptyMedia variant="icon">
+                                <Key />
+                            </EmptyMedia>
+                            <EmptyTitle>No SSH keys configured</EmptyTitle>
+                            <EmptyDescription>
+                                Generate a new Ed25519 or RSA keypair or import an existing SSH key to authenticate with remote servers.
+                            </EmptyDescription>
+                        </EmptyHeader>
+                    </Empty>
+                ) : (
+                    keys.map((k) => (
+                        <div
+                            key={k.id}
+                            className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
+                        >
+                            <div className="flex min-w-0 items-center gap-4">
+                                <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
+                                    <Key size={16} />
+                                </div>
+                                <div className="flex min-w-0 flex-col gap-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <p className="text-foreground text-sm font-semibold">{k.name}</p>
+                                        <Badge variant="outline">{k.hasPrivateKey ? 'Keypair' : 'Public Only'}</Badge>
+                                        {k.shared ? <Badge variant="secondary">Shared</Badge> : null}
+                                    </div>
+                                    <p className="text-muted-foreground truncate text-xs">
+                                        <code className="font-mono">{k.fingerprint}</code>
+                                        {k.description ? <> • {k.description}</> : null}, added {formatRelativeTime(k.createdAt)}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <Button
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={async () => {
+                                        await navigator.clipboard.writeText(k.publicKey)
+                                        toast.add({ type: 'success', title: 'Public key copied' })
+                                    }}
+                                >
+                                    <Copy data-icon="inline-start" />
+                                    Copy Public Key
+                                </Button>
+                                {k.canManage ? (
+                                    <>
+                                        <Button variant="ghost" size="icon-xs" aria-label={`Edit ${k.name}`} onClick={() => openEdit(k)}>
+                                            <Edit2 />
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            aria-label={`Delete ${k.name}`}
+                                            onClick={() => setDeleting(k)}
+                                        >
+                                            <Trash />
+                                        </Button>
+                                    </>
+                                ) : null}
+                            </div>
+                        </div>
+                    ))
+                )}
             </CardContent>
 
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Add or Generate SSH Key</DialogTitle>
-                        <DialogDescription>Leave Public Key blank to auto-generate a new Ed25519 keypair.</DialogDescription>
-                    </DialogHeader>
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault()
-                            createMutation.mutate()
-                        }}
-                        className="flex flex-col gap-4"
-                    >
-                        <Field>
-                            <FieldLabel htmlFor="ssh-name">Key Name</FieldLabel>
-                            <Input
-                                id="ssh-name"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                placeholder="hetzner-production"
-                                required
-                            />
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="ssh-pub">Public Key (optional)</FieldLabel>
-                            <Textarea
-                                id="ssh-pub"
-                                value={publicKey}
-                                onChange={(e) => setPublicKey(e.target.value)}
-                                rows={3}
-                                placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI..."
-                                className="font-mono text-xs"
-                            />
-                        </Field>
-                        <DialogFooter>
-                            <Button type="button" variant="muted" onClick={() => setOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={!name.trim() || createMutation.isPending}>
-                                Save Key
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <SshKeyFormDialog
+                key={editing?.id ?? (dialogOpen ? 'new' : 'closed')}
+                open={dialogOpen}
+                onOpenChange={setDialogOpen}
+                editing={editing}
+            />
+
+            <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+                <AlertDialogContent className="bg-card">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently remove the SSH key <code className="font-mono">{deleting?.fingerprint}</code> from
+                            Shiplet. Servers relying on this key may no longer be accessible.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            disabled={removeMutation.isPending}
+                            onClick={() => deleting && removeMutation.mutate(deleting.id)}
+                        >
+                            {removeMutation.isPending ? 'Deleting...' : 'Delete SSH Key'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </Card>
     )
 }
