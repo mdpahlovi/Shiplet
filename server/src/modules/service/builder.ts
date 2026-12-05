@@ -263,16 +263,13 @@ export abstract class Builder {
         return sections.join("\n\n");
     }
 
-    static async streamLogs(namespace: string, jobName: string, options: { container?: string; tailLines?: number; signal: AbortSignal }) {
+    static async streamLogs(namespace: string, jobName: string, options: { tailLines?: number; signal: AbortSignal }) {
         const pod = await Builder.findJobPod(namespace, jobName);
         const podName = pod?.metadata?.name;
         if (!podName) return null;
 
-        let container = options.container;
-        if (!container) {
-            const initDone = pod.status?.initContainerStatuses?.every((c) => c.state?.terminated?.exitCode === 0) ?? false;
-            container = initDone ? "build" : "git-clone";
-        }
+        const initDone = pod.status?.initContainerStatuses?.every((c) => c.state?.terminated?.exitCode === 0) ?? false;
+        const container = initDone ? "build" : "git-clone";
 
         return streamPodLogs({
             namespace,

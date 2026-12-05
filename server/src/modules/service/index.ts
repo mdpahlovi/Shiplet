@@ -177,6 +177,40 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
             },
         },
     )
+    .get(
+        "/:id/deployments/:deploymentId/logs",
+        async function* (ctx) {
+            const { signal } = ctx.request;
+            const stream = await Service.deploymentLogs(getActor(ctx), ctx.params.id, ctx.params.deploymentId, ctx.query, signal);
+
+            if (signal.aborted) return;
+
+            ctx.set.headers["x-accel-buffering"] = "no";
+
+            if (!stream) {
+                yield sse({ event: "done", data: "" });
+                return;
+            }
+
+            yield sse({ event: "open", data: "" });
+            yield* streamLogChunks(stream, signal);
+
+            if (!signal.aborted) {
+                yield sse({ event: "done", data: "" });
+            }
+        },
+        {
+            auth: true,
+            params: ServiceModel.deploymentParams,
+            query: ServiceModel.deploymentLogsQuery,
+            detail: {
+                tags: ["Service"],
+                summary: "Stream deployment build logs",
+                description:
+                    "Streams live build logs for a running deployment or sends persisted logs for finished deployments over Server-Sent Events (SSE).",
+            },
+        },
+    )
     .get("/:id/resource", (ctx) => Service.getResource(getActor(ctx), ctx.params.id), {
         auth: true,
         params: ServiceModel.params,

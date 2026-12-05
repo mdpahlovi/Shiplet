@@ -1,26 +1,266 @@
+import { LineCountFilter } from '@/components/services/logs/line-count-filter'
+import { StatusLogsFilter } from '@/components/services/logs/status-logs-filter'
+import type { LogType } from '@/components/services/logs/utils'
+import { getLogType, parseLogs } from '@/components/services/logs/utils'
+import { VirtualLogList } from '@/components/services/logs/virtual-log-list'
 import { DeploymentStatusBadge } from '@/components/shared/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
-import { api } from '@/lib/api'
+import type { ErrorResponse, ServiceDeployment } from '@/lib/api'
+import { servicesApi } from '@/lib/api'
 import { formatDuration, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { CloseCircle, Rocket2, TerminalSquare } from 'reicon-react'
-import { LogViewer } from './logs/log-viewer'
+import { Check, Copy, Download, GitBranch, RefreshCw, Rocket, Search, Terminal, XCircle } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
-export function DeploymentsPanel({ serviceId, onDeploy, isDeploying }: { serviceId: string; onDeploy: () => void; isDeploying?: boolean }) {
+function appendLogChunk(previous: string, chunk: string, limit: number) {
+    const updated = previous + chunk
+    const splitLines = updated.split('\n')
+    if (splitLines.length > limit) {
+        return splitLines.slice(-limit).join('\n')
+    }
+    return updated
+}
+
+function BuildLogsViewer({ serviceId, deployment }: { serviceId: string; deployment: ServiceDeployment }) {
+    const isRunning = deployment.status === 'running'
+    const persistedLogs = isRunning ? undefined : deployment.logs
+
+    const [rawLogs, setRawLogs] = useState('')
+    const [lines, setLines] = useState<number>(100)
+    const [search, setSearch] = useState<string>('')
+    const [typeFilter, setTypeFilter] = useState<LogType[]>([])
+    const [isLoading, setIsLoading] = useState(false)
+    const [copied, setCopied] = useState(false)
+    const [reconnectCount, setReconnectCount] = useState(0)
+
+    const prevDeploymentStatusRef = useRef<string | undefined>(deployment.status)
+
+    // Auto-reconnect if the deployment transitions into running while the stream was inactive
+    useEffect(() => {
+        if (prevDeploymentStatusRef.current !== 'running' && isRunning) {
+            setReconnectCount((c) => c + 1)
+        }
+        prevDeploymentStatusRef.current = deployment.status
+    }, [deployment.status, isRunning])
+
+    function handleLinesChange(nextLines: number) {
+        setRawLogs('')
+        setLines(nextLines)
+    }
+
+    function handleReconnect() {
+        setReconnectCount((c) => c + 1)
+    }
+
+    useEffect(() => {
+        let isCurrentConnection = true
+        let noDataTimeout: NodeJS.Timeout | undefined
+
+        setIsLoading(true)
+        setRawLogs(persistedLogs ?? '')
+
+        if (!isRunning) {
+            setIsLoading(false)
+            return
+        }
+
+        const streamUrl = servicesApi.deploymentLogsStreamUrl(serviceId, deployment.id, { tail: lines })
+        const eventSource = new EventSource(streamUrl, { withCredentials: true })
+
+        const clearNoDataTimer = () => {
+            if (noDataTimeout !== undefined) {
+                clearTimeout(noDataTimeout)
+                noDataTimeout = undefined
+            }
+        }
+
+        const handleClose = () => {
+            if (!isCurrentConnection) return
+            eventSource.close()
+            setIsLoading(false)
+            clearNoDataTimer()
+        }
+
+        eventSource.onopen = () => {
+            if (!isCurrentConnection) {
+                eventSource.close()
+                return
+            }
+
+            clearNoDataTimer()
+            noDataTimeout = setTimeout(() => {
+                if (isCurrentConnection) {
+                    setIsLoading(false)
+                }
+            }, 2000)
+        }
+
+        eventSource.onmessage = (e) => {
+            if (!isCurrentConnection) return
+
+            const chunk = typeof e.data === 'string' ? e.data : ''
+            if (chunk) {
+                setRawLogs((prev) => appendLogChunk(prev, chunk, lines))
+            }
+
+            setIsLoading(false)
+            clearNoDataTimer()
+        }
+
+        eventSource.addEventListener('done', handleClose)
+        eventSource.onerror = handleClose
+
+        return () => {
+            isCurrentConnection = false
+            clearNoDataTimer()
+            eventSource.removeEventListener('done', handleClose)
+            eventSource.close()
+        }
+    }, [serviceId, deployment.id, isRunning, persistedLogs, lines, reconnectCount])
+
+    const filteredLogs = useMemo(() => {
+        const parsed = parseLogs(rawLogs)
+        const lowerSearch = search.trim().toLowerCase()
+
+        return parsed.filter((log) => {
+            if (typeFilter.length > 0 && !typeFilter.includes(getLogType(log.message).type)) {
+                return false
+            }
+            if (lowerSearch && !log.message.toLowerCase().includes(lowerSearch)) {
+                return false
+            }
+            return true
+        })
+    }, [rawLogs, typeFilter, search])
+
+    async function handleCopy() {
+        if (filteredLogs.length === 0) return
+        const logs = filteredLogs.map(({ timestamp, message }) => `${timestamp?.toISOString() ?? 'No timestamp'} ${message}`).join('\n')
+
+        await navigator.clipboard.writeText(logs)
+        setCopied(true)
+        toast.add({ type: 'success', title: 'Logs copied to clipboard' })
+        setTimeout(() => setCopied(false), 2000)
+    }
+
+    function handleDownload() {
+        if (filteredLogs.length === 0) return
+        const logs = filteredLogs.map(({ timestamp, message }) => `${timestamp?.toISOString() ?? 'No timestamp'} ${message}`).join('\n')
+
+        const blob = new Blob([logs], { type: 'text/plain;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        const targetName = `build-${deployment.commit.slice(0, 7)}`
+        const isoDate = new Date().toISOString()
+        anchor.href = url
+        anchor.download = `${targetName}-${isoDate.slice(0, 10).replace(/-/g, '')}_${isoDate.slice(11, 19).replace(/:/g, '')}.log.txt`
+        document.body.appendChild(anchor)
+        anchor.click()
+        document.body.removeChild(anchor)
+        URL.revokeObjectURL(url)
+    }
+
+    return (
+        <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-2 sm:items-center">
+                <div className="flex flex-wrap items-center gap-2">
+                    <LineCountFilter value={lines} onValueChange={handleLinesChange} />
+
+                    <StatusLogsFilter value={typeFilter} onValueChange={setTypeFilter} />
+
+                    <div className="relative w-full sm:w-52">
+                        <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2" />
+                        <Input
+                            type="search"
+                            size="sm"
+                            placeholder="Search logs..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className="bg-background pl-9"
+                        />
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    {isRunning && !isLoading ? (
+                        <Button variant="outline" size="sm" onClick={handleReconnect} title="Reconnect log stream">
+                            <RefreshCw data-icon="inline-start" className="size-3.5" />
+                            <span className="hidden lg:inline">Reconnect</span>
+                        </Button>
+                    ) : null}
+
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleCopy()}
+                        disabled={filteredLogs.length === 0}
+                        title="Copy logs to clipboard"
+                    >
+                        {copied ? (
+                            <Check data-icon="inline-start" className="size-3.5" />
+                        ) : (
+                            <Copy data-icon="inline-start" className="size-3.5" />
+                        )}
+                        <span className="hidden lg:inline">{copied ? 'Copied' : 'Copy'}</span>
+                    </Button>
+
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleDownload}
+                        disabled={filteredLogs.length === 0}
+                        title="Download logs as text file"
+                    >
+                        <Download data-icon="inline-start" className="size-3.5" />
+                        <span className="hidden lg:inline">Download</span>
+                    </Button>
+                </div>
+            </div>
+
+            <VirtualLogList logs={filteredLogs} searchTerm={search.trim()} className="h-[50vh] bg-[#fafafa] sm:h-144 dark:bg-[#050506]">
+                {isLoading ? (
+                    <div className="text-muted-foreground flex h-full items-center justify-center gap-2">
+                        <Spinner className="size-5" />
+                        <span className="text-sm">Connecting to build log stream...</span>
+                    </div>
+                ) : isRunning ? (
+                    <div className="text-muted-foreground flex h-full items-center justify-center px-8 text-center text-sm">
+                        No logs found
+                    </div>
+                ) : (
+                    <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-1 px-6 text-center text-sm">
+                        <span>No logs found</span>
+                        <span className="text-muted-foreground/80">
+                            Deployment status is currently <code className="font-mono">{deployment.status}</code>.
+                        </span>
+                    </div>
+                )}
+            </VirtualLogList>
+        </div>
+    )
+}
+
+export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; canManage: boolean }) {
     const queryClient = useQueryClient()
     const [selectedId, setSelectedId] = useState<string | null>(null)
+    const prevStatusRef = useRef<string | undefined>(undefined)
 
-    const { data: deployments = [] } = useQuery({
+    const { data: deploymentsData } = useQuery({
         queryKey: ['service-deployments', serviceId],
-        queryFn: () => api.services.deployments(serviceId),
-        refetchInterval: 1500,
+        queryFn: () => servicesApi.deployments(serviceId),
+        refetchInterval: (query) => {
+            const list = query.state.data?.data.data
+            return list?.some((d) => d.status === 'running') ? 2000 : 5000
+        },
     })
+    const deployments = deploymentsData?.data.data ?? []
 
     useEffect(() => {
         if (!selectedId && deployments.length > 0) {
@@ -28,25 +268,34 @@ export function DeploymentsPanel({ serviceId, onDeploy, isDeploying }: { service
         }
     }, [deployments, selectedId])
 
-    const activeId = selectedId ?? deployments[0]?.id ?? null
+    const activeId = selectedId ?? deployments.at(0)?.id ?? null
 
-    const { data: detail } = useQuery({
-        queryKey: ['deployment', activeId],
-        queryFn: () => api.deployments.get(activeId),
+    const { data: detailData } = useQuery({
+        queryKey: ['service-deployment', serviceId, activeId],
+        queryFn: () => servicesApi.deployment(serviceId, activeId ?? ''),
         enabled: Boolean(activeId),
-        refetchInterval: (query) => {
-            const st = query.state.data?.status
-            return st === 'queued' || st === 'building' ? 800 : false
-        },
+        refetchInterval: (query) => (query.state.data?.data.data.status === 'running' ? 1500 : false),
     })
+    const detail = detailData?.data.data
+
+    useEffect(() => {
+        if (prevStatusRef.current === 'running' && detail?.status && detail.status !== 'running') {
+            void queryClient.invalidateQueries({ queryKey: ['service-deployments', serviceId] })
+            void queryClient.invalidateQueries({ queryKey: ['service-resource', serviceId] })
+        }
+        prevStatusRef.current = detail?.status
+    }, [detail?.status, queryClient, serviceId])
 
     const cancelMutation = useMutation({
-        mutationFn: (id: string) => api.deployments.cancel(id),
+        mutationFn: (deploymentId: string) => servicesApi.cancelDeployment(serviceId, deploymentId),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['service-deployments', serviceId] })
-            await queryClient.invalidateQueries({ queryKey: ['deployment', activeId] })
-            await queryClient.invalidateQueries({ queryKey: ['service', serviceId] })
+            await queryClient.invalidateQueries({ queryKey: ['service-deployment', serviceId, activeId] })
+            await queryClient.invalidateQueries({ queryKey: ['service-resource', serviceId] })
             toast.add({ type: 'info', title: 'Deployment cancelled' })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to cancel deployment', description: error.message })
         },
     })
 
@@ -55,67 +304,55 @@ export function DeploymentsPanel({ serviceId, onDeploy, isDeploying }: { service
             <Card className="lg:col-span-5">
                 <CardHeader>
                     <div>
-                        <CardTitle>Deployment History</CardTitle>
+                        <CardTitle>Deployments</CardTitle>
                         <CardDescription>{deployments.length} total builds</CardDescription>
                     </div>
-                    <CardAction>
-                        <Button size="xs" onClick={onDeploy} disabled={isDeploying}>
-                            <Rocket2 data-icon="inline-start" />
-                            Deploy Now
-                        </Button>
-                    </CardAction>
                 </CardHeader>
 
-                <CardContent className="max-h-112 overflow-y-auto">
+                <CardContent className="max-h-128 overflow-y-auto">
                     {deployments.length === 0 ? (
                         <Empty>
                             <EmptyHeader>
                                 <EmptyMedia variant="icon">
-                                    <Rocket2 />
+                                    <Rocket />
                                 </EmptyMedia>
                                 <EmptyTitle>No deployments yet</EmptyTitle>
-                                <EmptyDescription>Trigger your first deployment to build and start the container.</EmptyDescription>
+                                <EmptyDescription>Trigger your first deployment to build and roll out the application.</EmptyDescription>
                             </EmptyHeader>
-                            <EmptyContent>
-                                <Button size="sm" onClick={onDeploy}>
-                                    <Rocket2 data-icon="inline-start" />
-                                    Trigger First Deploy
-                                </Button>
-                            </EmptyContent>
                         </Empty>
                     ) : (
                         <div className="flex flex-col gap-2">
                             {deployments.map((dep) => {
-                                const isSelected = dep.id === activeId
+                                const selected = dep.id === activeId
                                 return (
                                     <button
                                         key={dep.id}
                                         type="button"
                                         onClick={() => setSelectedId(dep.id)}
                                         className={cn(
-                                            'flex flex-col gap-2 rounded-xl border p-3 text-left transition-colors',
-                                            isSelected ? 'border-primary bg-primary/5' : 'border-border bg-muted/30 hover:bg-muted/60',
+                                            'flex flex-col gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors',
+                                            selected
+                                                ? 'border-primary bg-primary/5 ring-primary/30 ring-1'
+                                                : 'border-border bg-card hover:bg-muted/50',
                                         )}
                                     >
                                         <div className="flex items-start justify-between gap-2">
-                                            <div className="min-w-0">
-                                                <p className="text-foreground truncate text-xs font-semibold">{dep.title}</p>
-                                                <p className="text-muted-foreground text-[11px]">
+                                            <div className="flex min-w-0 flex-col">
+                                                <span className="truncate text-sm font-medium">{dep.title}</span>
+                                                <span className="text-muted-foreground text-xs">
                                                     {formatRelativeTime(dep.createdAt)} · {formatDuration(dep.startedAt, dep.finishedAt)}
-                                                </p>
+                                                </span>
                                             </div>
                                             <DeploymentStatusBadge status={dep.status} />
                                         </div>
 
                                         <div className="flex flex-wrap items-center gap-1.5">
-                                            {dep.commit ? (
-                                                <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-[11px]">
-                                                    {dep.commit.sha.slice(0, 7)}
-                                                </code>
-                                            ) : null}
-                                            <Badge variant="outline" className="capitalize">
-                                                {dep.trigger}
+                                            <Badge variant="secondary">{dep.commit.slice(0, 7)}</Badge>
+                                            <Badge variant="outline">
+                                                <GitBranch className="size-3" />
+                                                {dep.branch}
                                             </Badge>
+                                            <Badge variant="outline">{dep.trigger}</Badge>
                                         </div>
                                     </button>
                                 )
@@ -125,31 +362,33 @@ export function DeploymentsPanel({ serviceId, onDeploy, isDeploying }: { service
                 </CardContent>
             </Card>
 
-            <div className="flex flex-col gap-3 lg:col-span-7">
+            <div className="flex flex-col gap-4 lg:col-span-7">
                 {detail ? (
                     <>
                         <Card size="sm">
                             <CardHeader>
-                                <div className="flex items-center gap-2.5">
-                                    <TerminalSquare size={18} className="text-primary" />
-                                    <div>
-                                        <CardTitle className="text-sm font-semibold">{detail.title}</CardTitle>
-                                        <CardDescription className="text-xs tabular-nums">
-                                            ID: <code>{detail.id}</code>, Duration: {formatDuration(detail.startedAt, detail.finishedAt)}
-                                        </CardDescription>
-                                    </div>
-                                </div>
+                                <CardTitle>{detail.title}</CardTitle>
+                                <CardDescription>
+                                    Commit <code className="font-mono">{detail.commit.slice(0, 7)}</code> · {detail.branch} ·{' '}
+                                    {formatDuration(detail.startedAt, detail.finishedAt)}
+                                    {detail.jobName ? (
+                                        <>
+                                            {' '}
+                                            · Job <code className="font-mono">{detail.jobName}</code>
+                                        </>
+                                    ) : null}
+                                </CardDescription>
                                 <CardAction>
                                     <div className="flex items-center gap-2">
                                         <DeploymentStatusBadge status={detail.status} />
-                                        {detail.status === 'queued' || detail.status === 'building' ? (
+                                        {detail.status === 'running' && canManage ? (
                                             <Button
                                                 variant="destructive"
                                                 size="xs"
                                                 onClick={() => cancelMutation.mutate(detail.id)}
                                                 disabled={cancelMutation.isPending}
                                             >
-                                                <CloseCircle data-icon="inline-start" />
+                                                <XCircle data-icon="inline-start" />
                                                 Cancel
                                             </Button>
                                         ) : null}
@@ -158,15 +397,22 @@ export function DeploymentsPanel({ serviceId, onDeploy, isDeploying }: { service
                             </CardHeader>
                         </Card>
 
-                        <LogViewer
-                            title={`Build Output — ${detail.id}`}
-                            lines={detail.logs}
-                            isStreaming={detail.status === 'queued' || detail.status === 'building'}
-                            emptyMessage="Waiting for build output..."
-                        />
+                        <BuildLogsViewer serviceId={serviceId} deployment={detail} />
                     </>
                 ) : (
-                    <LogViewer title="Build Output" lines={[]} emptyMessage="Select a deployment to inspect its build logs." />
+                    <Card>
+                        <CardContent>
+                            <Empty>
+                                <EmptyHeader>
+                                    <EmptyMedia variant="icon">
+                                        <Terminal />
+                                    </EmptyMedia>
+                                    <EmptyTitle>No deployment selected</EmptyTitle>
+                                    <EmptyDescription>Select a deployment from the history to inspect its build output.</EmptyDescription>
+                                </EmptyHeader>
+                            </Empty>
+                        </CardContent>
+                    </Card>
                 )}
             </div>
         </div>

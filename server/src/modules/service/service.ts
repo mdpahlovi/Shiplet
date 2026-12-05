@@ -374,6 +374,42 @@ export abstract class Service {
         };
     }
 
+    static async deploymentLogs(
+        actor: Actor,
+        id: string,
+        deploymentId: string,
+        query: ServiceModel["deploymentLogsQuery"],
+        signal: AbortSignal,
+    ) {
+        const existing = await Service.find(actor, id);
+        if (existing.kind !== "application") throw new BadRequest("Service is not an application");
+
+        const [row] = await db
+            .select({ deployment })
+            .from(deployment)
+            .innerJoin(application, eq(deployment.applicationId, application.id))
+            .where(and(eq(deployment.id, deploymentId), eq(application.serviceId, id)))
+            .limit(1);
+        if (!row) throw new NotFound("Deployment not found");
+
+        if (row.deployment.status !== "running" || !row.deployment.jobName) {
+            const logs = row.deployment.logs;
+            if (!logs) return null;
+
+            return new ReadableStream<Uint8Array>({
+                start(controller) {
+                    controller.enqueue(new TextEncoder().encode(logs));
+                    controller.close();
+                },
+            });
+        } else {
+            return Builder.streamLogs(existing.namespace, row.deployment.jobName, {
+                tailLines: query.tail,
+                signal,
+            });
+        }
+    }
+
     static async createDatabase(actor: Actor, body: ServiceModel["databaseBody"]) {
         const project = await assertProjectExists(actor, body.projectId);
 

@@ -121,6 +121,9 @@ export const ServiceModel = {
         tail: t.Optional(t.Numeric({ minimum: 1, maximum: 10000, default: 100 })),
         sinceSeconds: t.Optional(t.Numeric({ minimum: 1 })),
     }),
+    deploymentLogsQuery: t.Object({
+        tail: t.Optional(t.Numeric({ minimum: 1, maximum: 10000, default: 100 })),
+    }),
     applicationBody: t.Object({
         projectId: t.String({ minLength: 1 }),
         name,

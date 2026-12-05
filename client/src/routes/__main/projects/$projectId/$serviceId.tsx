@@ -1,10 +1,17 @@
 import { PageHeader } from '@/components/layout/page-header'
+import { ApplicationView } from '@/components/services/application-view'
 import { DatabaseView } from '@/components/services/database-view'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { toast } from '@/components/ui/toast'
+import type { ErrorResponse } from '@/lib/api'
 import { projectsApi, servicesApi } from '@/lib/api'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { Rocket } from 'lucide-react'
+import { useState } from 'react'
 
 export const Route = createFileRoute('/__main/projects/$projectId/$serviceId')({
     component: ServiceDetailPage,
@@ -13,6 +20,8 @@ export const Route = createFileRoute('/__main/projects/$projectId/$serviceId')({
 function ServiceDetailPage() {
     const { projectId, serviceId } = Route.useParams()
     const navigate = useNavigate()
+    const queryClient = useQueryClient()
+    const [appTab, setAppTab] = useState('general')
 
     const { data: projectData } = useQuery({
         queryKey: ['project', projectId],
@@ -25,6 +34,27 @@ function ServiceDetailPage() {
         queryFn: () => servicesApi.get(serviceId),
     })
     const service = serviceData?.data.data
+
+    const deployMutation = useMutation({
+        mutationFn: () => servicesApi.deploy(serviceId),
+        onSuccess: async (res) => {
+            await queryClient.invalidateQueries({ queryKey: ['service-deployments', serviceId] })
+            await queryClient.invalidateQueries({ queryKey: ['service-resource', serviceId] })
+            setAppTab('deployments')
+            toast.add({
+                type: 'success',
+                title: 'Deployment started',
+                description: res.data.message,
+            })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Failed to trigger deployment',
+                description: error.message,
+            })
+        },
+    })
 
     if (isLoading || !service) {
         return (
@@ -64,9 +94,27 @@ function ServiceDetailPage() {
                 </BreadcrumbList>
             </Breadcrumb>
 
-            <PageHeader title={service.name} subtitle={service.description || `Manage this ${service.kind} service.`} />
+            <PageHeader
+                title={service.name}
+                subtitle={service.description || `Manage this ${service.kind} service.`}
+                actions={
+                    service.kind === 'application' && service.canManage ? (
+                        <Button onClick={() => deployMutation.mutate()} disabled={deployMutation.isPending}>
+                            {deployMutation.isPending ? <Spinner data-icon="inline-start" /> : <Rocket data-icon="inline-start" />}
+                            {deployMutation.isPending ? 'Deploying...' : 'Deploy'}
+                        </Button>
+                    ) : null
+                }
+            />
 
-            {service.kind === 'database' ? (
+            {service.kind === 'application' ? (
+                <ApplicationView
+                    service={service}
+                    onDeleted={() => void navigate({ to: '/projects/$projectId', params: { projectId } })}
+                    tab={appTab}
+                    onTabChange={setAppTab}
+                />
+            ) : service.kind === 'database' ? (
                 <DatabaseView service={service} onDeleted={() => void navigate({ to: '/projects/$projectId', params: { projectId } })} />
             ) : null}
         </>

@@ -39,6 +39,42 @@ export type ServiceLogsParams = {
     sinceSeconds?: number
 }
 
+export type DeploymentLogsParams = {
+    tail?: number
+}
+
+export type ApplicationConfig = {
+    id: string
+    serviceId: string
+    gitProviderId: string
+    registryId: string
+    repository: string
+    branch: string
+    buildPath: string
+    buildTool: ServiceBuildTool
+    dockerfilePath: string
+    port: number
+    autoDeploy: boolean
+    createdAt: string
+    updatedAt: string
+}
+
+export type ServiceDeployment = {
+    id: string
+    applicationId: string
+    title: string
+    repository: string
+    branch: string
+    commit: string
+    jobName: string | null
+    logs: string | null
+    status: ServiceDeploymentStatus
+    trigger: ServiceDeploymentTrigger
+    startedAt: string
+    finishedAt: string | null
+    createdAt: string
+}
+
 export type CreateApplicationPayload = {
     projectId: string
     name: string
@@ -127,6 +163,21 @@ export type ServiceResource = {
 export const servicesApi = {
     list: (params: ServiceListParams) => axios.get<AxiosResponse<Service[], 'meta'>>('/services', { params }),
     get: (id: string) => axios.get<AxiosResponse<Service>>(`/services/${id}`),
+    getApplication: (id: string) => axios.get<AxiosResponse<ApplicationConfig>>(`/services/${id}/application`),
+    updateApplication: (id: string, payload: UpdateApplicationPayload) =>
+        axios.put<AxiosResponse<ApplicationConfig>>(`/services/${id}/application`, payload),
+    deploy: (id: string) => axios.post<AxiosResponse<ServiceDeployment>>(`/services/${id}/deploy`),
+    deployments: (id: string) => axios.get<AxiosResponse<ServiceDeployment[]>>(`/services/${id}/deployments`),
+    deployment: (id: string, deploymentId: string) =>
+        axios.get<AxiosResponse<ServiceDeployment>>(`/services/${id}/deployments/${deploymentId}`),
+    cancelDeployment: (id: string, deploymentId: string) =>
+        axios.post<AxiosResponse<ServiceDeployment>>(`/services/${id}/deployments/${deploymentId}/cancel`),
+    deploymentLogsStreamUrl: (id: string, deploymentId: string, params?: DeploymentLogsParams) => {
+        const searchParams = new URLSearchParams()
+        if (params?.tail !== undefined) searchParams.set('tail', String(params.tail))
+        const qs = searchParams.toString()
+        return `${apiPrefix}/services/${encodeURIComponent(id)}/deployments/${encodeURIComponent(deploymentId)}/logs${qs ? `?${qs}` : ''}`
+    },
     connection: (id: string) => axios.get<AxiosResponse<DatabaseConnection>>(`/services/${id}/connection`),
     resource: (id: string) => axios.get<AxiosResponse<ServiceResource>>(`/services/${id}/resource`),
     logsStreamUrl: (id: string, params: ServiceLogsParams) => {

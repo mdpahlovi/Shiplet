@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge'
+import type { ServiceDeploymentStatus } from '@/lib/api/service'
 import type { DeploymentStatus, ServerStatus, ServiceStatus } from '@/lib/api/types'
 import { cn } from '@/lib/utils'
 
@@ -24,17 +25,20 @@ export function ServiceStatusBadge({ status, className }: { status: ServiceStatu
 }
 
 const DEPLOYMENT_STATUS_CONFIG: Record<
-    DeploymentStatus,
+    DeploymentStatus | ServiceDeploymentStatus,
     { label: string; dotClass: string; badgeVariant: 'default' | 'secondary' | 'destructive' | 'outline' }
 > = {
     queued: { label: 'Queued', dotClass: 'bg-muted-foreground animate-pulse', badgeVariant: 'outline' },
     building: { label: 'Building', dotClass: 'bg-primary animate-pulse', badgeVariant: 'default' },
+    running: { label: 'Building', dotClass: 'bg-primary animate-pulse', badgeVariant: 'default' },
     success: { label: 'Ready', dotClass: 'bg-success', badgeVariant: 'secondary' },
+    done: { label: 'Ready', dotClass: 'bg-success', badgeVariant: 'secondary' },
     failed: { label: 'Failed', dotClass: 'bg-destructive', badgeVariant: 'destructive' },
+    error: { label: 'Failed', dotClass: 'bg-destructive', badgeVariant: 'destructive' },
     cancelled: { label: 'Cancelled', dotClass: 'bg-muted-foreground', badgeVariant: 'outline' },
 }
 
-export function DeploymentStatusBadge({ status, className }: { status: DeploymentStatus; className?: string }) {
+export function DeploymentStatusBadge({ status, className }: { status: DeploymentStatus | ServiceDeploymentStatus; className?: string }) {
     const cfg = DEPLOYMENT_STATUS_CONFIG[status]
     return (
         <Badge variant={cfg.badgeVariant} className={cn('gap-1.5', className)}>

@@ -198,7 +198,7 @@ export function DatabaseView({ service, onDeleted }: { service: Service; onDelet
                                             >
                                                 <p className="text-muted-foreground text-xs">{item.label}</p>
                                                 <div className="flex items-center justify-between gap-1">
-                                                    <code className="text-foreground truncate font-mono text-sm font-medium">
+                                                    <code className="truncate font-mono text-sm">
                                                         {item.sensitive && !showPassword ? '••••••••••••••••••••••••' : item.value}
                                                     </code>
                                                     <button
