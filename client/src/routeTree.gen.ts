@@ -18,7 +18,6 @@ import { Route as _authSignupRouteImport } from './routes/__auth/signup'
 import { Route as _authVerificationRouteImport } from './routes/__auth/verification'
 import { Route as _mainIndexRouteImport } from './routes/__main/index'
 import { Route as _mainSettingsRouteImport } from './routes/__main/settings'
-import { Route as _mainTemplatesRouteImport } from './routes/__main/templates'
 import { Route as _mainProjectsIndexRouteImport } from './routes/__main/projects/index'
 import { Route as _mainServersIndexRouteImport } from './routes/__main/servers/index'
 import { Route as _mainServersServerIdRouteImport } from './routes/__main/servers/$serverId'
@@ -69,11 +68,6 @@ const _mainSettingsRoute = _mainSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => _mainRouteRoute,
 } as any)
-const _mainTemplatesRoute = _mainTemplatesRouteImport.update({
-  id: '/templates',
-  path: '/templates',
-  getParentRoute: () => _mainRouteRoute,
-} as any)
 const _mainProjectsIndexRoute = _mainProjectsIndexRouteImport.update({
   id: '/projects/',
   path: '/projects/',
@@ -111,7 +105,6 @@ export interface FileRoutesByFullPath {
   '/signup': typeof _authSignupRoute
   '/verification': typeof _authVerificationRoute
   '/settings': typeof _mainSettingsRoute
-  '/templates': typeof _mainTemplatesRoute
   '/servers/$serverId': typeof _mainServersServerIdRoute
   '/projects/': typeof _mainProjectsIndexRoute
   '/servers/': typeof _mainServersIndexRoute
@@ -126,7 +119,6 @@ export interface FileRoutesByTo {
   '/signup': typeof _authSignupRoute
   '/verification': typeof _authVerificationRoute
   '/settings': typeof _mainSettingsRoute
-  '/templates': typeof _mainTemplatesRoute
   '/': typeof _mainIndexRoute
   '/servers/$serverId': typeof _mainServersServerIdRoute
   '/projects': typeof _mainProjectsIndexRoute
@@ -144,7 +136,6 @@ export interface FileRoutesById {
   '/__auth/signup': typeof _authSignupRoute
   '/__auth/verification': typeof _authVerificationRoute
   '/__main/settings': typeof _mainSettingsRoute
-  '/__main/templates': typeof _mainTemplatesRoute
   '/__main/': typeof _mainIndexRoute
   '/__main/servers/$serverId': typeof _mainServersServerIdRoute
   '/__main/projects/': typeof _mainProjectsIndexRoute
@@ -163,7 +154,6 @@ export interface FileRouteTypes {
     | '/signup'
     | '/verification'
     | '/settings'
-    | '/templates'
     | '/servers/$serverId'
     | '/projects/'
     | '/servers/'
@@ -178,7 +168,6 @@ export interface FileRouteTypes {
     | '/signup'
     | '/verification'
     | '/settings'
-    | '/templates'
     | '/'
     | '/servers/$serverId'
     | '/projects'
@@ -195,7 +184,6 @@ export interface FileRouteTypes {
     | '/__auth/signup'
     | '/__auth/verification'
     | '/__main/settings'
-    | '/__main/templates'
     | '/__main/'
     | '/__main/servers/$serverId'
     | '/__main/projects/'
@@ -279,13 +267,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainSettingsRouteImport
       parentRoute: typeof _mainRouteRoute
     }
-    '/__main/templates': {
-      id: '/__main/templates'
-      path: '/templates'
-      fullPath: '/templates'
-      preLoaderRoute: typeof _mainTemplatesRouteImport
-      parentRoute: typeof _mainRouteRoute
-    }
     '/__main/projects/': {
       id: '/__main/projects/'
       path: '/projects'
@@ -326,7 +307,6 @@ declare module '@tanstack/react-router' {
 
 interface _mainRouteRouteChildren {
   _mainSettingsRoute: typeof _mainSettingsRoute
-  _mainTemplatesRoute: typeof _mainTemplatesRoute
   _mainIndexRoute: typeof _mainIndexRoute
   _mainServersServerIdRoute: typeof _mainServersServerIdRoute
   _mainProjectsIndexRoute: typeof _mainProjectsIndexRoute
@@ -337,7 +317,6 @@ interface _mainRouteRouteChildren {
 
 const _mainRouteRouteChildren: _mainRouteRouteChildren = {
   _mainSettingsRoute: _mainSettingsRoute,
-  _mainTemplatesRoute: _mainTemplatesRoute,
   _mainIndexRoute: _mainIndexRoute,
   _mainServersServerIdRoute: _mainServersServerIdRoute,
   _mainProjectsIndexRoute: _mainProjectsIndexRoute,

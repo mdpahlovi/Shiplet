@@ -9,20 +9,10 @@ export const MODULES = {
         title: 'Projects',
         description: 'Group applications and databases.',
     },
-    deployments: {
-        path: '/deployments',
-        title: 'Deployments',
-        description: 'Real-time deployment logs across all services.',
-    },
     servers: {
         path: '/servers',
         title: 'Servers',
         description: 'Manage local and remote nodes and monitor resources.',
-    },
-    templates: {
-        path: '/templates',
-        title: 'Templates',
-        description: 'One-click open-source applications and stacks.',
     },
     settings: {
         path: '/settings',
