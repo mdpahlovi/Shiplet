@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
 import { organization, user } from "./auth";
+import { server } from "./server";
 
 export const sshKey = pgTable(
     "ssh_key",
@@ -31,7 +32,7 @@ export const sshKey = pgTable(
     (table) => [index("ssh_key_organizationId_idx").on(table.organizationId)],
 );
 
-export const sshKeyRelations = relations(sshKey, ({ one }) => ({
+export const sshKeyRelations = relations(sshKey, ({ one, many }) => ({
     organization: one(organization, {
         fields: [sshKey.organizationId],
         references: [organization.id],
@@ -40,4 +41,5 @@ export const sshKeyRelations = relations(sshKey, ({ one }) => ({
         fields: [sshKey.userId],
         references: [user.id],
     }),
+    servers: many(server),
 }));

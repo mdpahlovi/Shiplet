@@ -1,0 +1,83 @@
+import { Elysia, t } from "elysia";
+import { getActor } from "../../lib/access";
+import { auth } from "../auth";
+import { ServerModel } from "./model";
+import { Server } from "./service";
+
+const errorResponse = t.Object({ code: t.String(), message: t.String() });
+
+export const server = new Elysia({ name: "server", prefix: "api/servers" })
+    .use(auth)
+    .get("/", (ctx) => Server.list(getActor(ctx)), {
+        auth: true,
+        response: { 200: ServerModel.listResponse },
+        detail: {
+            tags: ["Servers"],
+            summary: "List VPS servers",
+            description: "Lists servers in the active organization that are shared or owned by the current user.",
+        },
+    })
+    .post("/", (ctx) => Server.create(getActor(ctx), ctx.body), {
+        auth: true,
+        body: ServerModel.createBody,
+        response: { 200: ServerModel.serverResponse, 400: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Servers"],
+            summary: "Add a VPS server",
+            description: "Creates a server record configured to connect over SSH using a saved SSH key or a password.",
+        },
+    })
+    .post("/test", (ctx) => Server.test(getActor(ctx), ctx.body), {
+        auth: true,
+        body: ServerModel.testBody,
+        response: { 200: ServerModel.testResponse, 400: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Servers"],
+            summary: "Test unsaved server SSH connection",
+            description: "Verifies SSH connectivity and authentication before saving the server.",
+        },
+    })
+    .get("/:id", (ctx) => Server.get(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServerModel.params,
+        response: { 200: ServerModel.serverResponse, 404: errorResponse },
+        detail: { tags: ["Servers"], summary: "Get a VPS server" },
+    })
+    .put("/:id", (ctx) => Server.update(getActor(ctx), ctx.params.id, ctx.body), {
+        auth: true,
+        params: ServerModel.params,
+        body: ServerModel.updateBody,
+        response: { 200: ServerModel.serverResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Servers"],
+            summary: "Update a VPS server",
+            description: "Updates server connection settings. Omit the password (or send an empty string) to keep the stored one.",
+        },
+    })
+    .delete("/:id", (ctx) => Server.remove(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServerModel.params,
+        response: { 200: ServerModel.deleteResponse, 403: errorResponse, 404: errorResponse },
+        detail: { tags: ["Servers"], summary: "Delete a VPS server" },
+    })
+    .post("/:id/test", (ctx) => Server.testSaved(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServerModel.params,
+        response: { 200: ServerModel.testResponse, 400: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Servers"],
+            summary: "Test saved server SSH connection",
+            description: "Connects to the saved VPS server over SSH to verify connectivity.",
+        },
+    })
+    .post("/:id/exec", (ctx) => Server.exec(getActor(ctx), ctx.params.id, ctx.body), {
+        auth: true,
+        params: ServerModel.params,
+        body: ServerModel.execBody,
+        response: { 200: ServerModel.execResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Servers"],
+            summary: "Execute a command on a VPS server",
+            description: "Runs a shell command on the VPS server over SSH and returns stdout, stderr, and exit code.",
+        },
+    });
