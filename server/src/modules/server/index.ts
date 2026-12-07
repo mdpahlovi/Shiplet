@@ -8,13 +8,14 @@ const errorResponse = t.Object({ code: t.String(), message: t.String() });
 
 export const server = new Elysia({ name: "server", prefix: "api/servers" })
     .use(auth)
-    .get("/", (ctx) => Server.list(getActor(ctx)), {
+    .get("/", (ctx) => Server.list(getActor(ctx), ctx.query), {
         auth: true,
+        query: ServerModel.listQuery,
         response: { 200: ServerModel.listResponse },
         detail: {
             tags: ["Servers"],
-            summary: "List VPS servers",
-            description: "Lists servers in the active organization that are shared or owned by the current user.",
+            summary: "List servers",
+            description: "Lists servers in the active organization that are shared or owned by the current user, with search and pagination.",
         },
     })
     .post("/", (ctx) => Server.create(getActor(ctx), ctx.body), {
@@ -23,7 +24,7 @@ export const server = new Elysia({ name: "server", prefix: "api/servers" })
         response: { 200: ServerModel.serverResponse, 400: errorResponse, 404: errorResponse },
         detail: {
             tags: ["Servers"],
-            summary: "Add a VPS server",
+            summary: "Add a server",
             description: "Creates a server record configured to connect over SSH using a saved SSH key or a password.",
         },
     })
@@ -41,7 +42,7 @@ export const server = new Elysia({ name: "server", prefix: "api/servers" })
         auth: true,
         params: ServerModel.params,
         response: { 200: ServerModel.serverResponse, 404: errorResponse },
-        detail: { tags: ["Servers"], summary: "Get a VPS server" },
+        detail: { tags: ["Servers"], summary: "Get a server" },
     })
     .put("/:id", (ctx) => Server.update(getActor(ctx), ctx.params.id, ctx.body), {
         auth: true,
@@ -50,7 +51,7 @@ export const server = new Elysia({ name: "server", prefix: "api/servers" })
         response: { 200: ServerModel.serverResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
         detail: {
             tags: ["Servers"],
-            summary: "Update a VPS server",
+            summary: "Update a server",
             description: "Updates server connection settings. Omit the password (or send an empty string) to keep the stored one.",
         },
     })
@@ -58,7 +59,7 @@ export const server = new Elysia({ name: "server", prefix: "api/servers" })
         auth: true,
         params: ServerModel.params,
         response: { 200: ServerModel.deleteResponse, 403: errorResponse, 404: errorResponse },
-        detail: { tags: ["Servers"], summary: "Delete a VPS server" },
+        detail: { tags: ["Servers"], summary: "Delete a server" },
     })
     .post("/:id/test", (ctx) => Server.testSaved(getActor(ctx), ctx.params.id), {
         auth: true,
@@ -67,7 +68,7 @@ export const server = new Elysia({ name: "server", prefix: "api/servers" })
         detail: {
             tags: ["Servers"],
             summary: "Test saved server SSH connection",
-            description: "Connects to the saved VPS server over SSH to verify connectivity.",
+            description: "Connects to the saved server over SSH to verify connectivity.",
         },
     })
     .post("/:id/exec", (ctx) => Server.exec(getActor(ctx), ctx.params.id, ctx.body), {
@@ -77,8 +78,8 @@ export const server = new Elysia({ name: "server", prefix: "api/servers" })
         response: { 200: ServerModel.execResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
         detail: {
             tags: ["Servers"],
-            summary: "Execute a command on a VPS server",
-            description: "Runs a shell command on the VPS server over SSH and returns stdout, stderr, and exit code.",
+            summary: "Execute a command on a server",
+            description: "Runs a shell command on the server over SSH and returns stdout, stderr, and exit code.",
         },
     })
     .get(
@@ -113,7 +114,7 @@ export const server = new Elysia({ name: "server", prefix: "api/servers" })
             query: ServerModel.metricsQuery,
             detail: {
                 tags: ["Servers"],
-                summary: "Stream VPS server metrics (SSE)",
+                summary: "Stream server metrics (SSE)",
                 description:
                     "Streams live CPU usage percentage, RAM used/total, root storage used/total, and network input/output rates over Server-Sent Events.",
             },

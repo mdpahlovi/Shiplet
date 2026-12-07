@@ -171,7 +171,7 @@ export type Backup = {
 
 export type ServerStatus = 'online' | 'offline' | 'provisioning'
 
-export type ServerMetrics = {
+export type MockServerMetrics = {
     cpu: number // percent
     memory: number // percent
     disk: number // percent
@@ -179,7 +179,7 @@ export type ServerMetrics = {
     networkOut: number // KB/s
 }
 
-export type Server = {
+export type MockServer = {
     id: ID
     name: string
     description: string
@@ -194,11 +194,11 @@ export type Server = {
     cpuCores: number
     memoryMb: number
     diskGb: number
-    metrics: ServerMetrics
+    metrics: MockServerMetrics
     createdAt: ISODate
 }
 
-export type MetricPoint = ServerMetrics & { ts: ISODate }
+export type MetricPoint = MockServerMetrics & { ts: ISODate }
 
 /* ------------------------------------------------------------------ */
 /* Templates                                                           */
@@ -270,6 +270,6 @@ export type DashboardOverview = {
     successRate: number
     deploymentsByDay: { date: string; success: number; failed: number }[]
     recentDeployments: Deployment[]
-    servers: Server[]
+    servers: MockServer[]
     activity: ActivityEvent[]
 }

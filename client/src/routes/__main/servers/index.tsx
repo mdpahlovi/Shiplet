@@ -1,322 +1,714 @@
+import { useAppForm } from '@/components/form/form-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { ServerStatusBadge } from '@/components/shared/status-badge'
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Progress } from '@/components/ui/progress'
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
-import { api } from '@/lib/api'
+import type { ErrorResponse, Server, ServerAuthType, ServerMetrics, ServerTestResult, SshKey } from '@/lib/api'
+import { SERVER_AUTH_TYPE_OPTIONS, serversApi, sshKeysApi } from '@/lib/api'
+import { formatBytes } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
-import { CheckCircle, CloseCircle, Plus, ShieldCheck } from 'reicon-react'
+import { useEffect, useMemo, useState } from 'react'
+import { CheckCircle, CloseCircle, Edit2, Plus, Server as ServerIcon, ShieldCheck, Trash } from 'reicon-react'
+import { z } from 'zod'
 
 export const Route = createFileRoute('/__main/servers/')({
     component: ServersPage,
 })
 
-function ServersPage() {
+const emptyToUndefined = (value: string) => value.trim() || undefined
+
+const portSchema = z
+    .string()
+    .trim()
+    .refine((value) => {
+        if (!value) return true
+        const num = Number(value)
+        return Number.isInteger(num) && num >= 1 && num <= 65535
+    }, 'Port must be between 1 and 65535')
+
+function buildServerFormSchema(editing: Server | null) {
+    return z
+        .object({
+            name: z.string().trim().min(1, 'Server name is required').max(100),
+            host: z.string().trim().min(1, 'Host or IP address is required').max(255),
+            port: portSchema,
+            username: z.string().trim().min(1, 'SSH username is required').max(100),
+            authType: z.enum(['ssh_key', 'password']),
+            sshKeyId: z.string(),
+            password: z.string(),
+            description: z.string().trim().max(500),
+            shared: z.boolean(),
+        })
+        .superRefine((values, ctx) => {
+            if (values.authType === 'ssh_key' && !values.sshKeyId.trim()) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['sshKeyId'],
+                    message: 'Select an SSH key',
+                })
+            }
+            const needsPassword = values.authType === 'password' && (!editing || !editing.hasPassword)
+            if (needsPassword && !values.password) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['password'],
+                    message: 'Password is required',
+                })
+            }
+        })
+}
+
+type ServerDiagnostics = {
+    server: string
+    result: ServerTestResult | null
+    error?: string
+}
+
+function ServerFormDialog({
+    open,
+    onOpenChange,
+    editing,
+    sshKeys,
+}: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    editing: Server | null
+    sshKeys: SshKey[]
+}) {
     const queryClient = useQueryClient()
-    const [addOpen, setAddOpen] = useState(false)
-    const [diagnostics, setDiagnostics] = useState<{
-        serverName: string
-        ok: boolean
-        checks: { name: string; ok: boolean; detail?: string }[]
-    } | null>(null)
+    const usableKeys = useMemo(() => sshKeys.filter((k) => k.hasPrivateKey), [sshKeys])
+    const schema = useMemo(() => buildServerFormSchema(editing), [editing])
 
-    const [name, setName] = useState('')
-    const [ip, setIp] = useState('')
-    const [port, setPort] = useState('22')
-    const [username, setUsername] = useState('root')
-    const [sshKeyId, setSshKeyId] = useState('key_deploy')
-    const [description, setDescription] = useState('')
+    const saveMutation = useMutation({
+        mutationFn: async (values: z.output<typeof schema>) => {
+            const port = values.port.trim() ? Number(values.port.trim()) : 22
+            const payload = {
+                name: values.name.trim(),
+                host: values.host.trim(),
+                port,
+                username: values.username.trim() || 'root',
+                authType: values.authType,
+                sshKeyId: values.authType === 'ssh_key' ? values.sshKeyId.trim() : null,
+                password: values.authType === 'password' ? values.password || undefined : undefined,
+                description: emptyToUndefined(values.description) ?? null,
+                shared: values.shared,
+            }
 
-    const { data: servers, isLoading } = useQuery({
-        queryKey: ['servers'],
-        queryFn: () => api.servers.list(),
-        refetchInterval: 3000,
-    })
-
-    const { data: sshKeys = [] } = useQuery({
-        queryKey: ['ssh-keys'],
-        queryFn: () => api.settings.sshKeys.list(),
-    })
-
-    const createMutation = useMutation({
-        mutationFn: () =>
-            api.servers.create({
-                name: name.trim(),
-                ip: ip.trim(),
-                port: Number(port) || 22,
-                username: username.trim() || 'root',
-                sshKeyId: sshKeyId || null,
-                description: description.trim(),
-            }),
-        onSuccess: async (srv) => {
+            if (editing) {
+                return serversApi.update(editing.id, payload)
+            } else {
+                return serversApi.create(payload)
+            }
+        },
+        onSuccess: async (response) => {
+            const saved = response.data.data
             await queryClient.invalidateQueries({ queryKey: ['servers'] })
             await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-            setAddOpen(false)
-            setName('')
-            setIp('')
-            setDescription('')
+            onOpenChange(false)
             toast.add({
                 type: 'success',
-                title: 'Server added',
-                description: `Provisioning Docker & Traefik on ${srv.name} (${srv.ip})...`,
+                title: editing ? 'Server updated' : 'Server added',
+                description: `${saved.name} (${saved.username}@${saved.host}:${saved.port})`,
             })
         },
-        onError: (err: { message?: string }) => {
-            toast.add({ type: 'error', title: err.message || 'Failed to add server' })
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: editing ? 'Failed to update server' : 'Failed to add server',
+                description: error.message,
+            })
         },
     })
 
-    const validateMutation = useMutation({
-        mutationFn: async (srv: { id: string; name: string }) => {
-            const res = await api.servers.validate(srv.id)
-            return { serverName: srv.name, ...res }
+    const testMutation = useMutation({
+        mutationFn: async () => {
+            const values = form.state.values
+            const host = values.host.trim()
+            if (!host) throw { status: 400, message: 'Enter a host or IP address first' }
+
+            const port = values.port.trim() ? Number(values.port.trim()) : 22
+            if (!Number.isInteger(port) || port < 1 || port > 65535) {
+                throw { status: 400, message: 'Port must be between 1 and 65535' }
+            }
+
+            if (values.authType === 'ssh_key' && !values.sshKeyId.trim()) {
+                throw { status: 400, message: 'Select an SSH key first' }
+            }
+
+            if (values.authType === 'password' && !values.password) {
+                if (
+                    editing &&
+                    editing.hasPassword &&
+                    editing.host === host &&
+                    editing.port === port &&
+                    editing.username === values.username.trim()
+                ) {
+                    return serversApi.testSaved(editing.id)
+                }
+                throw { status: 400, message: 'Enter a password to test the connection' }
+            }
+
+            return serversApi.test({
+                host,
+                port,
+                username: values.username.trim() || 'root',
+                authType: values.authType,
+                sshKeyId: values.authType === 'ssh_key' ? values.sshKeyId.trim() : null,
+                password: values.authType === 'password' ? values.password : null,
+            })
         },
-        onSuccess: (res) => {
-            setDiagnostics(res)
+        onSuccess: (response) => {
+            const data = response.data.data
+            toast.add({
+                type: 'success',
+                title: data.message,
+                description: [data.os, `${data.latencyMs} ms`].filter(Boolean).join(' • '),
+            })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'SSH connection failed',
+                description: error.message,
+            })
         },
     })
+
+    const form = useAppForm({
+        defaultValues: {
+            name: editing?.name ?? '',
+            host: editing?.host ?? '',
+            port: String(editing?.port ?? 22),
+            username: editing?.username ?? 'root',
+            authType: 'ssh_key' as ServerAuthType,
+            sshKeyId: editing?.sshKeyId ?? '',
+            password: '',
+            description: editing?.description ?? '',
+            shared: editing?.shared ?? false,
+        },
+        validators: { onSubmit: schema },
+        onSubmit: async ({ value }) => {
+            await saveMutation.mutateAsync(schema.parse(value))
+        },
+    })
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>{editing ? 'Edit Server' : 'Add Remote Server'}</DialogTitle>
+                    <DialogDescription>
+                        {editing
+                            ? 'Update SSH connection settings for this server.'
+                            : 'Connect a remote server over SSH using a saved SSH key or password.'}
+                    </DialogDescription>
+                </DialogHeader>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="flex flex-col gap-4 pt-1"
+                >
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <form.AppField name="name">
+                            {(field) => <field.FormInput label="Server Name" placeholder="e.g. hetzner-nbg1" />}
+                        </form.AppField>
+                        <form.AppField name="host">
+                            {(field) => <field.FormInput label="IP Address / Hostname" placeholder="159.69.22.104" />}
+                        </form.AppField>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-3">
+                        <form.AppField name="username">{(field) => <field.FormInput label="SSH User" placeholder="root" />}</form.AppField>
+                        <form.AppField name="port">
+                            {(field) => <field.FormInput label="SSH Port" type="number" placeholder="22" />}
+                        </form.AppField>
+                        <form.AppField name="authType">
+                            {(field) => (
+                                <field.FormSelect label="Authentication" options={SERVER_AUTH_TYPE_OPTIONS} placeholder="Select method" />
+                            )}
+                        </form.AppField>
+                    </div>
+
+                    <form.Subscribe selector={(state) => state.values.authType}>
+                        {(authType) =>
+                            authType === 'ssh_key' ? (
+                                <div className="flex flex-col gap-1.5">
+                                    <form.AppField name="sshKeyId">
+                                        {(field) => (
+                                            <field.FormSelect
+                                                label="SSH Key"
+                                                options={usableKeys.map((k) => ({ label: k.name, value: k.id }))}
+                                                placeholder={usableKeys.length > 0 ? 'Select an SSH key' : 'No keypairs available'}
+                                                disabled={usableKeys.length === 0}
+                                            />
+                                        )}
+                                    </form.AppField>
+                                    {usableKeys.length === 0 ? (
+                                        <p className="text-muted-foreground text-xs">
+                                            No SSH keys with a private key found.{' '}
+                                            <Link
+                                                to="/settings"
+                                                search={{ tab: 'ssh' }}
+                                                onClick={() => onOpenChange(false)}
+                                                className="text-primary underline underline-offset-4"
+                                            >
+                                                Add or generate one in Settings
+                                            </Link>
+                                            .
+                                        </p>
+                                    ) : null}
+                                </div>
+                            ) : (
+                                <form.AppField name="password">
+                                    {(field) => (
+                                        <field.FormInput
+                                            label="SSH Password"
+                                            type="password"
+                                            placeholder={
+                                                editing?.hasPassword ? 'Leave blank to keep stored password' : 'Enter SSH password'
+                                            }
+                                        />
+                                    )}
+                                </form.AppField>
+                            )
+                        }
+                    </form.Subscribe>
+
+                    <form.AppField name="description">
+                        {(field) => <field.FormTextarea label="Description (optional)" placeholder="Short note about this server" />}
+                    </form.AppField>
+
+                    <form.AppField name="shared">{(field) => <field.FormCheckbox label="Share with organization members" />}</form.AppField>
+
+                    <DialogFooter className="sm:justify-between">
+                        <Button type="button" variant="outline" disabled={testMutation.isPending} onClick={() => testMutation.mutate()}>
+                            <ShieldCheck data-icon="inline-start" />
+                            {testMutation.isPending ? 'Testing...' : 'Test Connection'}
+                        </Button>
+                        <div className="flex items-center gap-2">
+                            <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
+                                Cancel
+                            </Button>
+                            <form.AppForm>
+                                <form.FormSubmit label={editing ? 'Save Changes' : 'Add Server'} />
+                            </form.AppForm>
+                        </div>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function ServerCard({
+    server,
+    onEdit,
+    onDelete,
+    onTest,
+    testingId,
+}: {
+    server: Server
+    onEdit: (server: Server) => void
+    onDelete: (server: Server) => void
+    onTest: (server: Server) => void
+    testingId: string | null
+}) {
+    const [metrics, setMetrics] = useState<ServerMetrics | null>(null)
+    const [connectionState, setConnectionState] = useState<'connecting' | 'online' | 'offline'>('connecting')
+    const [reconnectCount, setReconnectCount] = useState(0)
+
+    useEffect(() => {
+        let active = true
+        setConnectionState('connecting')
+
+        const streamUrl = serversApi.metricsStreamUrl(server.id, { interval: 2000 })
+        const eventSource = new EventSource(streamUrl, { withCredentials: true })
+
+        const handleMetrics = (event: MessageEvent<string>) => {
+            if (!active) return
+            try {
+                const parsed = JSON.parse(event.data)
+                setMetrics(parsed)
+                setConnectionState('online')
+            } catch {
+                // ignore malformed frame
+            }
+        }
+
+        const handleError = () => {
+            if (!active) return
+            eventSource.close()
+            setConnectionState('offline')
+        }
+
+        eventSource.addEventListener('metrics', handleMetrics)
+        eventSource.addEventListener('error', handleError)
+        eventSource.onerror = handleError
+
+        return () => {
+            active = false
+            eventSource.removeEventListener('metrics', handleMetrics)
+            eventSource.removeEventListener('error', handleError)
+            eventSource.close()
+        }
+    }, [server.id, server.updatedAt, reconnectCount])
+
+    const cpuPercent = metrics?.cpu.usagePercent ?? 0
+    const memPercent = metrics?.memory.usagePercent ?? 0
+    const storagePercent = metrics?.storage.usagePercent ?? 0
+
+    return (
+        <Card>
+            <CardHeader>
+                <div className="flex min-w-0 items-center gap-2">
+                    <CardTitle>
+                        <Link to="/servers/$serverId" params={{ serverId: server.id }} className="hover:text-primary transition-colors">
+                            {server.name}
+                        </Link>
+                    </CardTitle>
+                    {server.shared ? <Badge variant="secondary">Shared</Badge> : null}
+                </div>
+                <CardDescription>
+                    {server.username}@{server.host}:{server.port}
+                </CardDescription>
+                <CardAction>
+                    {connectionState === 'connecting' ? (
+                        <Badge variant="outline" className="gap-1.5">
+                            <span className="bg-primary size-1.5 animate-pulse rounded-full" />
+                            Connecting
+                        </Badge>
+                    ) : (
+                        <ServerStatusBadge status={connectionState} />
+                    )}
+                </CardAction>
+            </CardHeader>
+
+            <CardContent className="flex-1 gap-4">
+                {server.description ? <p className="text-muted-foreground line-clamp-1 text-xs">{server.description}</p> : null}
+
+                <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-1">
+                        <div className="flex justify-between text-xs">
+                            <span className="text-muted-foreground">CPU Load</span>
+                            <span className="font-medium">{metrics ? `${cpuPercent.toFixed(1)}%` : '—'}</span>
+                        </div>
+                        <Progress value={cpuPercent} />
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                        <div className="flex justify-between gap-2 text-xs">
+                            <span className="text-muted-foreground">RAM Usage</span>
+                            <span className="font-medium">
+                                {metrics
+                                    ? `${formatBytes(metrics.memory.usedBytes)} / ${formatBytes(metrics.memory.totalBytes)} (${memPercent.toFixed(1)}%)`
+                                    : '—'}
+                            </span>
+                        </div>
+                        <Progress value={memPercent} />
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                        <div className="flex justify-between gap-2 text-xs">
+                            <span className="text-muted-foreground">Storage</span>
+                            <span className="font-medium">
+                                {metrics
+                                    ? `${formatBytes(metrics.storage.usedBytes)} / ${formatBytes(metrics.storage.totalBytes)} (${storagePercent.toFixed(1)}%)`
+                                    : '—'}
+                            </span>
+                        </div>
+                        <Progress value={storagePercent} />
+                    </div>
+                </div>
+
+                <div className="bg-muted/50 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs tabular-nums">
+                    <span className="text-muted-foreground">Network I/O</span>
+                    {metrics ? (
+                        <span>
+                            ↓ {formatBytes(metrics.network.rxBytesPerSec)}/s, ↑ {formatBytes(metrics.network.txBytesPerSec)}/s
+                        </span>
+                    ) : connectionState === 'offline' ? (
+                        <button
+                            type="button"
+                            onClick={() => setReconnectCount((c) => c + 1)}
+                            className="text-primary font-medium hover:underline"
+                        >
+                            Reconnect stream
+                        </button>
+                    ) : (
+                        <span className="text-muted-foreground">Waiting for metrics...</span>
+                    )}
+                </div>
+            </CardContent>
+
+            <CardFooter className="justify-between gap-2 border-t">
+                <Button variant="ghost" size="xs" onClick={() => onTest(server)} disabled={testingId === server.id}>
+                    <ShieldCheck data-icon="inline-start" />
+                    {testingId === server.id ? 'Testing...' : 'Test SSH'}
+                </Button>
+                <div className="flex items-center gap-1">
+                    {server.canManage ? (
+                        <>
+                            <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                title="Edit server"
+                                aria-label={`Edit ${server.name}`}
+                                className="text-muted-foreground hover:text-foreground"
+                                onClick={() => onEdit(server)}
+                            >
+                                <Edit2 />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                title="Delete server"
+                                aria-label={`Delete ${server.name}`}
+                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => onDelete(server)}
+                            >
+                                <Trash />
+                            </Button>
+                        </>
+                    ) : null}
+                    <Button
+                        variant="outline"
+                        size="xs"
+                        nativeButton={false}
+                        render={<Link to="/servers/$serverId" params={{ serverId: server.id }} />}
+                    >
+                        Inspect
+                    </Button>
+                </div>
+            </CardFooter>
+        </Card>
+    )
+}
+
+function ServersPage() {
+    const queryClient = useQueryClient()
+    const [search, setSearch] = useState('')
+    const [dialogOpen, setDialogOpen] = useState(false)
+    const [editing, setEditing] = useState<Server | null>(null)
+    const [deleting, setDeleting] = useState<Server | null>(null)
+    const [diagnostics, setDiagnostics] = useState<ServerDiagnostics | null>(null)
+    const [testingId, setTestingId] = useState<string | null>(null)
+
+    const { data: serversData, isLoading } = useQuery({
+        queryKey: ['servers', search],
+        queryFn: () => serversApi.list({ limit: 60, search: search.trim() || undefined }),
+    })
+    const servers = serversData?.data.data ?? []
+    const total = serversData?.data.meta.total ?? 0
+
+    const { data: sshKeysData } = useQuery({
+        queryKey: ['ssh-keys'],
+        queryFn: sshKeysApi.list,
+    })
+    const sshKeys = sshKeysData?.data.data ?? []
+
+    const deleteMutation = useMutation({
+        mutationFn: (id: string) => serversApi.remove(id),
+        onSuccess: async (response) => {
+            await queryClient.invalidateQueries({ queryKey: ['servers'] })
+            await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+            setDeleting(null)
+            toast.add({ type: 'info', title: 'Server deleted', description: response.data.message })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to delete server', description: error.message })
+        },
+    })
+
+    const testMutation = useMutation({
+        mutationFn: async (srv: Server) => {
+            setTestingId(srv.id)
+            try {
+                const res = await serversApi.testSaved(srv.id)
+                return {
+                    server: srv.name,
+                    result: res.data.data,
+                } satisfies ServerDiagnostics
+            } catch (error) {
+                return {
+                    server: srv.name,
+                    result: null,
+                    error: (error as ErrorResponse).message || 'SSH connection failed',
+                } satisfies ServerDiagnostics
+            } finally {
+                setTestingId(null)
+            }
+        },
+        onSuccess: (diag) => {
+            setDiagnostics(diag)
+        },
+    })
+
+    function openCreate() {
+        setEditing(null)
+        setDialogOpen(true)
+    }
+
+    function openEdit(srv: Server) {
+        setEditing(srv)
+        setDialogOpen(true)
+    }
 
     return (
         <div className="flex flex-col gap-4">
             <PageHeader
                 title="Servers"
-                subtitle="Connect remote Linux VPS nodes via SSH to distribute containers across multiple machines."
+                subtitle="Connect remote servers to monitor resources and manage workloads."
                 actions={
-                    <Button onClick={() => setAddOpen(true)}>
+                    <Button onClick={openCreate}>
                         <Plus data-icon="inline-start" />
                         Add Remote Server
                     </Button>
                 }
             />
 
-            {isLoading || !servers ? (
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <SearchInput className="max-w-md flex-1" value={search} onValueChange={setSearch} placeholder="Search servers..." />
+                <p className="text-muted-foreground text-xs">
+                    Showing <span className="text-foreground font-semibold">{servers.length}</span> of {total} servers
+                </p>
+            </div>
+
+            {isLoading ? (
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {Array.from({ length: 3 }).map((_, i) => (
                         <Skeleton key={i} className="h-72 w-full rounded-lg" />
                     ))}
                 </div>
+            ) : servers.length === 0 ? (
+                <Card>
+                    <CardContent>
+                        <Empty>
+                            <EmptyHeader>
+                                <EmptyMedia variant="icon">
+                                    <ServerIcon />
+                                </EmptyMedia>
+                                <EmptyTitle>{search ? 'No matching servers' : 'No servers connected'}</EmptyTitle>
+                                <EmptyDescription>
+                                    {search
+                                        ? 'Try clearing your search filter or add a new remote server.'
+                                        : 'Add your first server over SSH to monitor live CPU, RAM, storage, and network metrics.'}
+                                </EmptyDescription>
+                            </EmptyHeader>
+                            <EmptyContent>
+                                <Button size="sm" onClick={openCreate}>
+                                    <Plus data-icon="inline-start" />
+                                    Add Remote Server
+                                </Button>
+                            </EmptyContent>
+                        </Empty>
+                    </CardContent>
+                </Card>
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {servers.map((srv) => (
-                        <Card key={srv.id}>
-                            <CardHeader>
-                                <div className="flex items-center gap-2">
-                                    <CardTitle className="truncate">
-                                        <Link
-                                            to="/servers/$serverId"
-                                            params={{ serverId: srv.id }}
-                                            className="hover:text-primary transition-colors"
-                                        >
-                                            {srv.name}
-                                        </Link>
-                                    </CardTitle>
-                                    {srv.isLocal ? <Badge variant="outline">Primary</Badge> : null}
-                                </div>
-                                <CardDescription className="truncate font-mono">
-                                    {srv.username}@{srv.ip}:{srv.port}
-                                </CardDescription>
-                                <CardAction>
-                                    <ServerStatusBadge status={srv.status} />
-                                </CardAction>
-                            </CardHeader>
-
-                            <CardContent className="gap-4">
-                                <div className="flex flex-col gap-2">
-                                    <div className="flex flex-col gap-1">
-                                        <div className="flex justify-between text-xs">
-                                            <span className="text-muted-foreground">CPU Load</span>
-                                            <span className="text-foreground font-mono font-semibold">{srv.metrics.cpu}%</span>
-                                        </div>
-                                        <Progress value={srv.metrics.cpu} />
-                                    </div>
-
-                                    <div className="flex flex-col gap-1">
-                                        <div className="flex justify-between text-xs">
-                                            <span className="text-muted-foreground">RAM Usage</span>
-                                            <span className="text-foreground font-mono font-semibold">{srv.metrics.memory}%</span>
-                                        </div>
-                                        <Progress value={srv.metrics.memory} />
-                                    </div>
-
-                                    <div className="flex flex-col gap-1">
-                                        <div className="flex justify-between text-xs">
-                                            <span className="text-muted-foreground">Disk ({srv.diskGb} GB)</span>
-                                            <span className="text-foreground font-mono font-semibold">{srv.metrics.disk}%</span>
-                                        </div>
-                                        <Progress value={srv.metrics.disk} />
-                                    </div>
-                                </div>
-
-                                <div className="bg-muted/50 flex items-center justify-between rounded-xl px-3 py-2 text-xs tabular-nums">
-                                    <span className="text-muted-foreground">Network I/O</span>
-                                    <span>
-                                        ↓ {srv.metrics.networkIn} KB/s, ↑ {srv.metrics.networkOut} KB/s
-                                    </span>
-                                </div>
-                            </CardContent>
-
-                            <CardFooter className="border-border justify-between border-t">
-                                <Button
-                                    variant="ghost"
-                                    size="xs"
-                                    onClick={() => validateMutation.mutate({ id: srv.id, name: srv.name })}
-                                    disabled={validateMutation.isPending}
-                                >
-                                    <ShieldCheck data-icon="inline-start" />
-                                    Validate SSH
-                                </Button>
-                                <Button variant="outline" size="xs" render={<Link to="/servers/$serverId" params={{ serverId: srv.id }} />}>
-                                    Inspect Node
-                                </Button>
-                            </CardFooter>
-                        </Card>
+                        <ServerCard
+                            key={srv.id}
+                            server={srv}
+                            onEdit={openEdit}
+                            onDelete={setDeleting}
+                            onTest={(s) => testMutation.mutate(s)}
+                            testingId={testingId}
+                        />
                     ))}
                 </div>
             )}
 
-            {/* Add Remote Server Dialog */}
-            <Dialog open={addOpen} onOpenChange={setAddOpen}>
-                <DialogContent className="sm:max-w-lg">
-                    <DialogHeader>
-                        <DialogTitle>Add Remote Server</DialogTitle>
-                        <DialogDescription>
-                            Shiplet will connect over SSH and bootstrap Docker Engine, Swarm & Traefik proxy automatically.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault()
-                            createMutation.mutate()
-                        }}
-                        className="flex flex-col gap-4 pt-2"
-                    >
-                        <FieldGroup>
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                <Field>
-                                    <FieldLabel htmlFor="srv-name">Server Name</FieldLabel>
-                                    <Input
-                                        id="srv-name"
-                                        value={name}
-                                        onChange={(e) => setName(e.target.value)}
-                                        placeholder="hetzner-nbg1"
-                                        required
-                                    />
-                                </Field>
-                                <Field>
-                                    <FieldLabel htmlFor="srv-ip">IP Address / Hostname</FieldLabel>
-                                    <Input
-                                        id="srv-ip"
-                                        value={ip}
-                                        onChange={(e) => setIp(e.target.value)}
-                                        placeholder="159.69.22.104"
-                                        className="font-mono text-xs"
-                                        required
-                                    />
-                                </Field>
-                            </div>
+            <ServerFormDialog
+                key={editing?.id ?? (dialogOpen ? 'new' : 'closed')}
+                open={dialogOpen}
+                onOpenChange={setDialogOpen}
+                editing={editing}
+                sshKeys={sshKeys}
+            />
 
-                            <div className="grid gap-3 sm:grid-cols-3">
-                                <Field>
-                                    <FieldLabel htmlFor="srv-user">SSH User</FieldLabel>
-                                    <Input
-                                        id="srv-user"
-                                        value={username}
-                                        onChange={(e) => setUsername(e.target.value)}
-                                        placeholder="root"
-                                        className="font-mono text-xs"
-                                    />
-                                </Field>
-                                <Field>
-                                    <FieldLabel htmlFor="srv-port">SSH Port</FieldLabel>
-                                    <Input
-                                        id="srv-port"
-                                        type="number"
-                                        value={port}
-                                        onChange={(e) => setPort(e.target.value)}
-                                        className="font-mono text-xs"
-                                    />
-                                </Field>
-                                <Field>
-                                    <FieldLabel>SSH Key</FieldLabel>
-                                    <Select value={sshKeyId} onValueChange={(v) => v && setSshKeyId(v)}>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectGroup>
-                                                {sshKeys.map((k) => (
-                                                    <SelectItem key={k.id} value={k.id}>
-                                                        {k.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectGroup>
-                                        </SelectContent>
-                                    </Select>
-                                </Field>
-                            </div>
+            <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
+                <AlertDialogContent className="bg-card">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently remove{' '}
+                            <code className="font-mono">
+                                {deleting?.username}@{deleting?.host}:{deleting?.port}
+                            </code>{' '}
+                            from Shiplet. The remote server itself will not be affected.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            disabled={deleteMutation.isPending}
+                            onClick={() => deleting && deleteMutation.mutate(deleting.id)}
+                        >
+                            {deleteMutation.isPending ? 'Deleting...' : 'Delete Server'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
-                            <Field>
-                                <FieldLabel htmlFor="srv-desc">Description</FieldLabel>
-                                <Input
-                                    id="srv-desc"
-                                    value={description}
-                                    onChange={(e) => setDescription(e.target.value)}
-                                    placeholder="EU worker node"
-                                />
-                            </Field>
-                        </FieldGroup>
-
-                        <DialogFooter>
-                            <Button type="button" variant="muted" onClick={() => setAddOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={!name.trim() || !ip.trim() || createMutation.isPending}>
-                                {createMutation.isPending ? 'Connecting...' : 'Add & Provision Server'}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
-
-            {/* Diagnostics Dialog */}
             <Dialog open={Boolean(diagnostics)} onOpenChange={(open) => !open && setDiagnostics(null)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Node Verification: {diagnostics?.serverName}</DialogTitle>
-                        <DialogDescription> automated health and connectivity checks</DialogDescription>
+                        <DialogTitle>SSH Verification: {diagnostics?.server}</DialogTitle>
+                        <DialogDescription>Direct SSH connectivity and authentication check.</DialogDescription>
                     </DialogHeader>
-                    <div className="flex flex-col gap-2 py-2">
-                        {diagnostics?.checks.map((c) => (
-                            <div
-                                key={c.name}
-                                className="border-border bg-muted/40 flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs"
-                            >
-                                <span className="font-medium">{c.name}</span>
-                                <div className="flex items-center gap-2">
-                                    {c.detail ? <code className="text-muted-foreground font-mono">{c.detail}</code> : null}
-                                    {c.ok ? (
-                                        <span className="text-success inline-flex items-center gap-1 font-semibold">
-                                            <CheckCircle size={14} /> Passed
-                                        </span>
-                                    ) : (
-                                        <span className="text-destructive inline-flex items-center gap-1 font-semibold">
-                                            <CloseCircle size={14} /> Failed
-                                        </span>
-                                    )}
+                    <div className="flex flex-col gap-2">
+                        {diagnostics?.result ? (
+                            <>
+                                <div className="bg-muted/50 flex items-center justify-between rounded-xl border px-3 py-2 text-xs">
+                                    <span className="font-medium">SSH Connection</span>
+                                    <span className="text-success inline-flex items-center gap-1 font-semibold">
+                                        <CheckCircle size={14} /> Connected ({diagnostics.result.latencyMs} ms)
+                                    </span>
                                 </div>
+                                {diagnostics.result.hostname ? (
+                                    <div className="bg-muted/50 flex items-center justify-between rounded-xl border px-3 py-2 text-xs">
+                                        <span className="font-medium">Hostname</span>
+                                        <code className="text-muted-foreground">{diagnostics.result.hostname}</code>
+                                    </div>
+                                ) : null}
+                                {diagnostics.result.os ? (
+                                    <div className="bg-muted/50 flex items-center justify-between rounded-xl border px-3 py-2 text-xs">
+                                        <span className="font-medium">Operating System</span>
+                                        <code className="text-muted-foreground">{diagnostics.result.os}</code>
+                                    </div>
+                                ) : null}
+                            </>
+                        ) : (
+                            <div className="bg-muted/50 flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-xs">
+                                <span className="text-destructive inline-flex shrink-0 items-center gap-1 font-semibold">
+                                    <CloseCircle size={14} /> Failed
+                                </span>
+                                <span className="text-muted-foreground text-right">{diagnostics?.error}</span>
                             </div>
-                        ))}
+                        )}
                     </div>
-                    <DialogFooter showCloseButton />
                 </DialogContent>
             </Dialog>
         </div>

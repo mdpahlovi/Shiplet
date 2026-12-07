@@ -11,7 +11,7 @@ import type {
     MockProject,
     MockService,
     ProjectSummary,
-    Server,
+    MockServer,
     ServiceSummary,
 } from '@/lib/api/types'
 import type { DeploymentRecord } from './db'
@@ -156,7 +156,7 @@ function startDeployment(svc: MockService, trigger: DeploymentRecord['trigger'] 
     return record
 }
 
-function serverMetrics(server: Server, at = Date.now()) {
+function serverMetrics(server: MockServer, at = Date.now()) {
     if (server.status !== 'online') return { ...server.metrics, cpu: 0, memory: 0, networkIn: 0, networkOut: 0 }
     const t = at / 60_000
     const wobble = (base: number, key: string, amp: number) =>
@@ -178,7 +178,7 @@ function serverMetrics(server: Server, at = Date.now()) {
     }
 }
 
-const withLiveMetrics = (s: Server): Server => ({ ...s, metrics: serverMetrics(s) })
+const withLiveMetrics = (s: MockServer): MockServer => ({ ...s, metrics: serverMetrics(s) })
 
 const DB_DEFAULTS: Record<DatabaseEngine, { version: string; port: number; user: string }> = {
     postgres: { version: '16', port: 5432, user: 'postgres' },
@@ -553,7 +553,7 @@ route('POST', '/servers', ({ body }) => {
     required(body?.name, 'Name')
     required(body?.ip, 'IP address')
     if (!/^(\d{1,3}\.){3}\d{1,3}$|^[a-z0-9.-]+$/i.test(body.ip)) throw new HttpError(422, 'Enter a valid IP address or hostname')
-    const server: Server = {
+    const server: MockServer = {
         id: uid('srv_'),
         name: body.name.trim(),
         description: body.description ?? '',

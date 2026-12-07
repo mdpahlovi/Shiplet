@@ -9,7 +9,7 @@ import type {
     MockService,
     MockSshKey,
     NotificationChannel,
-    Server,
+    MockServer,
 } from '@/lib/api/types'
 import type { ScriptLine } from './simulate'
 import { buildDeployScript } from './simulate'
@@ -41,7 +41,7 @@ export type DB = {
     services: MockService[]
     deployments: DeploymentRecord[]
     backups: Backup[]
-    servers: Server[]
+    servers: MockServer[]
     sshKeys: MockSshKey[]
     destinations: Destination[]
     notifications: NotificationChannel[]
@@ -61,7 +61,7 @@ export const DEMO_PASSWORD = 'Password123'
 const DEFAULT_RESOURCES = { cpuLimit: null, memoryLimit: null, replicas: 1 }
 
 function seed(): DB {
-    const servers: Server[] = [
+    const servers: MockServer[] = [
         {
             id: 'srv_local',
             name: 'shiplet-main',

@@ -47,6 +47,11 @@ export const ServerModel = {
     serverAuthType,
     server,
     params: t.Object({ id: t.String() }),
+    listQuery: t.Object({
+        search: t.Optional(t.String()),
+        page: t.Numeric({ minimum: 1, default: 1 }),
+        limit: t.Numeric({ minimum: 1, maximum: 60, default: 12 }),
+    }),
     createBody: t.Object({
         name: t.String({ minLength: 1, maxLength: 100 }),
         description: t.Optional(t.Nullable(t.String({ maxLength: 500 }))),
@@ -74,7 +79,12 @@ export const ServerModel = {
         interval: t.Optional(t.Numeric({ minimum: 1000, maximum: 10000 })),
     }),
     serverResponse: t.Object({ success: t.Boolean(), message: t.String(), data: server }),
-    listResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(server) }),
+    listResponse: t.Object({
+        success: t.Boolean(),
+        message: t.String(),
+        data: t.Array(server),
+        meta: t.Object({ page: t.Number(), limit: t.Number(), total: t.Number(), totalPages: t.Number() }),
+    }),
     testResponse: t.Object({ success: t.Boolean(), message: t.String(), data: testResult }),
     execResponse: t.Object({ success: t.Boolean(), message: t.String(), data: execResult }),
     deleteResponse: t.Object({ success: t.Boolean(), message: t.String() }),

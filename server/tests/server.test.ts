@@ -336,6 +336,11 @@ describe("servers API", () => {
 
         const outsiderGet = await request("GET", `/api/servers/${shared.body.data.id}`, { cookie: outsider.cookie });
         expect(outsiderGet.status).toBe(404);
+
+        const searched = await request("GET", "/api/servers?search=Shared&page=1&limit=10", { cookie: owner.cookie });
+        expect(searched.status).toBe(200);
+        expect(searched.body.data.map((s: { name: string }) => s.name)).toEqual(["Shared VPS"]);
+        expect(searched.body.meta).toMatchObject({ page: 1, limit: 10, total: 1, totalPages: 1 });
     });
 
     it("lets only the creator or an organization admin modify or exec on a shared server", async () => {

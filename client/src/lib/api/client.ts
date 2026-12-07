@@ -21,7 +21,7 @@ import type {
     MockSshKey,
     NotificationChannel,
     ProjectSummary,
-    Server,
+    MockServer,
     ServiceSummary,
     SourceType,
     Template,
@@ -106,11 +106,11 @@ export const api = {
         cancel: (id: string) => unwrap<Deployment>(baseAxios.post(`/deployments/${id}/cancel`)),
     },
     servers: {
-        list: () => unwrap<Server[]>(baseAxios.get('/servers')),
-        get: (id: string) => unwrap<Server & { services: ServiceSummary[] }>(baseAxios.get(`/servers/${id}`)),
+        list: () => unwrap<MockServer[]>(baseAxios.get('/servers')),
+        get: (id: string) => unwrap<MockServer & { services: ServiceSummary[] }>(baseAxios.get(`/servers/${id}`)),
         create: (payload: { name: string; description?: string; ip: string; port?: number; username?: string; sshKeyId?: string | null }) =>
-            unwrap<Server>(baseAxios.post('/servers', payload)),
-        update: (id: string, payload: Partial<Server>) => unwrap<Server>(baseAxios.patch(`/servers/${id}`, payload)),
+            unwrap<MockServer>(baseAxios.post('/servers', payload)),
+        update: (id: string, payload: Partial<MockServer>) => unwrap<MockServer>(baseAxios.patch(`/servers/${id}`, payload)),
         remove: (id: string) => unwrap<null>(baseAxios.delete(`/servers/${id}`)),
         validate: (id: string) =>
             unwrap<{ ok: boolean; checks: { name: string; ok: boolean; detail?: string }[] }>(baseAxios.post(`/servers/${id}/validate`)),

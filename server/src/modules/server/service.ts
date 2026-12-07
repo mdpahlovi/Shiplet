@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "../../database";
 import { server, sshKey } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, visibleTo, type Actor } from "../../lib/access";
@@ -81,16 +81,44 @@ export abstract class Server {
         return key;
     }
 
-    static async list(actor: Actor) {
-        const [rows, isManager] = await Promise.all([
-            db.select().from(server).where(visibleTo(server, actor)).orderBy(desc(server.createdAt)),
+    static async list(actor: Actor, query: ServerModel["listQuery"]) {
+        const { search, page, limit } = query;
+        const pattern = search?.trim() ? `%${search.trim()}%` : undefined;
+
+        const where = and(
+            visibleTo(server, actor),
+            pattern
+                ? or(
+                      ilike(server.name, pattern),
+                      ilike(server.host, pattern),
+                      ilike(server.username, pattern),
+                      ilike(server.description, pattern),
+                  )
+                : undefined,
+        );
+
+        const [rows, isManager, count] = await Promise.all([
+            db
+                .select()
+                .from(server)
+                .where(where)
+                .orderBy(desc(server.createdAt))
+                .limit(limit)
+                .offset((page - 1) * limit),
             isOrganizationManager(actor),
+            db
+                .select({ value: sql<number>`count(*)::int` })
+                .from(server)
+                .where(where),
         ]);
+
+        const total = count[0]?.value ?? 0;
 
         return {
             success: true,
             message: "Servers retrieved successfully",
             data: rows.map((row) => toPublic(row, isManager || row.userId === actor.userId)),
+            meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
         };
     }
 
