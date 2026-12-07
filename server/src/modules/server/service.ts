@@ -5,6 +5,7 @@ import { assertCanManage, isOrganizationManager, visibleTo, type Actor } from ".
 import { decryptNullable, encryptNullable } from "../../lib/crypto";
 import { BadRequest, NotFound } from "../../lib/errors";
 import { SshKey } from "../ssh-key/service";
+import { openServerMetricsStream } from "./metrics";
 import type { ServerModel } from "./model";
 import { execSshCommand, normalizeHost, testSshConnection, type SshConnectionConfig } from "./ssh";
 
@@ -249,5 +250,11 @@ export abstract class Server {
             message: "Command executed successfully",
             data: result,
         };
+    }
+
+    static async openMetricsStream(actor: Actor, id: string, options?: { intervalMs?: number; signal?: AbortSignal }) {
+        const existing = await Server.find(actor, id);
+        const config = await Server.resolveConnectionConfig(actor, existing);
+        return openServerMetricsStream(config, options);
     }
 }

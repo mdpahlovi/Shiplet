@@ -3,8 +3,10 @@ import crypto from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
 import { Server as SshServer, utils as sshUtils } from "ssh2";
+import { app } from "../src/app";
 import { db } from "../src/database";
 import { server } from "../src/database/schema";
+import { computeServerMetrics, METRICS_FRAME_BEGIN, METRICS_FRAME_END, parseMetricsFrame } from "../src/modules/server/metrics";
 import { normalizeHost } from "../src/modules/server/ssh";
 import { createTestUser, request, type TestUser } from "./helpers";
 
@@ -48,6 +50,40 @@ function createTestSshServer(options: { acceptedPublicKeys: Set<string>; passwor
                         stream.write("hello\n");
                         stream.exit(0);
                         stream.end();
+                    } else if (info.command.includes(METRICS_FRAME_BEGIN)) {
+                        const frame1 = [
+                            METRICS_FRAME_BEGIN,
+                            "1000.00 3900.00",
+                            "===CPU===",
+                            "cpu  1000 0 500 8500 0 0 0 0 0 0",
+                            "===MEM===",
+                            "MemTotal:        8388608 kB",
+                            "MemAvailable:    6291456 kB",
+                            "===DF===",
+                            "/dev/sda1 107374182400 26843545600 80530636800 25% /",
+                            "===NET===",
+                            "    lo: 999999 100 0 0 0 0 0 0 999999 100 0 0 0 0 0 0",
+                            "  eth0: 100000 100 0 0 0 0 0 0 50000 50 0 0 0 0 0 0",
+                            METRICS_FRAME_END,
+                        ].join("\n");
+                        const frame2 = [
+                            METRICS_FRAME_BEGIN,
+                            "1002.00 3901.50",
+                            "===CPU===",
+                            "cpu  1200 0 550 8750 0 0 0 0 0 0",
+                            "===MEM===",
+                            "MemTotal:        8388608 kB",
+                            "MemAvailable:    6291456 kB",
+                            "===DF===",
+                            "/dev/sda1 107374182400 26843545600 80530636800 25% /",
+                            "===NET===",
+                            "    lo: 1999999 200 0 0 0 0 0 0 1999999 200 0 0 0 0 0 0",
+                            "  eth0: 120000 120 0 0 0 0 0 0 60000 60 0 0 0 0 0 0",
+                            METRICS_FRAME_END,
+                        ].join("\n");
+                        stream.write(`${frame1}\n${frame2}\n`);
+                        stream.exit(0);
+                        stream.end();
                     } else {
                         stream.stderr.write(`unknown: ${info.command}\n`);
                         stream.exit(127);
@@ -80,6 +116,70 @@ describe("server SSH helpers", () => {
         expect(() => normalizeHost("root@10.0.0.1")).toThrow();
         expect(() => normalizeHost("10.0.0.1/path")).toThrow();
         expect(() => normalizeHost("bad host")).toThrow();
+    });
+
+    it("parses metrics frames and computes CPU, RAM, storage, and network deltas", () => {
+        const raw1 = [
+            "100.00 300.00",
+            "===CPU===",
+            "cpu  1000 0 500 8500 0 0 0 0 0 0",
+            "===MEM===",
+            "MemTotal:        8388608 kB",
+            "MemAvailable:    6291456 kB",
+            "===DF===",
+            "/dev/sda1 1000000000 250000000 750000000 25% /",
+            "===NET===",
+            "    lo: 500000 10 0 0 0 0 0 0 500000 10 0 0 0 0 0 0",
+            "docker0: 888888 10 0 0 0 0 0 0 888888 10 0 0 0 0 0 0",
+            "  eth0:10000 10 0 0 0 0 0 0 4000 5 0 0 0 0 0 0",
+        ].join("\n");
+        const raw2 = [
+            "102.00 301.00",
+            "===CPU===",
+            "cpu  1200 0 550 8750 0 0 0 0 0 0",
+            "===MEM===",
+            "MemTotal:        8388608 kB",
+            "MemAvailable:    6291456 kB",
+            "===DF===",
+            "/dev/sda1 1000000000 250000000 750000000 25% /",
+            "===NET===",
+            "    lo: 900000 20 0 0 0 0 0 0 900000 20 0 0 0 0 0 0",
+            "docker0: 999999 20 0 0 0 0 0 0 999999 20 0 0 0 0 0 0",
+            "  eth0:30000 30 0 0 0 0 0 0 10000 15 0 0 0 0 0 0",
+        ].join("\n");
+
+        const sample1 = parseMetricsFrame(raw1);
+        const sample2 = parseMetricsFrame(raw2);
+        expect(sample1).not.toBeNull();
+        expect(sample2).not.toBeNull();
+
+        const m1 = computeServerMetrics(sample1!, null);
+        expect(m1.cpu.usagePercent).toBe(0);
+        expect(m1.memory).toEqual({
+            usedBytes: 2097152 * 1024,
+            totalBytes: 8388608 * 1024,
+            usagePercent: 25,
+        });
+        expect(m1.storage).toEqual({
+            usedBytes: 250000000,
+            totalBytes: 1000000000,
+            usagePercent: 25,
+        });
+        expect(m1.network).toEqual({
+            rxBytesPerSec: 0,
+            txBytesPerSec: 0,
+            rxTotalBytes: 10000,
+            txTotalBytes: 4000,
+        });
+
+        const m2 = computeServerMetrics(sample2!, sample1!);
+        expect(m2.cpu.usagePercent).toBe(50);
+        expect(m2.network).toEqual({
+            rxBytesPerSec: 10000,
+            txBytesPerSec: 3000,
+            rxTotalBytes: 30000,
+            txTotalBytes: 10000,
+        });
     });
 });
 
@@ -440,6 +540,44 @@ describe("servers API", () => {
                 exitCode: 127,
                 signal: null,
             });
+        });
+
+        it("streams live server metrics over SSE", async () => {
+            const created = await request("POST", "/api/servers", {
+                cookie: owner.cookie,
+                body: {
+                    name: "Metrics VPS",
+                    host: "127.0.0.1",
+                    port: sshPort,
+                    username: "deploy",
+                    authType: "ssh_key",
+                    sshKeyId,
+                },
+            });
+            const id = created.body.data.id;
+
+            const res = await app.handle(
+                new Request(`http://localhost:4000/api/servers/${id}/metrics?interval=1000`, {
+                    method: "GET",
+                    headers: { cookie: owner.cookie },
+                }),
+            );
+
+            expect(res.status).toBe(200);
+            expect(res.headers.get("content-type")).toContain("text/event-stream");
+
+            const body = await res.text();
+            const dataLines = body
+                .split(/\r?\n/)
+                .filter((line) => line.startsWith("data:"))
+                .map((line) => JSON.parse(line.slice("data:".length).trim()));
+
+            expect(dataLines.length).toBe(2);
+            expect(dataLines[0].memory.usagePercent).toBe(25);
+            expect(dataLines[0].storage.usagePercent).toBe(25);
+            expect(dataLines[1].cpu.usagePercent).toBe(50);
+            expect(dataLines[1].network.rxBytesPerSec).toBe(10000);
+            expect(dataLines[1].network.txBytesPerSec).toBe(5000);
         });
     });
 });

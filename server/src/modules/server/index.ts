@@ -1,4 +1,4 @@
-import { Elysia, t } from "elysia";
+import { Elysia, sse, t } from "elysia";
 import { getActor } from "../../lib/access";
 import { auth } from "../auth";
 import { ServerModel } from "./model";
@@ -80,4 +80,42 @@ export const server = new Elysia({ name: "server", prefix: "api/servers" })
             summary: "Execute a command on a VPS server",
             description: "Runs a shell command on the VPS server over SSH and returns stdout, stderr, and exit code.",
         },
-    });
+    })
+    .get(
+        "/:id/metrics",
+        async (ctx) => {
+            const { stream, close } = await Server.openMetricsStream(getActor(ctx), ctx.params.id, {
+                intervalMs: ctx.query.interval,
+                signal: ctx.request.signal,
+            });
+
+            ctx.set.headers["cache-control"] = "no-cache, no-transform";
+            ctx.set.headers["x-accel-buffering"] = "no";
+
+            async function* events() {
+                try {
+                    for await (const metrics of stream) {
+                        yield sse({ event: "metrics", data: metrics });
+                    }
+                } catch (error) {
+                    const message = error instanceof Error ? error.message : "Metrics stream failed";
+                    yield sse({ event: "error", data: { message } });
+                } finally {
+                    close();
+                }
+            }
+
+            return events();
+        },
+        {
+            auth: true,
+            params: ServerModel.params,
+            query: ServerModel.metricsQuery,
+            detail: {
+                tags: ["Servers"],
+                summary: "Stream VPS server metrics (SSE)",
+                description:
+                    "Streams live CPU usage percentage, RAM used/total, root storage used/total, and network input/output rates over Server-Sent Events.",
+            },
+        },
+    );

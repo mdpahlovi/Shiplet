@@ -70,6 +70,9 @@ export const ServerModel = {
         command: t.String({ minLength: 1 }),
         timeoutMs: t.Optional(t.Integer({ minimum: 1000, maximum: 300000 })),
     }),
+    metricsQuery: t.Object({
+        interval: t.Optional(t.Numeric({ minimum: 1000, maximum: 10000 })),
+    }),
     serverResponse: t.Object({ success: t.Boolean(), message: t.String(), data: server }),
     listResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(server) }),
     testResponse: t.Object({ success: t.Boolean(), message: t.String(), data: testResult }),
