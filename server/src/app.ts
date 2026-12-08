@@ -8,6 +8,7 @@ import { github } from "./modules/github";
 import { gitlab } from "./modules/gitlab";
 import { project } from "./modules/project";
 import { registry } from "./modules/registry";
+import { s3Backup } from "./modules/s3-backup";
 import { server } from "./modules/server";
 import { service } from "./modules/service";
 import { sshKey } from "./modules/ssh-key";
@@ -41,6 +42,7 @@ export const app = new Elysia()
     .use(project)
     .use(service)
     .use(sshKey)
-    .use(server);
+    .use(server)
+    .use(s3Backup);
 
 export type App = typeof app;

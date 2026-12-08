@@ -8,6 +8,7 @@ export * from "./github";
 export * from "./gitlab";
 export * from "./project";
 export * from "./registry";
+export * from "./s3-backup";
 export * from "./server";
 export * from "./service";
 export * from "./ssh-key";
