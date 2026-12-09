@@ -22,13 +22,14 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toast'
 import type {
-    Destination,
     ErrorResponse,
     GitProvider,
     NotificationChannel,
     NotificationEvent,
     Registry,
     RegistryType,
+    S3Backup,
+    S3BackupProvider,
     SshKey,
     SshKeyType,
 } from '@/lib/api'
@@ -41,6 +42,9 @@ import {
     registriesApi,
     REGISTRY_TYPE_LABELS,
     REGISTRY_TYPE_OPTIONS,
+    S3_BACKUP_PROVIDER_LABELS,
+    S3_BACKUP_PROVIDER_OPTIONS,
+    s3BackupsApi,
     SSH_KEY_TYPE_OPTIONS,
     sshKeysApi,
     submitGithubManifestForm,
@@ -121,9 +125,7 @@ function ConnectGithubDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         </form.AppField>
 
                         <form.AppField name="url">
-                            {(field) => (
-                                <field.FormInput label="GitHub URL" placeholder="https://github.com" className="font-mono text-xs" />
-                            )}
+                            {(field) => <field.FormInput label="GitHub URL" placeholder="https://github.com" />}
                         </form.AppField>
                     </div>
 
@@ -398,25 +400,17 @@ function GitlabFormDialog({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <form.AppField name="url">
-                            {(field) => (
-                                <field.FormInput label="GitLab URL" placeholder="https://gitlab.com" className="font-mono text-xs" />
-                            )}
+                            {(field) => <field.FormInput label="GitLab URL" placeholder="https://gitlab.com" />}
                         </form.AppField>
 
                         <form.AppField name="internalUrl">
-                            {(field) => (
-                                <field.FormInput
-                                    label="Internal URL (optional)"
-                                    placeholder="http://gitlab.internal:8080"
-                                    className="font-mono text-xs"
-                                />
-                            )}
+                            {(field) => <field.FormInput label="Internal URL (optional)" placeholder="http://gitlab.internal:8080" />}
                         </form.AppField>
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <form.AppField name="applicationId">
-                            {(field) => <field.FormInput label="Application ID" placeholder="8f9c2a..." className="font-mono text-xs" />}
+                            {(field) => <field.FormInput label="Application ID" placeholder="8f9c2a..." />}
                         </form.AppField>
 
                         <form.AppField name="secret">
@@ -817,7 +811,7 @@ function RegistryFormDialog({
                                     <field.FormInput
                                         label="Registry URL"
                                         placeholder="registry.example.com"
-                                        className="font-mono text-xs"
+
                                         readOnly={currentType !== 'custom'}
                                     />
                                 )}
@@ -841,13 +835,7 @@ function RegistryFormDialog({
                     </div>
 
                     <form.AppField name="imagePrefix">
-                        {(field) => (
-                            <field.FormInput
-                                label="Image Prefix / Namespace (optional)"
-                                placeholder="acme-org"
-                                className="font-mono text-xs"
-                            />
-                        )}
+                        {(field) => <field.FormInput label="Image Prefix / Namespace (optional)" placeholder="acme-org" />}
                     </form.AppField>
 
                     <form.AppField name="shared">
@@ -950,7 +938,7 @@ export function RegistriesSettings() {
             <CardHeader>
                 <CardTitle>Container Registries</CardTitle>
                 <CardDescription>
-                    Pull private images from Docker Hub, GitHub Registry, GitLab Registry or a custom OCI registry.
+                    Pull and push container images with Docker Hub, GHCR, GitLab, or a custom OCI registry.
                 </CardDescription>
                 <CardAction>
                     <Button size="sm" onClick={openCreate}>
@@ -1191,7 +1179,6 @@ function SshKeyFormDialog({
                                         ? 'Leave blank to keep existing private key'
                                         : '-----BEGIN PRIVATE KEY-----\n... (leave blank to auto-generate)'
                                 }
-                                className="font-mono text-xs"
                             />
                         )}
                     </form.AppField>
@@ -1206,7 +1193,6 @@ function SshKeyFormDialog({
                                         ? 'Leave blank to keep existing public key'
                                         : 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... (derived or generated automatically)'
                                 }
-                                className="font-mono text-xs"
                             />
                         )}
                     </form.AppField>
@@ -1271,7 +1257,7 @@ export function SshKeysSettings() {
         <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
                 <CardTitle>SSH Keys</CardTitle>
-                <CardDescription>Used for authenticating with remote servers and managing cluster nodes.</CardDescription>
+                <CardDescription>Create and manage SSH keys to authenticate with your remote servers.</CardDescription>
                 <CardAction>
                     <Button size="sm" onClick={openCreate}>
                         <Plus data-icon="inline-start" />
@@ -1387,190 +1373,435 @@ export function SshKeysSettings() {
 /* S3 Backup Destinations                                              */
 /* ------------------------------------------------------------------ */
 
-export function DestinationsSettings() {
-    const queryClient = useQueryClient()
-    const [open, setOpen] = useState(false)
-    const [name, setName] = useState('')
-    const [provider, setProvider] = useState<Destination['provider']>('r2')
-    const [bucket, setBucket] = useState('')
-    const [region, setRegion] = useState('auto')
-    const [endpoint, setEndpoint] = useState('')
+const s3BackupBaseSchema = z.object({
+    name: z.string().trim().min(1, 'Destination name is required').max(100),
+    description: z.string().trim().max(500),
+    provider: z.enum(['s3', 'r2', 'b2', 'minio', 'custom']),
+    bucket: z.string().trim().min(1, 'Bucket name is required').max(255),
+    region: z.string().trim().max(100),
+    endpoint: z.string().trim().max(500),
+    accessKeyId: z.string().trim().min(1, 'Access key ID is required').max(255),
+    secretAccessKey: z.string(),
+    shared: z.boolean(),
+})
 
-    const { data: destinations = [] } = useQuery({
-        queryKey: ['destinations'],
-        queryFn: () => api.settings.destinations.list(),
+const validateEndpointByProvider = (values: { provider: S3BackupProvider; endpoint: string }, ctx: z.RefinementCtx) => {
+    if (values.provider !== 's3' && !values.endpoint.trim()) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['endpoint'],
+            message: 'S3 endpoint URL is required for this provider',
+        })
+    }
+}
+
+const s3BackupFormSchema = s3BackupBaseSchema.superRefine(validateEndpointByProvider)
+
+const createS3BackupFormSchema = s3BackupBaseSchema
+    .extend({
+        secretAccessKey: z.string().trim().min(1, 'Secret access key is required'),
     })
+    .superRefine(validateEndpointByProvider)
 
-    const createMutation = useMutation({
-        mutationFn: () =>
-            api.settings.destinations.create({
-                name: name.trim(),
-                provider,
-                bucket: bucket.trim(),
-                region: region.trim() || 'auto',
-                endpoint: endpoint.trim(),
-            }),
+function S3BackupFormDialog({
+    open,
+    onOpenChange,
+    editing,
+}: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    editing: S3Backup | null
+}) {
+    const queryClient = useQueryClient()
+    const isEditing = editing !== null
+
+    const saveMutation = useMutation({
+        mutationFn: async (values: z.infer<typeof s3BackupBaseSchema>) => {
+            const payload = {
+                name: values.name.trim(),
+                description: values.description.trim() || null,
+                provider: values.provider,
+                bucket: values.bucket.trim(),
+                region: values.region.trim() || undefined,
+                endpoint: values.endpoint.trim() || undefined,
+                accessKeyId: values.accessKeyId.trim(),
+                shared: values.shared,
+            }
+
+            if (isEditing) {
+                return s3BackupsApi.update(editing.id, {
+                    ...payload,
+                    ...(values.secretAccessKey ? { secretAccessKey: values.secretAccessKey } : {}),
+                })
+            } else {
+                return s3BackupsApi.create({
+                    ...payload,
+                    secretAccessKey: values.secretAccessKey,
+                })
+            }
+        },
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['destinations'] })
-            setOpen(false)
-            setName('')
-            setBucket('')
-            setEndpoint('')
-            toast.add({ type: 'success', title: 'Backup destination added' })
+            await queryClient.invalidateQueries({ queryKey: ['s3-backups'] })
+            onOpenChange(false)
+            toast.add({
+                type: 'success',
+                title: isEditing ? 'S3 backup destination updated' : 'S3 backup destination added',
+            })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: isEditing ? 'Failed to update backup destination' : 'Failed to add backup destination',
+                description: error.message,
+            })
         },
     })
 
     const testMutation = useMutation({
-        mutationFn: (id: string) => api.settings.destinations.test(id),
-        onSuccess: (res) => {
+        mutationFn: async (values: z.infer<typeof s3BackupBaseSchema>) => {
+            if (isEditing && !values.secretAccessKey) {
+                return s3BackupsApi.testSaved(editing.id)
+            } else {
+                return s3BackupsApi.test({
+                    provider: values.provider,
+                    bucket: values.bucket.trim(),
+                    region: values.region.trim() || undefined,
+                    endpoint: values.endpoint.trim() || undefined,
+                    accessKeyId: values.accessKeyId.trim(),
+                    secretAccessKey: values.secretAccessKey,
+                })
+            }
+        },
+        onSuccess: (response) => {
             toast.add({
                 type: 'success',
                 title: 'Bucket connection verified',
-                description: `Read/write access to ${res.bucket} succeeded.`,
+                description: `${response.data.data.message} (${response.data.data.latencyMs}ms)`,
+            })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Connection test failed',
+                description: error.message,
+            })
+        },
+    })
+
+    const form = useAppForm({
+        defaultValues: {
+            name: editing?.name ?? '',
+            description: editing?.description ?? '',
+            provider: editing?.provider ?? 's3',
+            bucket: editing?.bucket ?? '',
+            region: editing?.region ?? 'us-east-1',
+            endpoint: editing?.endpoint ?? '',
+            accessKeyId: editing?.accessKeyId ?? '',
+            secretAccessKey: '',
+            shared: editing?.shared ?? false,
+        },
+        validators: {
+            onSubmit: isEditing ? s3BackupFormSchema : createS3BackupFormSchema,
+        },
+        onSubmit: async ({ value }) => {
+            await saveMutation.mutateAsync(value)
+        },
+    })
+
+    function handleProviderChange(nextProvider: S3BackupProvider) {
+        const preset = S3_BACKUP_PROVIDER_OPTIONS.find((opt) => opt.value === nextProvider)
+        if (preset) {
+            form.setFieldValue('region', preset.defaultRegion)
+        }
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{isEditing ? 'Edit S3 Backup Destination' : 'Add S3 Backup Destination'}</DialogTitle>
+                    <DialogDescription>
+                        Supports AWS S3, Cloudflare R2, Backblaze B2, MinIO, and custom S3-compatible storage.
+                    </DialogDescription>
+                </DialogHeader>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        void form.handleSubmit()
+                    }}
+                    className="flex flex-col gap-4"
+                >
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <form.AppField name="name">{(field) => <field.FormInput label="Name" placeholder="Production R2" />}</form.AppField>
+
+                        <form.AppField name="provider" listeners={{ onChange: ({ value }) => handleProviderChange(value) }}>
+                            {(field) => <field.FormSelect label="Provider" options={S3_BACKUP_PROVIDER_OPTIONS} />}
+                        </form.AppField>
+                    </div>
+
+                    <form.AppField name="description">
+                        {(field) => <field.FormInput label="Description (optional)" placeholder="Daily encrypted database backups" />}
+                    </form.AppField>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <form.AppField name="bucket">
+                            {(field) => <field.FormInput label="Bucket Name" placeholder="shiplet-db-backups" />}
+                        </form.AppField>
+
+                        <form.AppField name="region">{(field) => <field.FormInput label="Region" placeholder="us-east-1" />}</form.AppField>
+                    </div>
+
+                    <form.Subscribe selector={(state) => state.values.provider}>
+                        {(currentProvider) => (
+                            <form.AppField name="endpoint">
+                                {(field) => (
+                                    <field.FormInput
+                                        label={currentProvider === 's3' ? 'S3 Endpoint URL (optional)' : 'S3 Endpoint URL'}
+                                        placeholder={
+                                            currentProvider === 's3'
+                                                ? 'https://s3.us-east-1.amazonaws.com (auto)'
+                                                : currentProvider === 'r2'
+                                                  ? 'https://<account-id>.r2.cloudflarestorage.com'
+                                                  : 'https://s3.example.com'
+                                        }
+                                    />
+                                )}
+                            </form.AppField>
+                        )}
+                    </form.Subscribe>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <form.AppField name="accessKeyId">
+                            {(field) => <field.FormInput label="Access Key ID" placeholder="AKIA..." />}
+                        </form.AppField>
+
+                        <form.AppField name="secretAccessKey">
+                            {(field) => (
+                                <field.FormInput
+                                    type="password"
+                                    label={isEditing ? 'New Secret Access Key (optional)' : 'Secret Access Key'}
+                                    placeholder={isEditing ? 'Leave blank to keep existing' : 'Enter secret key'}
+                                />
+                            )}
+                        </form.AppField>
+                    </div>
+
+                    <form.AppField name="shared">
+                        {(field) => <field.FormCheckbox label="Share this backup destination with all organization members" />}
+                    </form.AppField>
+
+                    <DialogFooter className="gap-2 sm:justify-between">
+                        <form.Subscribe selector={(state) => state.values}>
+                            {(values) => (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={
+                                        testMutation.isPending ||
+                                        !values.bucket.trim() ||
+                                        !values.accessKeyId.trim() ||
+                                        (values.provider !== 's3' && !values.endpoint.trim()) ||
+                                        (!isEditing && !values.secretAccessKey)
+                                    }
+                                    onClick={() => testMutation.mutate(values)}
+                                >
+                                    {testMutation.isPending ? <Spinner /> : 'Test Connection'}
+                                </Button>
+                            )}
+                        </form.Subscribe>
+
+                        <div className="flex items-center gap-2">
+                            <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
+                                Cancel
+                            </Button>
+                            <form.AppForm>
+                                <form.FormSubmit label={isEditing ? 'Save Changes' : 'Save Destination'} />
+                            </form.AppForm>
+                        </div>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+export function DestinationsSettings() {
+    const queryClient = useQueryClient()
+    const [dialogOpen, setDialogOpen] = useState(false)
+    const [editing, setEditing] = useState<S3Backup | null>(null)
+    const [deleting, setDeleting] = useState<S3Backup | null>(null)
+
+    const { data: destinationData, isLoading } = useQuery({
+        queryKey: ['s3-backups'],
+        queryFn: s3BackupsApi.list,
+    })
+    const destinations = destinationData?.data.data ?? []
+
+    const testSavedMutation = useMutation({
+        mutationFn: s3BackupsApi.testSaved,
+        onSuccess: (response) => {
+            toast.add({
+                type: 'success',
+                title: 'Bucket connection verified',
+                description: `${response.data.data.message} (${response.data.data.latencyMs}ms)`,
+            })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Connection test failed',
+                description: error.message,
             })
         },
     })
 
     const removeMutation = useMutation({
-        mutationFn: (id: string) => api.settings.destinations.remove(id),
+        mutationFn: s3BackupsApi.remove,
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['destinations'] })
-            toast.add({ type: 'info', title: 'Destination removed' })
+            await queryClient.invalidateQueries({ queryKey: ['s3-backups'] })
+            setDeleting(null)
+            toast.add({ type: 'info', title: 'Backup destination removed' })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: 'Failed to remove backup destination',
+                description: error.message,
+            })
         },
     })
+
+    function openCreate() {
+        setEditing(null)
+        setDialogOpen(true)
+    }
+
+    function openEdit(destination: S3Backup) {
+        setEditing(destination)
+        setDialogOpen(true)
+    }
 
     return (
         <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
                 <CardTitle>S3 Backup Destinations</CardTitle>
-                <CardDescription>Object storage buckets for automated database backups.</CardDescription>
+                <CardDescription>
+                    Connect S3-compatible buckets like AWS S3, Cloudflare R2, Backblaze B2, or MinIO for automated backups.
+                </CardDescription>
                 <CardAction>
-                    <Button size="sm" onClick={() => setOpen(true)}>
+                    <Button size="sm" onClick={openCreate}>
                         <Plus data-icon="inline-start" />
                         Add S3 Bucket
                     </Button>
                 </CardAction>
             </CardHeader>
             <CardContent className="gap-4">
-                {destinations.map((d) => (
-                    <div
-                        key={d.id}
-                        className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
-                    >
-                        <div className="flex items-center gap-4">
-                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
-                                <CloudStorage size={16} />
-                            </div>
-                            <div className="flex flex-col gap-1">
-                                <div className="flex items-center gap-2">
-                                    <p className="text-foreground text-sm font-semibold">{d.name}</p>
-                                    <Badge variant="outline" className="uppercase">
-                                        {d.provider}
-                                    </Badge>
-                                </div>
-                                <p className="text-muted-foreground font-mono text-xs">
-                                    s3://{d.bucket} ({d.region})
-                                </p>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                            <Button variant="outline" size="xs" onClick={() => testMutation.mutate(d.id)}>
-                                <ShieldCheck data-icon="inline-start" />
-                                Test Connection
-                            </Button>
-                            <Button variant="ghost" size="icon-xs" onClick={() => removeMutation.mutate(d.id)}>
-                                <Trash />
-                            </Button>
-                        </div>
+                {isLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                        <Spinner />
                     </div>
-                ))}
+                ) : destinations.length === 0 ? (
+                    <Empty className="border">
+                        <EmptyHeader>
+                            <EmptyMedia variant="icon">
+                                <CloudStorage />
+                            </EmptyMedia>
+                            <EmptyTitle>No S3 backup destinations configured</EmptyTitle>
+                            <EmptyDescription>
+                                Connect AWS S3, Cloudflare R2, Backblaze B2, MinIO, or any S3-compatible bucket for automated backups.
+                            </EmptyDescription>
+                        </EmptyHeader>
+                    </Empty>
+                ) : (
+                    destinations.map((d) => (
+                        <div
+                            key={d.id}
+                            className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
+                        >
+                            <div className="flex min-w-0 items-center gap-4">
+                                <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
+                                    <CloudStorage size={16} />
+                                </div>
+                                <div className="flex min-w-0 flex-col gap-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <p className="text-foreground text-sm font-semibold">{d.name}</p>
+                                        <Badge variant="outline">{S3_BACKUP_PROVIDER_LABELS[d.provider]}</Badge>
+                                        {d.shared ? <Badge variant="secondary">Shared</Badge> : null}
+                                    </div>
+                                    <p className="text-muted-foreground truncate text-xs">
+                                        <code className="font-mono">
+                                            s3://{d.bucket} ({d.region})
+                                        </code>
+                                        {d.description ? <> • {d.description}</> : null}, added {formatRelativeTime(d.createdAt)}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <Button
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={() => testSavedMutation.mutate(d.id)}
+                                    disabled={testSavedMutation.isPending && testSavedMutation.variables === d.id}
+                                >
+                                    {testSavedMutation.isPending && testSavedMutation.variables === d.id ? (
+                                        <Spinner />
+                                    ) : (
+                                        <>
+                                            <ShieldCheck data-icon="inline-start" />
+                                            Test Connection
+                                        </>
+                                    )}
+                                </Button>
+                                {d.canManage ? (
+                                    <>
+                                        <Button variant="ghost" size="icon-xs" aria-label={`Edit ${d.name}`} onClick={() => openEdit(d)}>
+                                            <Edit2 />
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            aria-label={`Delete ${d.name}`}
+                                            onClick={() => setDeleting(d)}
+                                        >
+                                            <Trash />
+                                        </Button>
+                                    </>
+                                ) : null}
+                            </div>
+                        </div>
+                    ))
+                )}
             </CardContent>
 
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Add S3 Storage Destination</DialogTitle>
-                        <DialogDescription>Supports AWS S3, Cloudflare R2, Backblaze B2 and MinIO.</DialogDescription>
-                    </DialogHeader>
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault()
-                            createMutation.mutate()
-                        }}
-                        className="flex flex-col gap-4"
-                    >
-                        <div className="grid grid-cols-2 gap-3">
-                            <Field>
-                                <FieldLabel htmlFor="dst-name">Name</FieldLabel>
-                                <Input
-                                    id="dst-name"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="Backblaze Offsite"
-                                    required
-                                />
-                            </Field>
-                            <Field>
-                                <FieldLabel>Provider</FieldLabel>
-                                <Select value={provider} onValueChange={(v) => v && setProvider(v)}>
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            <SelectItem value="r2">Cloudflare R2</SelectItem>
-                                            <SelectItem value="s3">Amazon S3</SelectItem>
-                                            <SelectItem value="b2">Backblaze B2</SelectItem>
-                                            <SelectItem value="minio">MinIO</SelectItem>
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            </Field>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                            <Field>
-                                <FieldLabel htmlFor="dst-bucket">Bucket Name</FieldLabel>
-                                <Input
-                                    id="dst-bucket"
-                                    value={bucket}
-                                    onChange={(e) => setBucket(e.target.value)}
-                                    placeholder="shiplet-db-backups"
-                                    className="font-mono text-xs"
-                                    required
-                                />
-                            </Field>
-                            <Field>
-                                <FieldLabel htmlFor="dst-region">Region</FieldLabel>
-                                <Input
-                                    id="dst-region"
-                                    value={region}
-                                    onChange={(e) => setRegion(e.target.value)}
-                                    placeholder="us-east-1"
-                                    className="font-mono text-xs"
-                                />
-                            </Field>
-                        </div>
-                        <Field>
-                            <FieldLabel htmlFor="dst-endpoint">S3 Endpoint URL</FieldLabel>
-                            <Input
-                                id="dst-endpoint"
-                                value={endpoint}
-                                onChange={(e) => setEndpoint(e.target.value)}
-                                placeholder="https://s3.us-east-1.amazonaws.com"
-                                className="font-mono text-xs"
-                            />
-                        </Field>
-                        <DialogFooter>
-                            <Button type="button" variant="muted" onClick={() => setOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={!name.trim() || !bucket.trim() || createMutation.isPending}>
-                                Save Destination
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <S3BackupFormDialog
+                key={editing?.id ?? (dialogOpen ? 'new' : 'closed')}
+                open={dialogOpen}
+                onOpenChange={setDialogOpen}
+                editing={editing}
+            />
+
+            <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+                <AlertDialogContent className="bg-card">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently remove the saved S3 credentials for{' '}
+                            <code className="font-mono">s3://{deleting?.bucket}</code> from Shiplet.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            disabled={removeMutation.isPending}
+                            onClick={() => deleting && removeMutation.mutate(deleting.id)}
+                        >
+                            {removeMutation.isPending ? 'Deleting...' : 'Delete Destination'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </Card>
     )
 }
@@ -1651,7 +1882,9 @@ export function NotificationsSettings() {
         <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
                 <CardTitle>Notifications & Webhooks</CardTitle>
-                <CardDescription>Receive real-time alerts via Email, Telegram or Discord when deployments or servers fail.</CardDescription>
+                <CardDescription>
+                    Receive real-time alerts via Slack, Discord, Telegram, Email, or webhooks for deployment, backup, and server events.
+                </CardDescription>
                 <CardAction>
                     <Button size="sm" onClick={() => setOpen(true)}>
                         <Plus data-icon="inline-start" />
@@ -1747,7 +1980,7 @@ export function NotificationsSettings() {
                                 value={target}
                                 onChange={(e) => setTarget(e.target.value)}
                                 placeholder="https://hooks.slack.com/services/..."
-                                className="font-mono text-xs"
+
                                 required
                             />
                         </Field>
