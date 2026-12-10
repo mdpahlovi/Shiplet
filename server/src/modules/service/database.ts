@@ -9,12 +9,11 @@ type BodyOf<E extends DatabaseEngine> = Extract<DatabaseBody, { engine: E }>;
 
 const FLUX_HELM = { group: "helm.toolkit.fluxcd.io", version: "v2", plural: "helmreleases" } as const;
 const FLUX_SOURCE = { group: "source.toolkit.fluxcd.io", version: "v1", plural: "helmrepositories" } as const;
-const REPOSITORY_NAME = "bitnami";
+const REPOSITORY_NAME = "helmforge";
 
 type EngineSpec<E extends DatabaseEngine> = {
     chart: string;
     version: string;
-    configTargets?: { username: string; database: string };
     secret: (body: BodyOf<E>) => Record<string, string>;
     values: (body: BodyOf<E>, secretName: string) => Record<string, unknown>;
 };
@@ -24,74 +23,85 @@ const randomKey = () => randomBytes(24).toString("base64");
 export const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
     postgresql: {
         chart: "postgresql",
-        version: "18.12.28",
-        configTargets: { username: "auth.username", database: "auth.database" },
+        version: "3.0.0",
         secret: (body) => ({
-            password: body.password,
             "postgres-password": body.rootPassword,
+            "user-password": body.password,
             "replication-password": body.password,
         }),
         values: (body, secretName) => ({
             architecture: body.replica > 0 ? "replication" : "standalone",
-            readReplicas: { replicaCount: body.replica },
-            auth: { enablePostgresUser: true, existingSecret: secretName, usePasswordFiles: true },
+            ...(body.replica > 0 && {
+                replication: { readReplicas: { replicaCount: body.replica } },
+            }),
+            auth: {
+                username: body.username,
+                database: body.database,
+                existingSecret: secretName,
+            },
         }),
     },
     mysql: {
         chart: "mysql",
-        version: "14.0.3",
-        configTargets: { username: "auth.username", database: "auth.database" },
+        version: "3.0.0",
         secret: (body) => ({
-            "mysql-password": body.password,
             "mysql-root-password": body.rootPassword,
+            "mysql-user-password": body.password,
             "mysql-replication-password": body.password,
         }),
         values: (body, secretName) => ({
-            image: { repository: "bitnamilegacy/mysql" },
             architecture: body.replica > 0 ? "replication" : "standalone",
-            secondary: { replicaCount: body.replica },
-            auth: { createDatabase: true, existingSecret: secretName, usePasswordFiles: true },
+            ...(body.replica > 0 && {
+                replication: { readReplicas: { replicaCount: body.replica } },
+            }),
+            auth: {
+                username: body.username,
+                database: body.database,
+                existingSecret: secretName,
+            },
         }),
     },
     mongodb: {
         chart: "mongodb",
-        version: "20.0.23",
-        configTargets: { username: "auth.usernames[0]", database: "auth.databases[0]" },
+        version: "1.9.2",
         secret: (body) => ({
-            "mongodb-passwords": body.password,
+            "mongodb-root-username": "root",
             "mongodb-root-password": body.rootPassword,
-            "mongodb-replica-set-key": randomKey(),
+            "replica-set-key": randomKey(),
         }),
         values: (body, secretName) => ({
             architecture: body.replica > 0 ? "replicaset" : "standalone",
             // replica = extra members besides the primary
             ...(body.replica > 0 && {
-                replicaCount: body.replica + 1,
+                replicaSet: { name: "rs0", members: body.replica + 1 },
                 arbiter: { enabled: (body.replica + 1) % 2 === 0 },
             }),
-            auth: { enabled: true, existingSecret: secretName },
-            usePasswordFiles: true,
+            auth: {
+                enabled: true,
+                existingSecret: secretName,
+                ...(body.replica > 0 && { existingKeySecret: secretName }),
+                users: [{ username: body.username, password: body.password, database: body.database }],
+            },
         }),
     },
     redis: {
         chart: "redis",
-        version: "28.3.16",
-        secret: (body) => ({ password: body.password }),
+        version: "4.0.0",
+        secret: (body) => ({ "redis-password": body.password }),
         values: (body, secretName) => ({
             architecture: body.replica > 0 ? "replication" : "standalone",
-            replica: { replicaCount: body.replica },
+            ...(body.replica > 0 && {
+                replication: { replicaCount: body.replica },
+            }),
             auth: {
                 enabled: true,
                 existingSecret: secretName,
-                existingSecretPasswordKey: "password",
-                usePasswordFiles: true,
             },
         }),
     },
 };
 
 const secretNameOf = (release: string) => `${release}-secret`;
-const configMapNameOf = (release: string) => `${release}-configmap`;
 const instanceSelectorOf = (release: string) => `app.kubernetes.io/instance=${release}`;
 
 async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Error) {
@@ -105,21 +115,33 @@ async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Erro
 
 const PORTS: { [E in DatabaseEngine]: number } = { postgresql: 5432, mysql: 3306, mongodb: 27017, redis: 6379 };
 
-/** Mirrors Bitnami's `common.names.fullname` (no fullnameOverride). */
+const truncate = (value: string, max = 63) => value.slice(0, max).replace(/-+$/, "");
+
+/** Mirrors HelmForge's `<chart>.fullname` helper (no fullnameOverride). */
 function fullnameOf(engine: DatabaseEngine, release: string) {
     const chart = ENGINES[engine].chart;
-    return (release.includes(chart) ? release : `${release}-${chart}`).slice(0, 63).replace(/-+$/, "");
+    if (engine === "postgresql" || engine === "mysql") {
+        return truncate(`${release}-${chart}`);
+    }
+    return truncate(release.includes(chart) ? release : `${release}-${chart}`);
+}
+
+/** Mirrors HelmForge's `postgresql.nameWithSuffix` helper. */
+function nameWithSuffix(base: string, suffix: string) {
+    return truncate(`${truncate(base, 63 - suffix.length)}${suffix}`);
 }
 
 function serviceNamesOf(engine: DatabaseEngine, release: string, replicated: boolean) {
     const full = fullnameOf(engine, release);
     switch (engine) {
         case "postgresql":
-            return replicated ? { primary: `${full}-primary`, read: `${full}-read` } : { primary: full, read: null };
+            return replicated
+                ? { primary: nameWithSuffix(full, "-primary"), read: nameWithSuffix(full, "-replicas") }
+                : { primary: full, read: null };
         case "mysql":
-            return replicated ? { primary: `${full}-primary`, read: `${full}-secondary` } : { primary: full, read: null };
+            return replicated ? { primary: `${full}-source`, read: `${full}-replicas` } : { primary: full, read: null };
         case "redis":
-            return { primary: `${full}-master`, read: replicated ? `${full}-replicas` : null };
+            return replicated ? { primary: `${full}-primary`, read: `${full}-replicas` } : { primary: `${full}-client`, read: null };
         case "mongodb":
             // Replica set: seed via the headless Service; the driver discovers members and routes reads.
             return { primary: replicated ? `${full}-headless` : full, read: null };
@@ -145,9 +167,7 @@ export abstract class Database {
     static async deploy<E extends DatabaseEngine>(params: { namespace: string; release: string; body: BodyOf<E> }) {
         const { namespace, release, body } = params;
         const spec = ENGINES[body.engine];
-        const targets = spec.configTargets;
         const secretName = secretNameOf(release);
-        const configMapName = configMapNameOf(release);
         const undo: (() => Promise<unknown>)[] = [];
 
         try {
@@ -160,7 +180,7 @@ export abstract class Database {
                             apiVersion: "source.toolkit.fluxcd.io/v1",
                             kind: "HelmRepository",
                             metadata: { name: REPOSITORY_NAME, namespace },
-                            spec: { type: "oci", interval: "1h", url: "oci://registry-1.docker.io/bitnamicharts" },
+                            spec: { type: "oci", interval: "1h", url: "oci://ghcr.io/helmforgedev/helm" },
                         },
                     }),
                 ),
@@ -174,19 +194,6 @@ export abstract class Database {
                 }),
             );
             undo.push(() => cluster(() => core.deleteNamespacedSecret({ namespace, name: secretName })));
-
-            if (targets && "database" in body && "username" in body) {
-                await cluster(() =>
-                    core.createNamespacedConfigMap({
-                        namespace,
-                        body: {
-                            metadata: { name: configMapName, namespace },
-                            data: { database: body.database, username: body.username },
-                        },
-                    }),
-                );
-                undo.push(() => cluster(() => core.deleteNamespacedConfigMap({ namespace, name: configMapName })));
-            }
 
             await cluster(() =>
                 custom.createNamespacedCustomObject({
@@ -209,24 +216,6 @@ export abstract class Database {
                             },
                             install: { remediation: { retries: 3 } },
                             upgrade: { cleanupOnFail: true, remediation: { retries: 3 } },
-                            ...(targets && {
-                                valuesFrom: [
-                                    {
-                                        kind: "ConfigMap",
-                                        name: configMapName,
-                                        valuesKey: "username",
-                                        targetPath: targets.username,
-                                        literal: true,
-                                    },
-                                    {
-                                        kind: "ConfigMap",
-                                        name: configMapName,
-                                        valuesKey: "database",
-                                        targetPath: targets.database,
-                                        literal: true,
-                                    },
-                                ],
-                            }),
                             values: spec.values(body, secretName),
                         },
                     },
@@ -246,10 +235,6 @@ export abstract class Database {
         );
         await ignore(
             cluster(() => core.deleteNamespacedSecret({ namespace, name: secretNameOf(release) })),
-            NotFound,
-        );
-        await ignore(
-            cluster(() => core.deleteNamespacedConfigMap({ namespace, name: configMapNameOf(release) })),
             NotFound,
         );
         await ignore(
