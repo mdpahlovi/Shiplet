@@ -40,6 +40,14 @@ const backup = {
     s3BackupId: t.Nullable(t.String()),
 };
 
+const backupSnapshot = t.Object({
+    id: t.String(),
+    filename: t.String(),
+    status: t.UnionEnum(["running", "success", "failed"]),
+    sizeBytes: t.Number(),
+    createdAt: t.Date(),
+});
+
 const pods = t.Object({
     name: t.String(),
     ready: t.Object({
@@ -115,6 +123,15 @@ export const ServiceModel = {
     deployment,
     params: t.Object({ id: t.String() }),
     deploymentParams: t.Object({ id: t.String(), deploymentId: t.String() }),
+    backupParams: t.Object({
+        id: t.String(),
+        backupId: t.String({
+            minLength: 1,
+            maxLength: 255,
+            pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]*$",
+            error: "Invalid backup snapshot filename",
+        }),
+    }),
     listQuery: t.Object({
         projectId: t.String({ minLength: 1 }),
         kind: t.Optional(kind),
@@ -176,6 +193,16 @@ export const ServiceModel = {
         success: t.Boolean(),
         message: t.String(),
         data: t.Object({ ...connection, ...backup }),
+    }),
+    backupSnapshotResponse: t.Object({
+        success: t.Boolean(),
+        message: t.String(),
+        data: backupSnapshot,
+    }),
+    backupSnapshotListResponse: t.Object({
+        success: t.Boolean(),
+        message: t.String(),
+        data: t.Array(backupSnapshot),
     }),
     resourceResponse: t.Object({
         success: t.Boolean(),

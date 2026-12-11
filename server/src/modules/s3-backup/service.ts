@@ -1,9 +1,9 @@
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "../../database";
-import { s3Backup } from "../../database/schema";
+import { database, s3Backup } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, visibleTo, type Actor } from "../../lib/access";
 import { decrypt, encrypt } from "../../lib/crypto";
-import { NotFound } from "../../lib/errors";
+import { Conflict, NotFound } from "../../lib/errors";
 import type { S3BackupModel } from "./model";
 import { normalizeBucket, normalizeEndpoint, normalizeRegion, testS3Connection } from "./s3";
 
@@ -92,7 +92,9 @@ export abstract class S3Backup {
                 ? normalizeRegion(nextProvider, body.region ?? existing.region)
                 : existing.region;
         const endpointChanged = body.endpoint !== undefined || body.provider !== undefined || body.region !== undefined;
-        const nextEndpoint = endpointChanged ? normalizeEndpoint(nextProvider, nextRegion, body.endpoint ?? existing.endpoint) : existing.endpoint;
+        const nextEndpoint = endpointChanged
+            ? normalizeEndpoint(nextProvider, nextRegion, body.endpoint ?? existing.endpoint)
+            : existing.endpoint;
 
         const [row] = await db
             .update(s3Backup)
@@ -120,6 +122,11 @@ export abstract class S3Backup {
     static async remove(actor: Actor, id: string) {
         const existing = await S3Backup.find(actor, id);
         await assertCanManage(actor, existing.userId);
+
+        const [inUse] = await db.select({ id: database.id }).from(database).where(eq(database.s3BackupId, id)).limit(1);
+        if (inUse) {
+            throw new Conflict("This S3 backup destination is currently used by a database service");
+        }
 
         await db.delete(s3Backup).where(eq(s3Backup.id, id));
 

@@ -144,6 +144,21 @@ export type DatabaseConfig = {
     s3BackupId: string | null
 }
 
+export type UpdateDatabaseBackupPayload = {
+    backupEnabled: boolean
+    backupCron: string
+    backupRetention: number
+    s3BackupId: string | null
+}
+
+export type DatabaseBackupSnapshot = {
+    id: string
+    filename: string
+    status: 'running' | 'success' | 'failed'
+    sizeBytes: number
+    createdAt: string
+}
+
 export type ServicePod = {
     name: string
     ready: {
@@ -183,6 +198,12 @@ export const servicesApi = {
         return `${apiPrefix}/services/${encodeURIComponent(id)}/deployments/${encodeURIComponent(deploymentId)}/logs${qs ? `?${qs}` : ''}`
     },
     getDatabase: (id: string) => axios.get<AxiosResponse<DatabaseConfig>>(`/services/${id}/database`),
+    updateBackup: (id: string, payload: UpdateDatabaseBackupPayload) =>
+        axios.put<AxiosResponse<DatabaseConfig>>(`/services/${id}/backup`, payload),
+    backups: (id: string) => axios.get<AxiosResponse<DatabaseBackupSnapshot[]>>(`/services/${id}/backups`),
+    triggerBackup: (id: string) => axios.post<AxiosResponse<DatabaseBackupSnapshot>>(`/services/${id}/backups`),
+    deleteBackup: (id: string, backupId: string) =>
+        axios.delete<{ success: boolean; message: string }>(`/services/${id}/backups/${encodeURIComponent(backupId)}`),
     resource: (id: string) => axios.get<AxiosResponse<ServiceResource>>(`/services/${id}/resource`),
     logsStreamUrl: (id: string, params: ServiceLogsParams) => {
         const searchParams = new URLSearchParams({ pod: params.pod })

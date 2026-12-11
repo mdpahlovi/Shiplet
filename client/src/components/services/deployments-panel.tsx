@@ -255,10 +255,7 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
     const { data: deploymentsData } = useQuery({
         queryKey: ['service-deployments', serviceId],
         queryFn: () => servicesApi.deployments(serviceId),
-        refetchInterval: (query) => {
-            const list = query.state.data?.data.data
-            return list?.some((d) => d.status === 'running') ? 2000 : 5000
-        },
+        refetchInterval: (query) => (query.state.data?.data.data.some((d) => d.status === 'running') ? 5000 : 10000),
     })
     const deployments = deploymentsData?.data.data ?? []
 
@@ -274,7 +271,7 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
         queryKey: ['service-deployment', serviceId, activeId],
         queryFn: () => servicesApi.deployment(serviceId, activeId ?? ''),
         enabled: Boolean(activeId),
-        refetchInterval: (query) => (query.state.data?.data.data.status === 'running' ? 1500 : false),
+        refetchInterval: (query) => (query.state.data?.data.data.status === 'running' ? 3000 : false),
     })
     const detail = detailData?.data.data
 

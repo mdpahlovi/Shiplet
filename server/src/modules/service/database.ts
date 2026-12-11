@@ -4,10 +4,10 @@ import { cluster, core, custom } from "../../lib/kubernetes";
 import { ServiceModel } from "./model";
 
 type DatabaseBody = ServiceModel["databaseBody"];
-type DatabaseEngine = DatabaseBody["engine"];
+export type DatabaseEngine = DatabaseBody["engine"];
 type BodyOf<E extends DatabaseEngine> = Extract<DatabaseBody, { engine: E }>;
 
-const FLUX_HELM = { group: "helm.toolkit.fluxcd.io", version: "v2", plural: "helmreleases" } as const;
+export const FLUX_HELM = { group: "helm.toolkit.fluxcd.io", version: "v2", plural: "helmreleases" } as const;
 const FLUX_SOURCE = { group: "source.toolkit.fluxcd.io", version: "v1", plural: "helmrepositories" } as const;
 const REPOSITORY_NAME = "helmforge";
 
@@ -18,9 +18,7 @@ type EngineSpec<E extends DatabaseEngine> = {
     values: (body: BodyOf<E>, secretName: string) => Record<string, unknown>;
 };
 
-const randomKey = () => randomBytes(24).toString("base64");
-
-export const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
+const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
     postgresql: {
         chart: "postgresql",
         version: "3.0.0",
@@ -67,7 +65,7 @@ export const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
         secret: (body) => ({
             "mongodb-root-username": "root",
             "mongodb-root-password": body.rootPassword,
-            "replica-set-key": randomKey(),
+            "replica-set-key": randomBytes(24).toString("base64"),
         }),
         values: (body, secretName) => ({
             architecture: body.replica > 0 ? "replicaset" : "standalone",
@@ -115,10 +113,10 @@ async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Erro
 
 const PORTS: { [E in DatabaseEngine]: number } = { postgresql: 5432, mysql: 3306, mongodb: 27017, redis: 6379 };
 
-const truncate = (value: string, max = 63) => value.slice(0, max).replace(/-+$/, "");
+export const truncate = (value: string, max = 63) => value.slice(0, max).replace(/-+$/, "");
 
 /** Mirrors HelmForge's `<chart>.fullname` helper (no fullnameOverride). */
-function fullnameOf(engine: DatabaseEngine, release: string) {
+export function fullnameOf(engine: DatabaseEngine, release: string) {
     const chart = ENGINES[engine].chart;
     if (engine === "postgresql" || engine === "mysql") {
         return truncate(`${release}-${chart}`);

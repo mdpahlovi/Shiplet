@@ -1,13 +1,16 @@
 import { and, desc, eq, getTableColumns, ilike, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
-import { application, chartSource, database, deployment, project, service } from "../../database/schema";
+import { application, chartSource, database, deployment, project, s3Backup, service } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/access";
 import { decrypt, decryptNullable, encrypt } from "../../lib/crypto";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors";
 import { GitProvider } from "../git-provider/service";
 import { Registry } from "../registry/service";
+import type { S3ConnectionConfig } from "../s3-backup/s3";
+import { S3Backup } from "../s3-backup/service";
 import { Application } from "./application";
+import { assertValidCron, Backup, isSupported as isBackupSupported, toS3Config } from "./backup";
 import { Builder } from "./builder";
 import { Database } from "./database";
 import { Deployment } from "./deployment";
@@ -78,6 +81,36 @@ export abstract class Service {
 
         if (!row) throw new NotFound("Service not found");
         return row;
+    }
+
+    static async findDatabase(actor: Actor, id: string) {
+        const [row] = await db
+            .select({
+                namespace: project.namespace,
+                kind: service.kind,
+                release: service.releaseName,
+                userId: service.userId,
+                database,
+                s3Backup,
+            })
+            .from(service)
+            .innerJoin(project, eq(service.projectId, project.id))
+            .leftJoin(database, eq(database.serviceId, service.id))
+            .leftJoin(s3Backup, eq(database.s3BackupId, s3Backup.id))
+            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
+            .limit(1);
+
+        if (!row) throw new NotFound("Service not found");
+        if (row.kind !== "database") throw new BadRequest("Service is not a database");
+        if (!row.database) throw new NotFound("Database details not found");
+
+        return {
+            namespace: row.namespace,
+            release: row.release,
+            userId: row.userId,
+            database: row.database,
+            s3: row.s3Backup ? toS3Config(row.s3Backup) : null,
+        };
     }
 
     static async list(actor: Actor, query: ServiceModel["listQuery"]) {
@@ -446,19 +479,9 @@ export abstract class Service {
     }
 
     static async getDatabase(actor: Actor, id: string) {
-        const [row] = await db
-            .select({ service, database, namespace: project.namespace })
-            .from(service)
-            .innerJoin(project, eq(service.projectId, project.id))
-            .leftJoin(database, eq(database.serviceId, service.id))
-            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
-            .limit(1);
+        const row = await Service.findDatabase(actor, id);
 
-        if (!row) throw new NotFound("Service not found");
-        if (row.service.kind !== "database") throw new BadRequest("Service is not a database");
-        if (!row.database) throw new NotFound("Database details not found");
-
-        const endpoints = await Database.endpoints(row.namespace, row.service.releaseName, row.database.engine);
+        const endpoints = await Database.endpoints(row.namespace, row.release, row.database.engine);
 
         return {
             success: true,
@@ -479,35 +502,135 @@ export abstract class Service {
     }
 
     static async backupDatabase(actor: Actor, id: string, body: ServiceModel["backupDatabaseBody"]) {
-        const [row] = await db
-            .select({ service, database, namespace: project.namespace })
-            .from(service)
-            .innerJoin(project, eq(service.projectId, project.id))
-            .leftJoin(database, eq(database.serviceId, service.id))
-            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
-            .limit(1);
+        const row = await Service.findDatabase(actor, id);
+        await assertCanManage(actor, row.userId);
 
-        if (!row) throw new NotFound("Service not found");
-        if (row.service.kind !== "database") throw new BadRequest("Service is not a database");
-        if (!row.database) throw new NotFound("Database details not found");
+        if (!isBackupSupported(row.database.engine)) {
+            throw new BadRequest(`S3 backups are not supported for ${row.database.engine}`);
+        }
 
-        const endpoints = await Database.endpoints(row.namespace, row.service.releaseName, row.database.engine);
+        const backupCron = assertValidCron(body.backupCron);
+        const s3BackupId = body.s3BackupId?.trim() || null;
+
+        if (body.backupEnabled && !s3BackupId) {
+            throw new BadRequest("S3 backup destination is required when backups are enabled");
+        }
+
+        let s3Config: S3ConnectionConfig | null = null;
+        if (s3BackupId) {
+            if (s3BackupId !== row.database.s3BackupId) {
+                const destination = await S3Backup.find(actor, s3BackupId);
+                s3Config = {
+                    provider: destination.provider,
+                    bucket: destination.bucket,
+                    region: destination.region,
+                    endpoint: destination.endpoint,
+                    accessKeyId: destination.accessKeyId,
+                    secretAccessKey: destination.secretAccessKey,
+                };
+            } else {
+                if (!row.s3) throw new NotFound("S3 backup destination not found");
+                s3Config = row.s3;
+            }
+        }
+
+        await Backup.config({
+            namespace: row.namespace,
+            release: row.release,
+            engine: row.database.engine,
+            enabled: body.backupEnabled,
+            schedule: backupCron,
+            s3: s3Config,
+        });
+
+        const [updated] = await db
+            .update(database)
+            .set({
+                backupEnabled: body.backupEnabled,
+                backupCron,
+                backupRetention: body.backupRetention,
+                s3BackupId,
+            })
+            .where(eq(database.id, row.database.id))
+            .returning();
+
+        if (s3Config && body.backupRetention < row.database.backupRetention) {
+            void Backup.prune(row.namespace, row.release, s3Config, body.backupRetention).catch((error) => {
+                console.error(`Failed to prune old backups for ${row.namespace}/${row.release}:`, error);
+            });
+        }
+
+        const endpoints = await Database.endpoints(row.namespace, row.release, updated.engine);
 
         return {
             success: true,
-            message: "Database connection retrieved successfully",
+            message: "Database backup configuration updated successfully",
             data: {
-                engine: row.database.engine,
+                engine: updated.engine,
                 ...endpoints,
-                database: row.database.database,
-                username: row.database.username,
-                password: decrypt(row.database.password),
-                rootPassword: decryptNullable(row.database.rootPassword),
-                backupEnabled: row.database.backupEnabled,
-                backupCron: row.database.backupCron,
-                backupRetention: row.database.backupRetention,
-                s3BackupId: row.database.s3BackupId,
+                database: updated.database,
+                username: updated.username,
+                password: decrypt(updated.password),
+                rootPassword: decryptNullable(updated.rootPassword),
+                backupEnabled: updated.backupEnabled,
+                backupCron: updated.backupCron,
+                backupRetention: updated.backupRetention,
+                s3BackupId: updated.s3BackupId,
             },
+        };
+    }
+
+    static async listDatabaseBackups(actor: Actor, id: string) {
+        const row = await Service.findDatabase(actor, id);
+
+        const snapshots = await Backup.list({
+            namespace: row.namespace,
+            release: row.release,
+            engine: row.database.engine,
+            s3: row.s3,
+        });
+
+        return {
+            success: true,
+            message: "Database backups retrieved successfully",
+            data: snapshots,
+        };
+    }
+
+    static async triggerDatabaseBackup(actor: Actor, id: string) {
+        const row = await Service.findDatabase(actor, id);
+        await assertCanManage(actor, row.userId);
+
+        const snapshot = await Backup.trigger({
+            namespace: row.namespace,
+            release: row.release,
+            engine: row.database.engine,
+            s3: row.s3,
+            retention: row.database.backupRetention,
+        });
+
+        return {
+            success: true,
+            message: "Database backup started",
+            data: snapshot,
+        };
+    }
+
+    static async deleteDatabaseBackup(actor: Actor, id: string, backupId: string) {
+        const row = await Service.findDatabase(actor, id);
+        await assertCanManage(actor, row.userId);
+
+        await Backup.remove({
+            namespace: row.namespace,
+            release: row.release,
+            engine: row.database.engine,
+            s3: row.s3,
+            backupId,
+        });
+
+        return {
+            success: true,
+            message: "Backup snapshot deleted successfully",
         };
     }
 
@@ -537,6 +660,7 @@ export abstract class Service {
 
         if (existing.kind === "database") {
             await Database.remove(existing.namespace, existing.releaseName);
+            await Backup.cleanup(existing.namespace, existing.releaseName);
         } else if (existing.kind === "application") {
             await Application.remove(existing.namespace, existing.releaseName);
         }

@@ -112,10 +112,46 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
             description: "Retrieves connection details, credentials, and backup configuration for a database service.",
         },
     })
-    .post("/:id/backup", (ctx) => Service.backupDatabase(getActor(ctx), ctx.params.id, ctx.body), {
+    .put("/:id/backup", (ctx) => Service.backupDatabase(getActor(ctx), ctx.params.id, ctx.body), {
         auth: true,
         params: ServiceModel.params,
         body: ServiceModel.backupDatabaseBody,
+        response: { 200: ServiceModel.databaseResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Update database backup configuration",
+            description: "Configures S3 backup schedule, retention, and storage destination for a database service.",
+        },
+    })
+    .get("/:id/backups", (ctx) => Service.listDatabaseBackups(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServiceModel.params,
+        response: { 200: ServiceModel.backupSnapshotListResponse, 400: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "List database backup snapshots",
+            description: "Lists stored S3 backup archives and active or failed backup jobs for a database service.",
+        },
+    })
+    .post("/:id/backups", (ctx) => Service.triggerDatabaseBackup(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServiceModel.params,
+        response: { 200: ServiceModel.backupSnapshotResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Trigger an immediate database backup",
+            description: "Creates a Kubernetes Job from the backup CronJob template.",
+        },
+    })
+    .delete("/:id/backups/:backupId", (ctx) => Service.deleteDatabaseBackup(getActor(ctx), ctx.params.id, ctx.params.backupId), {
+        auth: true,
+        params: ServiceModel.backupParams,
+        response: { 200: ServiceModel.deleteResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Delete a database backup snapshot",
+            description: "Deletes a stored database backup snapshot from S3.",
+        },
     })
     .get("/:id/application", (ctx) => Service.getApplication(getActor(ctx), ctx.params.id), {
         auth: true,

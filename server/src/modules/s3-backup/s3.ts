@@ -22,8 +22,63 @@ export type S3TestResult = {
     latencyMs: number;
 };
 
+export type S3Object = {
+    key: string;
+    filename: string;
+    sizeBytes: number;
+    lastModified: Date;
+};
+
 const TIMEOUT_MS = 10_000;
 const EMPTY_PAYLOAD_HASH = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
+function decodeXmlEntities(value: string): string {
+    return value
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'");
+}
+
+function extractTag(xml: string, tag: string): string | null {
+    const match = xml.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`));
+    return match ? decodeXmlEntities(match[1]) : null;
+}
+
+export function parseListObjectsV2Xml(xml: string): {
+    objects: S3Object[];
+    isTruncated: boolean;
+    nextContinuationToken: string | null;
+} {
+    const objects: S3Object[] = [];
+    const entryRegex = /<Contents>([\s\S]*?)<\/Contents>/g;
+
+    for (const match of xml.matchAll(entryRegex)) {
+        const block = match[1];
+        const key = extractTag(block, "Key");
+        const sizeRaw = extractTag(block, "Size");
+        const modifiedRaw = extractTag(block, "LastModified");
+
+        if (!key || key.endsWith("/")) continue;
+
+        const filename = key.split("/").pop() ?? key;
+        const sizeBytes = sizeRaw ? Number.parseInt(sizeRaw, 10) : 0;
+        const lastModified = modifiedRaw ? new Date(modifiedRaw) : new Date(0);
+
+        objects.push({
+            key,
+            filename,
+            sizeBytes: Number.isFinite(sizeBytes) ? sizeBytes : 0,
+            lastModified: Number.isNaN(lastModified.getTime()) ? new Date(0) : lastModified,
+        });
+    }
+
+    const isTruncated = extractTag(xml, "IsTruncated") === "true";
+    const nextContinuationToken = extractTag(xml, "NextContinuationToken");
+
+    return { objects, isTruncated, nextContinuationToken };
+}
 
 export function defaultRegion(provider: S3BackupProvider): string {
     return provider === "r2" ? "auto" : "us-east-1";
@@ -39,7 +94,13 @@ export function normalizeBucket(raw: string): string {
         throw new BadRequest("Bucket name is required");
     }
 
-    if (cleaned.length < 3 || cleaned.length > 63 || /\s/.test(cleaned) || cleaned.includes("..") || !/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/.test(cleaned)) {
+    if (
+        cleaned.length < 3 ||
+        cleaned.length > 63 ||
+        /\s/.test(cleaned) ||
+        cleaned.includes("..") ||
+        !/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/.test(cleaned)
+    ) {
         throw new BadRequest("Invalid S3 bucket name. Use 3-63 lowercase letters, numbers, dots, or hyphens.");
     }
 
@@ -89,7 +150,12 @@ export function normalizeEndpoint(provider: S3BackupProvider, region: string, ra
 
 function isIpOrLocalhost(hostname: string): boolean {
     const unwrapped = hostname.replace(/^\[|\]$/g, "");
-    return unwrapped === "localhost" || unwrapped.endsWith(".localhost") || /^\d{1,3}(\.\d{1,3}){3}$/.test(unwrapped) || unwrapped.includes(":");
+    return (
+        unwrapped === "localhost" ||
+        unwrapped.endsWith(".localhost") ||
+        /^\d{1,3}(\.\d{1,3}){3}$/.test(unwrapped) ||
+        unwrapped.includes(":")
+    );
 }
 
 export function buildS3RequestUrl(
@@ -106,7 +172,9 @@ export function buildS3RequestUrl(
     const usePathStyle = provider === "minio" || isIpOrLocalhost(url.hostname) || url.hostname.startsWith(`${bucket}.`);
 
     if (usePathStyle) {
-        const segments = [basePath, encodeURIComponent(bucket), ...(cleanKey ? cleanKey.split("/").map(encodeURIComponent) : [])].filter(Boolean);
+        const segments = [basePath, encodeURIComponent(bucket), ...(cleanKey ? cleanKey.split("/").map(encodeURIComponent) : [])].filter(
+            Boolean,
+        );
         url.pathname = `/${segments.join("/")}`;
     } else {
         url.hostname = `${bucket}.${url.hostname}`;
@@ -164,7 +232,9 @@ export function signAwsV4Request(params: {
     const canonicalHeaders = `host:${host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${amzDate}\n`;
     const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
 
-    const canonicalRequest = [params.method.toUpperCase(), canonicalUri, sortedQuery, canonicalHeaders, signedHeaders, payloadHash].join("\n");
+    const canonicalRequest = [params.method.toUpperCase(), canonicalUri, sortedQuery, canonicalHeaders, signedHeaders, payloadHash].join(
+        "\n",
+    );
 
     const credentialScope = `${dateStamp}/${params.region}/s3/aws4_request`;
     const stringToSign = ["AWS4-HMAC-SHA256", amzDate, credentialScope, sha256Hex(canonicalRequest)].join("\n");
@@ -237,4 +307,109 @@ export async function testS3Connection(config: S3ConnectionConfig): Promise<S3Te
         const reason = error instanceof Error ? error.message : String(error);
         throw new BadRequest(`Could not reach S3 endpoint: ${reason}`);
     }
+}
+
+export async function listS3Objects(config: S3ConnectionConfig, prefix: string): Promise<S3Object[]> {
+    const normalizedPrefix = prefix.replace(/^\/+/, "");
+    const results: S3Object[] = [];
+    let continuationToken: string | null = null;
+
+    for (let page = 0; page < 20; page++) {
+        const query: Record<string, string> = {
+            "list-type": "2",
+            prefix: normalizedPrefix,
+        };
+        if (continuationToken) {
+            query["continuation-token"] = continuationToken;
+        }
+
+        const url = buildS3RequestUrl(config.provider, config.endpoint, config.bucket, undefined, query);
+        const headers = signAwsV4Request({
+            method: "GET",
+            url,
+            region: config.region,
+            accessKeyId: config.accessKeyId,
+            secretAccessKey: config.secretAccessKey,
+        });
+
+        let res: Response;
+        try {
+            res = await fetch(url.toString(), {
+                method: "GET",
+                headers,
+                redirect: "manual",
+                signal: AbortSignal.timeout(TIMEOUT_MS),
+            });
+        } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            throw new BadRequest(`Could not list S3 backups: ${reason}`);
+        }
+
+        if (res.status === 404) {
+            return [];
+        }
+        if (res.status === 401 || res.status === 403) {
+            throw new BadRequest(`S3 access denied when listing bucket "${config.bucket}".`);
+        }
+        if (!res.ok) {
+            throw new BadRequest(`Failed to list S3 backups (HTTP ${res.status})`);
+        }
+
+        const xml = await res.text();
+        const parsed = parseListObjectsV2Xml(xml);
+        results.push(...parsed.objects);
+
+        if (!parsed.isTruncated || !parsed.nextContinuationToken) {
+            break;
+        }
+        continuationToken = parsed.nextContinuationToken;
+    }
+
+    return results.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
+}
+
+export async function deleteS3Object(config: S3ConnectionConfig, key: string): Promise<void> {
+    const url = buildS3RequestUrl(config.provider, config.endpoint, config.bucket, key);
+    const headers = signAwsV4Request({
+        method: "DELETE",
+        url,
+        region: config.region,
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey,
+    });
+
+    let res: Response;
+    try {
+        res = await fetch(url.toString(), {
+            method: "DELETE",
+            headers,
+            redirect: "manual",
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+    } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new BadRequest(`Could not delete S3 backup: ${reason}`);
+    }
+
+    if (res.ok || res.status === 204 || res.status === 404) {
+        return;
+    }
+    if (res.status === 401 || res.status === 403) {
+        throw new BadRequest(`S3 access denied when deleting backup from bucket "${config.bucket}".`);
+    }
+    throw new BadRequest(`Failed to delete S3 backup (HTTP ${res.status})`);
+}
+
+export async function pruneS3Objects(config: S3ConnectionConfig, prefix: string, keepCount: number): Promise<number> {
+    if (keepCount < 1) return 0;
+
+    const objects = await listS3Objects(config, prefix);
+    const stale = objects.slice(keepCount);
+
+    let deleted = 0;
+    for (const item of stale) {
+        await deleteS3Object(config, item.key);
+        deleted++;
+    }
+    return deleted;
 }

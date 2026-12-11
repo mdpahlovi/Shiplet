@@ -1,3 +1,4 @@
+import { useAppForm } from '@/components/form/form-context'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -14,23 +15,42 @@ import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader,
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toast'
-import type { Backup, DatabaseConfig, ErrorResponse, Service } from '@/lib/api'
-import { servicesApi } from '@/lib/api'
+import type { DatabaseBackupSnapshot, DatabaseConfig, ErrorResponse, S3Backup, Service } from '@/lib/api'
+import { s3BackupsApi, servicesApi } from '@/lib/api'
 import { formatBytes, formatRelativeTime } from '@/lib/format'
-import { daysAgo, seeded } from '@/lib/mock/utils'
 import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, Server } from 'lucide-react'
 import { useState } from 'react'
 import { ArchiveAdd, Copy, Eye, EyeOff2, ShieldCheck, Trash } from 'reicon-react'
+import { z } from 'zod'
 import { ServiceLogs } from './logs/service-logs'
 import { podStatusBadgeClass } from './logs/utils'
+
+const backupScheduleSchema = z
+    .object({
+        backupEnabled: z.boolean(),
+        backupCron: z.string().trim().min(1, 'Cron expression is required'),
+        backupRetention: z
+            .string()
+            .transform((v) => Number(v))
+            .pipe(z.number().int('Must be a whole number').min(1, 'Min 1 backup').max(365, 'Max 365 backups')),
+        s3BackupId: z.string().nullable(),
+    })
+    .superRefine((values, ctx) => {
+        if (values.backupEnabled && !values.s3BackupId) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['s3BackupId'],
+                message: 'Select a storage destination',
+            })
+        }
+    })
 
 function buildConnectionUri(config: DatabaseConfig, host: string, maskPassword: boolean): string {
     const password = maskPassword ? '••••••••••••' : config.password
@@ -48,6 +68,111 @@ function buildConnectionUri(config: DatabaseConfig, host: string, maskPassword: 
     }
 }
 
+function BackupScheduleCard({ service, database, destinations }: { service: Service; database: DatabaseConfig; destinations: S3Backup[] }) {
+    const queryClient = useQueryClient()
+
+    const destinationOptions = destinations.map((dest) => ({
+        label: `${dest.name} (${dest.bucket})`,
+        value: dest.id,
+    }))
+
+    const saveMutation = useMutation({
+        mutationFn: async (values: z.infer<typeof backupScheduleSchema>) => {
+            return await servicesApi.updateBackup(service.id, values)
+        },
+        onSuccess: async (res) => {
+            await queryClient.invalidateQueries({ queryKey: ['service-database', service.id] })
+            await queryClient.invalidateQueries({ queryKey: ['service-backups', service.id] })
+            toast.add({ type: 'success', title: 'Backup schedule saved', description: res.data.message })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to save backup schedule', description: error.message })
+        },
+    })
+
+    const form = useAppForm({
+        defaultValues: {
+            backupEnabled: database.backupEnabled,
+            backupCron: database.backupCron,
+            backupRetention: String(database.backupRetention),
+            s3BackupId: database.s3BackupId,
+        },
+        validators: { onSubmit: backupScheduleSchema },
+        onSubmit: async ({ value }) => {
+            await saveMutation.mutateAsync(backupScheduleSchema.parse(value))
+        },
+    })
+
+    return (
+        <form
+            onSubmit={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                void form.handleSubmit()
+            }}
+        >
+            <Card>
+                <CardHeader>
+                    <CardTitle>Automated Backup Schedule</CardTitle>
+                    <CardDescription>
+                        Stream compressed database dumps to an S3-compatible bucket (AWS S3, Cloudflare R2, Backblaze B2, MinIO).
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="gap-4">
+                    <form.AppField name="backupEnabled">
+                        {(field) => (
+                            <div className="bg-muted flex items-center justify-between rounded-xl px-4 py-3">
+                                <div>
+                                    <p className="text-foreground text-xs font-semibold">Enable Scheduled Backups</p>
+                                    <p className="text-muted-foreground text-xs">Runs automatically via cron and prunes old snapshots</p>
+                                </div>
+                                <Switch checked={field.state.value} onCheckedChange={field.handleChange} disabled={!service.canManage} />
+                            </div>
+                        )}
+                    </form.AppField>
+
+                    <div className="grid gap-4 sm:grid-cols-3">
+                        <form.AppField name="backupCron">
+                            {(field) => <field.FormInput label="Cron Expression" placeholder="0 3 * * *" disabled={!service.canManage} />}
+                        </form.AppField>
+
+                        <form.AppField name="backupRetention">
+                            {(field) => (
+                                <field.FormInput
+                                    type="number"
+                                    min={1}
+                                    max={365}
+                                    label="Keep Last N Backups"
+                                    placeholder="7"
+                                    disabled={!service.canManage}
+                                />
+                            )}
+                        </form.AppField>
+
+                        <form.AppField name="s3BackupId">
+                            {(field) => (
+                                <field.FormSelect
+                                    label="Storage Destination"
+                                    options={destinationOptions}
+                                    placeholder={destinationOptions.length === 0 ? 'No S3 destination configured' : 'Choose bucket'}
+                                    disabled={!service.canManage || destinationOptions.length === 0}
+                                />
+                            )}
+                        </form.AppField>
+                    </div>
+                </CardContent>
+                {service.canManage ? (
+                    <CardFooter className="border-border justify-end border-t">
+                        <form.AppForm>
+                            <form.FormSubmit label="Save Schedule" />
+                        </form.AppForm>
+                    </CardFooter>
+                ) : null}
+            </Card>
+        </form>
+    )
+}
+
 export function DatabaseView({
     service,
     onDeleted,
@@ -62,6 +187,7 @@ export function DatabaseView({
     const queryClient = useQueryClient()
     const [showPassword, setShowPassword] = useState(false)
     const [deleteOpen, setDeleteOpen] = useState(false)
+    const [deleteBackupTarget, setDeleteBackupTarget] = useState<DatabaseBackupSnapshot | null>(null)
 
     const {
         data: databaseData,
@@ -73,6 +199,29 @@ export function DatabaseView({
         queryFn: () => servicesApi.getDatabase(service.id),
     })
     const database = databaseData?.data.data
+    const isBackup = database !== undefined && database.engine !== 'redis'
+    const activeTab = !isBackup && tab === 'backups' ? 'connection' : tab
+
+    const { data: destinationsData } = useQuery({
+        queryKey: ['s3-backups'],
+        queryFn: s3BackupsApi.list,
+        enabled: activeTab === 'backups' && isBackup,
+    })
+    const destinations = destinationsData?.data.data ?? []
+
+    const {
+        data: backupsData,
+        isLoading: backupsLoading,
+        isFetching: backupsFetching,
+        isError: backupsError,
+        refetch: refetchBackups,
+    } = useQuery({
+        queryKey: ['service-backups', service.id],
+        queryFn: () => servicesApi.backups(service.id),
+        enabled: activeTab === 'backups' && isBackup,
+        refetchInterval: (query) => (query.state.data?.data.data.some((b) => b.status === 'running') ? 5000 : false),
+    })
+    const backups = backupsData?.data.data ?? []
 
     const {
         data: resourceData,
@@ -86,6 +235,29 @@ export function DatabaseView({
         refetchInterval: tab === 'instance' ? 5000 : false,
     })
     const pods = resourceData?.data.data.pods ?? []
+
+    const triggerBackupMutation = useMutation({
+        mutationFn: () => servicesApi.triggerBackup(service.id),
+        onSuccess: async (res) => {
+            await queryClient.invalidateQueries({ queryKey: ['service-backups', service.id] })
+            toast.add({ type: 'success', title: 'Backup started', description: res.data.message })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to start backup', description: error.message })
+        },
+    })
+
+    const deleteBackupMutation = useMutation({
+        mutationFn: (backupId: string) => servicesApi.deleteBackup(service.id, backupId),
+        onSuccess: async (res) => {
+            await queryClient.invalidateQueries({ queryKey: ['service-backups', service.id] })
+            setDeleteBackupTarget(null)
+            toast.add({ type: 'info', title: 'Backup deleted', description: res.data.message })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to delete backup', description: error.message })
+        },
+    })
 
     const deleteMutation = useMutation({
         mutationFn: () => servicesApi.remove(service.id),
@@ -135,14 +307,16 @@ export function DatabaseView({
           ]
         : []
 
+    const canTriggerBackup = Boolean(service.canManage && database?.s3BackupId && !triggerBackupMutation.isPending)
+
     return (
         <>
-            <Tabs value={tab} onValueChange={onTabChange}>
+            <Tabs value={activeTab} onValueChange={onTabChange}>
                 <TabsList>
                     <TabsTrigger value="connection">Connection</TabsTrigger>
                     <TabsTrigger value="instance">Instance</TabsTrigger>
                     <TabsTrigger value="logs">Logs</TabsTrigger>
-                    <TabsTrigger value="backups">Backups</TabsTrigger>
+                    {isBackup ? <TabsTrigger value="backups">Backups</TabsTrigger> : null}
                     <TabsTrigger value="advanced">Advanced</TabsTrigger>
                 </TabsList>
 
@@ -317,136 +491,143 @@ export function DatabaseView({
                     <ServiceLogs service={service} />
                 </TabsContent>
 
-                <TabsContent value="backups">
-                    <div className="flex flex-col gap-4">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Automated Backup Schedule</CardTitle>
-                                <CardDescription>
-                                    Stream compressed database dumps to an S3-compatible bucket (AWS S3, Cloudflare R2, Backblaze B2,
-                                    MinIO).
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="gap-4">
-                                <div className="bg-muted flex items-center justify-between rounded-xl px-4 py-3">
+                {isBackup ? (
+                    <TabsContent value="backups">
+                        <div className="flex flex-col gap-4">
+                            <BackupScheduleCard
+                                key={`${database.backupEnabled}-${database.backupCron}-${database.backupRetention}-${database.s3BackupId ?? ''}`}
+                                service={service}
+                                database={database}
+                                destinations={destinations}
+                            />
+
+                            <Card>
+                                <CardHeader>
                                     <div>
-                                        <p className="text-foreground text-xs font-semibold">Enable Scheduled Backups</p>
-                                        <p className="text-muted-foreground text-xs">
-                                            Runs automatically via cron and prunes old snapshots
-                                        </p>
+                                        <CardTitle>Backup Snapshots</CardTitle>
+                                        <CardDescription>Manual and scheduled database dumps</CardDescription>
                                     </div>
-                                    <Switch />
-                                </div>
-
-                                <div className="grid gap-4 sm:grid-cols-3">
-                                    <Field>
-                                        <FieldLabel htmlFor="bkp-cron">Cron Expression</FieldLabel>
-                                        <Input id="bkp-cron" placeholder="0 3 * * *" />
-                                    </Field>
-                                    <Field>
-                                        <FieldLabel htmlFor="bkp-ret">Keep Last N Backups</FieldLabel>
-                                        <Input id="bkp-ret" type="number" />
-                                    </Field>
-                                    <Field>
-                                        <FieldLabel>Storage Destination</FieldLabel>
-                                        <Select>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Choose bucket" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectGroup></SelectGroup>
-                                            </SelectContent>
-                                        </Select>
-                                    </Field>
-                                </div>
-                            </CardContent>
-                            <CardFooter className="border-border justify-end border-t">
-                                <Button>Save Schedule</Button>
-                            </CardFooter>
-                        </Card>
-
-                        <Card>
-                            <CardHeader>
-                                <div>
-                                    <CardTitle>Backup Snapshots</CardTitle>
-                                    <CardDescription>Manual and scheduled database dumps</CardDescription>
-                                </div>
-                                <CardAction>
-                                    <Button size="xs" className="my-2">
-                                        <ArchiveAdd data-icon="inline-start" />
-                                        Backup Now
-                                    </Button>
-                                </CardAction>
-                            </CardHeader>
-                            <CardContent>
-                                {backups.length === 0 ? (
-                                    <Empty>
-                                        <EmptyHeader>
-                                            <EmptyMedia variant="icon">
-                                                <ShieldCheck />
-                                            </EmptyMedia>
-                                            <EmptyTitle>No backups created yet</EmptyTitle>
-                                            <EmptyDescription>
-                                                Trigger a manual snapshot or enable scheduled backups above.
-                                            </EmptyDescription>
-                                        </EmptyHeader>
-                                        <EmptyContent>
-                                            <Button size="sm">
-                                                <ArchiveAdd data-icon="inline-start" />
-                                                Create First Backup
+                                    <CardAction>
+                                        <div className="flex items-center gap-2">
+                                            <Button
+                                                variant="ghost"
+                                                size="xs"
+                                                onClick={() => void refetchBackups()}
+                                                disabled={backupsFetching || !database.s3BackupId}
+                                                title="Refresh backups"
+                                            >
+                                                <RefreshCw
+                                                    data-icon="inline-start"
+                                                    className={cn('size-3.5', backupsFetching && 'animate-spin')}
+                                                />
+                                                Refresh
                                             </Button>
-                                        </EmptyContent>
-                                    </Empty>
-                                ) : (
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Snapshot File</TableHead>
-                                                <TableHead>Status</TableHead>
-                                                <TableHead>Size</TableHead>
-                                                <TableHead>Trigger</TableHead>
-                                                <TableHead>Created</TableHead>
-                                                <TableHead className="text-right">Actions</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {backups.map((b) => (
-                                                <TableRow key={b.id}>
-                                                    <TableCell>{b.filename}</TableCell>
-                                                    <TableCell>
-                                                        <Badge
-                                                            variant={
-                                                                b.status === 'success'
-                                                                    ? 'secondary'
-                                                                    : b.status === 'running'
-                                                                      ? 'default'
-                                                                      : 'destructive'
-                                                            }
-                                                        >
-                                                            {b.status === 'running' ? 'Backing up...' : b.status}
-                                                        </Badge>
-                                                    </TableCell>
-                                                    <TableCell>{b.sizeBytes ? formatBytes(b.sizeBytes) : '—'}</TableCell>
-                                                    <TableCell>
-                                                        <Badge variant="outline" className="capitalize">
-                                                            {b.trigger}
-                                                        </Badge>
-                                                    </TableCell>
-                                                    <TableCell>{formatRelativeTime(b.createdAt)}</TableCell>
-                                                    <TableCell className="text-right">
-                                                        <Button variant="ghost" size="icon-xs">
-                                                            <Trash />
-                                                        </Button>
-                                                    </TableCell>
+                                            {service.canManage ? (
+                                                <Button
+                                                    size="xs"
+                                                    className="my-2"
+                                                    disabled={!canTriggerBackup}
+                                                    onClick={() => triggerBackupMutation.mutate()}
+                                                >
+                                                    <ArchiveAdd data-icon="inline-start" />
+                                                    {triggerBackupMutation.isPending ? 'Starting...' : 'Backup Now'}
+                                                </Button>
+                                            ) : null}
+                                        </div>
+                                    </CardAction>
+                                </CardHeader>
+                                <CardContent>
+                                    {backupsLoading ? (
+                                        <div className="flex flex-col gap-2">
+                                            <Skeleton className="h-10 w-full rounded-lg" />
+                                            <Skeleton className="h-10 w-full rounded-lg" />
+                                        </div>
+                                    ) : backupsError ? (
+                                        <div className="bg-muted flex items-center justify-between rounded-xl px-4 py-3">
+                                            <p className="text-muted-foreground text-sm">Unable to load backup snapshots from S3.</p>
+                                            <Button variant="outline" size="xs" onClick={() => void refetchBackups()}>
+                                                Retry
+                                            </Button>
+                                        </div>
+                                    ) : backups.length === 0 ? (
+                                        <Empty>
+                                            <EmptyHeader>
+                                                <EmptyMedia variant="icon">
+                                                    <ShieldCheck />
+                                                </EmptyMedia>
+                                                <EmptyTitle>No backups created yet</EmptyTitle>
+                                                <EmptyDescription>
+                                                    {database.s3BackupId
+                                                        ? 'Trigger a manual snapshot or enable scheduled backups above.'
+                                                        : 'Select and save an S3 storage destination above to start creating backups.'}
+                                                </EmptyDescription>
+                                            </EmptyHeader>
+                                            {service.canManage && database.s3BackupId ? (
+                                                <EmptyContent>
+                                                    <Button
+                                                        size="sm"
+                                                        disabled={triggerBackupMutation.isPending}
+                                                        onClick={() => triggerBackupMutation.mutate()}
+                                                    >
+                                                        <ArchiveAdd data-icon="inline-start" />
+                                                        {triggerBackupMutation.isPending ? 'Starting...' : 'Create First Backup'}
+                                                    </Button>
+                                                </EmptyContent>
+                                            ) : null}
+                                        </Empty>
+                                    ) : (
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Snapshot File</TableHead>
+                                                    <TableHead>Status</TableHead>
+                                                    <TableHead>Size</TableHead>
+                                                    <TableHead>Created</TableHead>
+                                                    {service.canManage ? <TableHead className="text-right">Actions</TableHead> : null}
                                                 </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                )}
-                            </CardContent>
-                        </Card>
-                    </div>
-                </TabsContent>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {backups.map((b) => (
+                                                    <TableRow key={b.id}>
+                                                        <TableCell className="font-mono text-xs">{b.filename}</TableCell>
+                                                        <TableCell>
+                                                            <Badge
+                                                                variant={
+                                                                    b.status === 'success'
+                                                                        ? 'secondary'
+                                                                        : b.status === 'running'
+                                                                          ? 'default'
+                                                                          : 'destructive'
+                                                                }
+                                                            >
+                                                                {b.status === 'running' ? 'Backing up...' : b.status}
+                                                            </Badge>
+                                                        </TableCell>
+                                                        <TableCell>{b.sizeBytes ? formatBytes(b.sizeBytes) : '—'}</TableCell>
+                                                        <TableCell>{formatRelativeTime(b.createdAt)}</TableCell>
+                                                        {service.canManage ? (
+                                                            <TableCell className="text-right">
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="icon-xs"
+                                                                    disabled={b.status !== 'success'}
+                                                                    aria-label={`Delete ${b.filename}`}
+                                                                    onClick={() => setDeleteBackupTarget(b)}
+                                                                >
+                                                                    <Trash />
+                                                                </Button>
+                                                            </TableCell>
+                                                        ) : null}
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        </div>
+                    </TabsContent>
+                ) : null}
 
                 <TabsContent value="advanced">
                     <div className="flex flex-col gap-4">
@@ -513,17 +694,27 @@ export function DatabaseView({
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            <AlertDialog open={Boolean(deleteBackupTarget)} onOpenChange={(open) => !open && setDeleteBackupTarget(null)}>
+                <AlertDialogContent className="bg-card">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete backup snapshot?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete <code className="font-mono">{deleteBackupTarget?.filename}</code> from your S3 bucket.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            disabled={deleteBackupMutation.isPending || !deleteBackupTarget}
+                            onClick={() => deleteBackupTarget && deleteBackupMutation.mutate(deleteBackupTarget.id)}
+                        >
+                            {deleteBackupMutation.isPending ? 'Deleting...' : 'Delete Snapshot'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     )
 }
-
-const backups: Backup[] = Array.from({ length: 6 }, (_, i) => ({
-    id: `bkp_${i}`,
-    serviceId: 'svc_acme_db',
-    status: i === 2 ? 'failed' : 'success',
-    filename: `acme-db-${new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10)}.sql.gz`,
-    sizeBytes: i === 2 ? 0 : 48_000_000 + Math.floor(seeded(`b${i}`) * 9_000_000),
-    destinationId: 'dst_r2',
-    trigger: i === 0 ? 'manual' : 'scheduled',
-    createdAt: daysAgo(i),
-}))
