@@ -102,15 +102,20 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
             description: "Retrieves a service by ID.",
         },
     })
-    .get("/:id/connection", (ctx) => Service.getConnection(getActor(ctx), ctx.params.id), {
+    .get("/:id/database", (ctx) => Service.getDatabase(getActor(ctx), ctx.params.id), {
         auth: true,
         params: ServiceModel.params,
-        response: { 200: ServiceModel.connectionResponse, 400: errorResponse, 404: errorResponse },
+        response: { 200: ServiceModel.databaseResponse, 400: errorResponse, 404: errorResponse },
         detail: {
             tags: ["Service"],
-            summary: "Get database connection details",
-            description: "Retrieves host, port, database, username, password, and rootPassword for a database service.",
+            summary: "Get database configuration",
+            description: "Retrieves connection details, credentials, and backup configuration for a database service.",
         },
+    })
+    .post("/:id/backup", (ctx) => Service.backupDatabase(getActor(ctx), ctx.params.id, ctx.body), {
+        auth: true,
+        params: ServiceModel.params,
+        body: ServiceModel.backupDatabaseBody,
     })
     .get("/:id/application", (ctx) => Service.getApplication(getActor(ctx), ctx.params.id), {
         auth: true,

@@ -9,19 +9,30 @@ import { toast } from '@/components/ui/toast'
 import type { ErrorResponse } from '@/lib/api'
 import { projectsApi, servicesApi } from '@/lib/api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { Rocket } from 'lucide-react'
-import { useState } from 'react'
+import { z } from 'zod'
+
+const VALID_TABS = ['general', 'deployments', 'connection', 'instance', 'logs', 'backups', 'advanced'] as const
+const APP_TABS = new Set<string>(['general', 'deployments', 'instance', 'logs', 'advanced'])
+const DB_TABS = new Set<string>(['connection', 'instance', 'logs', 'backups', 'advanced'])
+
+type ServiceTab = (typeof VALID_TABS)[number]
+
+const serviceSearchSchema = z.object({
+    tab: z.enum(VALID_TABS).optional().catch(undefined),
+})
 
 export const Route = createFileRoute('/__main/projects/$projectId/$serviceId')({
+    validateSearch: serviceSearchSchema,
     component: ServiceDetailPage,
 })
 
 function ServiceDetailPage() {
     const { projectId, serviceId } = Route.useParams()
-    const navigate = useNavigate()
+    const search = Route.useSearch()
+    const navigate = Route.useNavigate()
     const queryClient = useQueryClient()
-    const [appTab, setAppTab] = useState('general')
 
     const { data: projectData } = useQuery({
         queryKey: ['project', projectId],
@@ -35,12 +46,24 @@ function ServiceDetailPage() {
     })
     const service = serviceData?.data.data
 
+    const defaultTab = service?.kind === 'application' ? 'general' : 'connection'
+    const validTabs = service?.kind === 'application' ? APP_TABS : DB_TABS
+    const tab = search.tab && validTabs.has(search.tab) ? search.tab : defaultTab
+
+    function setTab(nextTab: string) {
+        if (!validTabs.has(nextTab)) return
+        void navigate({
+            search: nextTab === defaultTab ? {} : { tab: nextTab as ServiceTab },
+            replace: true,
+        })
+    }
+
     const deployMutation = useMutation({
         mutationFn: () => servicesApi.deploy(serviceId),
         onSuccess: async (res) => {
             await queryClient.invalidateQueries({ queryKey: ['service-deployments', serviceId] })
             await queryClient.invalidateQueries({ queryKey: ['service-resource', serviceId] })
-            setAppTab('deployments')
+            setTab('deployments')
             toast.add({
                 type: 'success',
                 title: 'Deployment started',
@@ -111,11 +134,16 @@ function ServiceDetailPage() {
                 <ApplicationView
                     service={service}
                     onDeleted={() => void navigate({ to: '/projects/$projectId', params: { projectId } })}
-                    tab={appTab}
-                    onTabChange={setAppTab}
+                    tab={tab}
+                    onTabChange={setTab}
                 />
             ) : service.kind === 'database' ? (
-                <DatabaseView service={service} onDeleted={() => void navigate({ to: '/projects/$projectId', params: { projectId } })} />
+                <DatabaseView
+                    service={service}
+                    onDeleted={() => void navigate({ to: '/projects/$projectId', params: { projectId } })}
+                    tab={tab}
+                    onTabChange={setTab}
+                />
             ) : null}
         </>
     )

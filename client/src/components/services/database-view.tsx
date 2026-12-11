@@ -20,7 +20,7 @@ import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toast'
-import type { Backup, DatabaseConnection, ErrorResponse, Service } from '@/lib/api'
+import type { Backup, DatabaseConfig, ErrorResponse, Service } from '@/lib/api'
 import { servicesApi } from '@/lib/api'
 import { formatBytes, formatRelativeTime } from '@/lib/format'
 import { daysAgo, seeded } from '@/lib/mock/utils'
@@ -32,38 +32,47 @@ import { ArchiveAdd, Copy, Eye, EyeOff2, ShieldCheck, Trash } from 'reicon-react
 import { ServiceLogs } from './logs/service-logs'
 import { podStatusBadgeClass } from './logs/utils'
 
-function buildConnectionUri(conn: DatabaseConnection, host: string, maskPassword: boolean): string {
-    const pwd = maskPassword ? '••••••••••••' : conn.password
-    switch (conn.engine) {
+function buildConnectionUri(config: DatabaseConfig, host: string, maskPassword: boolean): string {
+    const password = maskPassword ? '••••••••••••' : config.password
+    switch (config.engine) {
         case 'postgresql':
-            return `postgresql://${conn.username ?? ''}:${pwd}@${host}:${conn.port}/${conn.database ?? ''}`
+            return `postgresql://${config.username ?? ''}:${password}@${host}:${config.port}/${config.database ?? ''}`
         case 'mysql':
-            return `mysql://${conn.username ?? ''}:${pwd}@${host}:${conn.port}/${conn.database ?? ''}`
+            return `mysql://${config.username ?? ''}:${password}@${host}:${config.port}/${config.database ?? ''}`
         case 'mongodb': {
-            const query = conn.replicaSet ? `?replicaSet=${conn.replicaSet}` : ''
-            return `mongodb://${conn.username ?? ''}:${pwd}@${host}:${conn.port}/${conn.database ?? ''}${query}`
+            const query = config.replicaSet ? `?replicaSet=${config.replicaSet}` : ''
+            return `mongodb://${config.username ?? ''}:${password}@${host}:${config.port}/${config.database ?? ''}${query}`
         }
         case 'redis':
-            return `redis://:${pwd}@${host}:${conn.port}`
+            return `redis://:${password}@${host}:${config.port}`
     }
 }
 
-export function DatabaseView({ service, onDeleted }: { service: Service; onDeleted: () => void }) {
+export function DatabaseView({
+    service,
+    onDeleted,
+    tab,
+    onTabChange,
+}: {
+    service: Service
+    onDeleted: () => void
+    tab: string
+    onTabChange: (tab: string) => void
+}) {
     const queryClient = useQueryClient()
-    const [tab, setTab] = useState('connection')
     const [showPassword, setShowPassword] = useState(false)
     const [deleteOpen, setDeleteOpen] = useState(false)
 
     const {
-        data: connectionData,
-        isLoading: connectionLoading,
-        isError: connectionError,
-        refetch: refetchConnection,
+        data: databaseData,
+        isLoading: databaseLoading,
+        isError: databaseError,
+        refetch: refetchDatabase,
     } = useQuery({
-        queryKey: ['service-connection', service.id],
-        queryFn: () => servicesApi.connection(service.id),
+        queryKey: ['service-database', service.id],
+        queryFn: () => servicesApi.getDatabase(service.id),
     })
-    const connection = connectionData?.data.data
+    const database = databaseData?.data.data
 
     const {
         data: resourceData,
@@ -98,44 +107,42 @@ export function DatabaseView({ service, onDeleted }: { service: Service; onDelet
         toast.add({ type: 'success', title: `${label} copied` })
     }
 
-    const connectionStrings = connection
+    const connectionStrings = database
         ? [
-              { label: 'Internal Connection String', copyLabel: 'Internal URI', host: connection.host },
-              ...(connection.readHost
-                  ? [{ label: 'Read-only Connection String', copyLabel: 'Read-only URI', host: connection.readHost }]
-                  : []),
+              { label: 'Internal Connection String', copyLabel: 'Internal URI', host: database.host },
+              ...(database.readHost ? [{ label: 'Read-only Connection String', copyLabel: 'Read-only URI', host: database.readHost }] : []),
           ].map((item) => ({
               ...item,
-              masked: buildConnectionUri(connection, item.host, !showPassword),
-              real: buildConnectionUri(connection, item.host, false),
+              masked: buildConnectionUri(database, item.host, !showPassword),
+              real: buildConnectionUri(database, item.host, false),
           }))
         : []
 
-    const credentialItems = connection
+    const credentialItems = database
         ? [
-              { label: 'Host', value: connection.host },
-              { label: 'Port', value: String(connection.port) },
-              ...(connection.readHost
+              { label: 'Host', value: database.host },
+              { label: 'Port', value: String(database.port) },
+              ...(database.readHost
                   ? [
-                        { label: 'Read Host', value: connection.readHost },
-                        { label: 'Read Port', value: String(connection.port) },
+                        { label: 'Read Host', value: database.readHost },
+                        { label: 'Read Port', value: String(database.port) },
                     ]
                   : []),
-              ...(connection.database ? [{ label: 'Database', value: connection.database }] : []),
-              ...(connection.username ? [{ label: 'Username', value: connection.username }] : []),
-              { label: 'Password', value: connection.password, sensitive: true },
-              ...(connection.rootPassword ? [{ label: 'Root Password', value: connection.rootPassword, sensitive: true }] : []),
+              ...(database.database ? [{ label: 'Database', value: database.database }] : []),
+              ...(database.username ? [{ label: 'Username', value: database.username }] : []),
+              { label: 'Password', value: database.password, sensitive: true },
+              ...(database.rootPassword ? [{ label: 'Root Password', value: database.rootPassword, sensitive: true }] : []),
           ]
         : []
 
     return (
         <>
-            <Tabs value={tab} onValueChange={setTab}>
+            <Tabs value={tab} onValueChange={onTabChange}>
                 <TabsList>
                     <TabsTrigger value="connection">Connection</TabsTrigger>
                     <TabsTrigger value="instance">Instance</TabsTrigger>
-                    <TabsTrigger value="backups">Backups</TabsTrigger>
                     <TabsTrigger value="logs">Logs</TabsTrigger>
+                    <TabsTrigger value="backups">Backups</TabsTrigger>
                     <TabsTrigger value="advanced">Advanced</TabsTrigger>
                 </TabsList>
 
@@ -145,14 +152,14 @@ export function DatabaseView({ service, onDeleted }: { service: Service; onDelet
                             <CardTitle>Connection Credentials</CardTitle>
                             <CardDescription>Use the internal URI for services running on the same Shiplet network.</CardDescription>
                             <CardAction>
-                                <Button variant="ghost" size="xs" disabled={!connection} onClick={() => setShowPassword((s) => !s)}>
+                                <Button variant="ghost" size="xs" disabled={!database} onClick={() => setShowPassword((s) => !s)}>
                                     {showPassword ? <EyeOff2 data-icon="inline-start" /> : <Eye data-icon="inline-start" />}
                                     {showPassword ? 'Hide' : 'Show'}
                                 </Button>
                             </CardAction>
                         </CardHeader>
                         <CardContent className="gap-4">
-                            {connectionLoading ? (
+                            {databaseLoading ? (
                                 <>
                                     <Skeleton className="h-10 w-full rounded-full" />
                                     <div className="grid grid-cols-2 gap-2">
@@ -163,12 +170,12 @@ export function DatabaseView({ service, onDeleted }: { service: Service; onDelet
                                         <Skeleton className="col-span-full h-14 w-full rounded-xl" />
                                     </div>
                                 </>
-                            ) : connectionError || !connection ? (
+                            ) : databaseError || !database ? (
                                 <div className="bg-muted flex items-center justify-between rounded-xl px-4 py-3">
                                     <p className="text-muted-foreground text-sm">
                                         Unable to load connection credentials. The database may still be provisioning.
                                     </p>
-                                    <Button variant="outline" size="xs" onClick={() => void refetchConnection()}>
+                                    <Button variant="outline" size="xs" onClick={() => void refetchDatabase()}>
                                         Retry
                                     </Button>
                                 </div>
@@ -306,6 +313,10 @@ export function DatabaseView({ service, onDeleted }: { service: Service; onDelet
                     </Card>
                 </TabsContent>
 
+                <TabsContent value="logs">
+                    <ServiceLogs service={service} />
+                </TabsContent>
+
                 <TabsContent value="backups">
                     <div className="flex flex-col gap-4">
                         <Card>
@@ -435,10 +446,6 @@ export function DatabaseView({ service, onDeleted }: { service: Service; onDelet
                             </CardContent>
                         </Card>
                     </div>
-                </TabsContent>
-
-                <TabsContent value="logs">
-                    <ServiceLogs service={service} />
                 </TabsContent>
 
                 <TabsContent value="advanced">

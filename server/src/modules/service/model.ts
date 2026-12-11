@@ -21,7 +21,7 @@ const service = t.Object({
     updatedAt: t.Date(),
 });
 
-const connection = t.Object({
+const connection = {
     engine: t.UnionEnum(["postgresql", "mysql", "mongodb", "redis"]),
     host: t.String(),
     readHost: t.Nullable(t.String()),
@@ -31,7 +31,14 @@ const connection = t.Object({
     username: t.Nullable(t.String()),
     password: t.String(),
     rootPassword: t.Nullable(t.String()),
-});
+};
+
+const backup = {
+    backupEnabled: t.Boolean(),
+    backupCron: t.String({ default: "0 0 * * *" }),
+    backupRetention: t.Integer({ minimum: 1, maximum: 365, default: 7 }),
+    s3BackupId: t.Nullable(t.String()),
+};
 
 const pods = t.Object({
     name: t.String(),
@@ -156,6 +163,7 @@ export const ServiceModel = {
         t.Object({ ...dbCommon, engine: t.Literal("mongodb"), ...sqlFields }),
         t.Object({ ...dbCommon, engine: t.Literal("redis"), password }),
     ]),
+    backupDatabaseBody: t.Object(backup),
     updateBody: t.Object({
         name: t.Optional(name),
         description: t.Optional(description),
@@ -164,13 +172,15 @@ export const ServiceModel = {
     applicationResponse: t.Object({ success: t.Boolean(), message: t.String(), data: application }),
     deploymentResponse: t.Object({ success: t.Boolean(), message: t.String(), data: deployment }),
     deploymentListResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(deployment) }),
-    connectionResponse: t.Object({ success: t.Boolean(), message: t.String(), data: connection }),
+    databaseResponse: t.Object({
+        success: t.Boolean(),
+        message: t.String(),
+        data: t.Object({ ...connection, ...backup }),
+    }),
     resourceResponse: t.Object({
         success: t.Boolean(),
         message: t.String(),
-        data: t.Object({
-            pods: t.Array(pods),
-        }),
+        data: t.Object({ pods: t.Array(pods) }),
     }),
     listResponse: t.Object({
         success: t.Boolean(),

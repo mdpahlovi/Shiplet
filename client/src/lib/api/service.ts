@@ -128,7 +128,7 @@ export type UpdateServicePayload = {
     description?: string
 }
 
-export type DatabaseConnection = {
+export type DatabaseConfig = {
     engine: ServiceDatabaseEngine
     host: string
     readHost: string | null
@@ -138,6 +138,10 @@ export type DatabaseConnection = {
     username: string | null
     password: string
     rootPassword: string | null
+    backupEnabled: boolean
+    backupCron: string
+    backupRetention: number
+    s3BackupId: string | null
 }
 
 export type ServicePod = {
@@ -178,7 +182,7 @@ export const servicesApi = {
         const qs = searchParams.toString()
         return `${apiPrefix}/services/${encodeURIComponent(id)}/deployments/${encodeURIComponent(deploymentId)}/logs${qs ? `?${qs}` : ''}`
     },
-    connection: (id: string) => axios.get<AxiosResponse<DatabaseConnection>>(`/services/${id}/connection`),
+    getDatabase: (id: string) => axios.get<AxiosResponse<DatabaseConfig>>(`/services/${id}/database`),
     resource: (id: string) => axios.get<AxiosResponse<ServiceResource>>(`/services/${id}/resource`),
     logsStreamUrl: (id: string, params: ServiceLogsParams) => {
         const searchParams = new URLSearchParams({ pod: params.pod })

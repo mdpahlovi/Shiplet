@@ -130,35 +130,6 @@ export abstract class Service {
         };
     }
 
-    static async getConnection(actor: Actor, id: string) {
-        const [row] = await db
-            .select({ service, database, namespace: project.namespace })
-            .from(service)
-            .innerJoin(project, eq(service.projectId, project.id))
-            .leftJoin(database, eq(database.serviceId, service.id))
-            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
-            .limit(1);
-
-        if (!row) throw new NotFound("Service not found");
-        if (row.service.kind !== "database") throw new BadRequest("Service is not a database");
-        if (!row.database) throw new NotFound("Database details not found");
-
-        const endpoints = await Database.endpoints(row.namespace, row.service.releaseName, row.database.engine);
-
-        return {
-            success: true,
-            message: "Database connection retrieved successfully",
-            data: {
-                engine: row.database.engine,
-                ...endpoints,
-                database: row.database.database,
-                username: row.database.username,
-                password: decrypt(row.database.password),
-                rootPassword: decryptNullable(row.database.rootPassword),
-            },
-        };
-    }
-
     static async getResource(actor: Actor, id: string) {
         const row = await Service.find(actor, id);
         const pods = await Instance.list(row.namespace, row.releaseName);
@@ -472,6 +443,72 @@ export abstract class Service {
             await Database.remove(project.namespace, releaseName).catch(() => {});
             throw error;
         }
+    }
+
+    static async getDatabase(actor: Actor, id: string) {
+        const [row] = await db
+            .select({ service, database, namespace: project.namespace })
+            .from(service)
+            .innerJoin(project, eq(service.projectId, project.id))
+            .leftJoin(database, eq(database.serviceId, service.id))
+            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
+            .limit(1);
+
+        if (!row) throw new NotFound("Service not found");
+        if (row.service.kind !== "database") throw new BadRequest("Service is not a database");
+        if (!row.database) throw new NotFound("Database details not found");
+
+        const endpoints = await Database.endpoints(row.namespace, row.service.releaseName, row.database.engine);
+
+        return {
+            success: true,
+            message: "Database connection retrieved successfully",
+            data: {
+                engine: row.database.engine,
+                ...endpoints,
+                database: row.database.database,
+                username: row.database.username,
+                password: decrypt(row.database.password),
+                rootPassword: decryptNullable(row.database.rootPassword),
+                backupEnabled: row.database.backupEnabled,
+                backupCron: row.database.backupCron,
+                backupRetention: row.database.backupRetention,
+                s3BackupId: row.database.s3BackupId,
+            },
+        };
+    }
+
+    static async backupDatabase(actor: Actor, id: string, body: ServiceModel["backupDatabaseBody"]) {
+        const [row] = await db
+            .select({ service, database, namespace: project.namespace })
+            .from(service)
+            .innerJoin(project, eq(service.projectId, project.id))
+            .leftJoin(database, eq(database.serviceId, service.id))
+            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
+            .limit(1);
+
+        if (!row) throw new NotFound("Service not found");
+        if (row.service.kind !== "database") throw new BadRequest("Service is not a database");
+        if (!row.database) throw new NotFound("Database details not found");
+
+        const endpoints = await Database.endpoints(row.namespace, row.service.releaseName, row.database.engine);
+
+        return {
+            success: true,
+            message: "Database connection retrieved successfully",
+            data: {
+                engine: row.database.engine,
+                ...endpoints,
+                database: row.database.database,
+                username: row.database.username,
+                password: decrypt(row.database.password),
+                rootPassword: decryptNullable(row.database.rootPassword),
+                backupEnabled: row.database.backupEnabled,
+                backupCron: row.database.backupCron,
+                backupRetention: row.database.backupRetention,
+                s3BackupId: row.database.s3BackupId,
+            },
+        };
     }
 
     static async update(actor: Actor, id: string, body: ServiceModel["updateBody"]) {
