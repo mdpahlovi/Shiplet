@@ -58,6 +58,11 @@ export type UpdateGitProviderPayload = {
     shared?: boolean
 }
 
+export const GIT_PROVIDER_TYPE_LABELS: Record<GitProviderType, string> = {
+    github: 'GitHub',
+    gitlab: 'GitLab',
+}
+
 export const gitProvidersApi = {
     list: async () => await axios.get<AxiosResponse<GitProvider[]>>('/git-providers'),
     get: async (id: string) => await axios.get<AxiosResponse<GitProvider>>(`/git-providers/${id}`),

@@ -35,6 +35,7 @@ import type {
 } from '@/lib/api'
 import {
     api,
+    GIT_PROVIDER_TYPE_LABELS,
     githubApi,
     gitlabApi,
     gitlabCallbackUri,
@@ -52,7 +53,7 @@ import {
 import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ArrowUpRight, Bell, Box, CloudStorage, Code2, Copy, Edit2, Key, Plus, Refresh, ShieldCheck, Trash } from 'reicon-react'
+import { ArrowUpRight, Bell, Box, CloudStorage, Code2, Copy, Edit2, Key, Plus, Trash } from 'reicon-react'
 import { z } from 'zod'
 
 /* ------------------------------------------------------------------ */
@@ -369,10 +370,10 @@ function GitlabFormDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="border-border bg-muted/40 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
+                <div className="bg-muted/50 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
                     <div className="min-w-0">
                         <p className="text-muted-foreground font-medium">Redirect URI</p>
-                        <code className="text-foreground block truncate font-mono">{gitlabCallbackUri}</code>
+                        <code className="truncate font-mono">{gitlabCallbackUri}</code>
                     </div>
                     <Button type="button" variant="outline" size="xs" onClick={() => void copyRedirectUri()}>
                         <Copy data-icon="inline-start" />
@@ -546,20 +547,15 @@ export function GitProvidersSettings() {
                     </Empty>
                 ) : (
                     providers.map((p) => (
-                        <div
-                            key={p.id}
-                            className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
-                        >
+                        <div key={p.id} className="bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
                             <div className="flex items-center gap-4">
                                 <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
                                     <Code2 size={16} />
                                 </div>
                                 <div className="flex flex-col gap-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <p className="text-foreground text-sm font-semibold">{p.name}</p>
-                                        <Badge variant="outline" className="uppercase">
-                                            {p.type}
-                                        </Badge>
+                                        <p className="text-sm font-semibold">{p.name}</p>
+                                        <Badge variant="outline">{GIT_PROVIDER_TYPE_LABELS[p.type]}</Badge>
                                         {renderProviderStatus(p)}
                                         {p.shared ? <Badge variant="secondary">Shared</Badge> : null}
                                     </div>
@@ -937,9 +933,7 @@ export function RegistriesSettings() {
         <Card className="[--card-spacing:--spacing(6)]">
             <CardHeader>
                 <CardTitle>Container Registries</CardTitle>
-                <CardDescription>
-                    Pull and push container images with Docker Hub, GHCR, GitLab, or a custom OCI registry.
-                </CardDescription>
+                <CardDescription>Pull and push container images with Docker Hub, GHCR, GitLab, or a custom OCI registry.</CardDescription>
                 <CardAction>
                     <Button size="sm" onClick={openCreate}>
                         <Plus data-icon="inline-start" />
@@ -958,7 +952,7 @@ export function RegistriesSettings() {
                             <EmptyMedia variant="icon">
                                 <Box />
                             </EmptyMedia>
-                            <EmptyTitle>No container registries connected</EmptyTitle>
+                            <EmptyTitle>No container registries configured</EmptyTitle>
                             <EmptyDescription>
                                 Add credentials for Docker Hub, GHCR, GitLab or a private OCI registry to pull and push images.
                             </EmptyDescription>
@@ -966,17 +960,14 @@ export function RegistriesSettings() {
                     </Empty>
                 ) : (
                     registries.map((reg) => (
-                        <div
-                            key={reg.id}
-                            className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
-                        >
+                        <div key={reg.id} className="bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
                             <div className="flex items-center gap-4">
                                 <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
                                     <Box size={16} />
                                 </div>
                                 <div className="flex flex-col gap-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <p className="text-foreground text-sm font-semibold">{reg.name}</p>
+                                        <p className="text-sm font-semibold">{reg.name}</p>
                                         <Badge variant="outline">{REGISTRY_TYPE_LABELS[reg.type]}</Badge>
                                         {reg.shared ? <Badge variant="secondary">Shared</Badge> : null}
                                     </div>
@@ -988,7 +979,7 @@ export function RegistriesSettings() {
                                                 / <code>{reg.imagePrefix}</code>
                                             </>
                                         ) : null}
-                                        , user: <code>{reg.username}</code>, connected {formatRelativeTime(reg.createdAt)}
+                                        , user: <code>{reg.username}</code>, added {formatRelativeTime(reg.createdAt)}
                                     </p>
                                 </div>
                             </div>
@@ -1284,17 +1275,14 @@ export function SshKeysSettings() {
                     </Empty>
                 ) : (
                     keys.map((k) => (
-                        <div
-                            key={k.id}
-                            className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
-                        >
+                        <div key={k.id} className="bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
                             <div className="flex min-w-0 items-center gap-4">
                                 <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
                                     <Key size={16} />
                                 </div>
                                 <div className="flex min-w-0 flex-col gap-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <p className="text-foreground text-sm font-semibold">{k.name}</p>
+                                        <p className="text-sm font-semibold">{k.name}</p>
                                         <Badge variant="outline">{k.hasPrivateKey ? 'Keypair' : 'Public Only'}</Badge>
                                         {k.shared ? <Badge variant="secondary">Shared</Badge> : null}
                                     </div>
@@ -1715,17 +1703,14 @@ export function DestinationsSettings() {
                     </Empty>
                 ) : (
                     destinations.map((d) => (
-                        <div
-                            key={d.id}
-                            className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
-                        >
+                        <div key={d.id} className="bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
                             <div className="flex min-w-0 items-center gap-4">
                                 <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
                                     <CloudStorage size={16} />
                                 </div>
                                 <div className="flex min-w-0 flex-col gap-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <p className="text-foreground text-sm font-semibold">{d.name}</p>
+                                        <p className="text-sm font-semibold">{d.name}</p>
                                         <Badge variant="outline">{S3_BACKUP_PROVIDER_LABELS[d.provider]}</Badge>
                                         {d.shared ? <Badge variant="secondary">Shared</Badge> : null}
                                     </div>
@@ -1744,14 +1729,7 @@ export function DestinationsSettings() {
                                     onClick={() => testSavedMutation.mutate(d.id)}
                                     disabled={testSavedMutation.isPending && testSavedMutation.variables === d.id}
                                 >
-                                    {testSavedMutation.isPending && testSavedMutation.variables === d.id ? (
-                                        <Spinner />
-                                    ) : (
-                                        <>
-                                            <ShieldCheck data-icon="inline-start" />
-                                            Test Connection
-                                        </>
-                                    )}
+                                    {testSavedMutation.isPending && testSavedMutation.variables === d.id ? <Spinner /> : 'Test'}
                                 </Button>
                                 {d.canManage ? (
                                     <>
@@ -1894,17 +1872,14 @@ export function NotificationsSettings() {
             </CardHeader>
             <CardContent className="gap-4">
                 {channels.map((ch) => (
-                    <div
-                        key={ch.id}
-                        className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
-                    >
+                    <div key={ch.id} className="bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
                         <div className="flex items-center gap-4">
                             <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
                                 <Bell size={16} />
                             </div>
                             <div className="flex flex-col gap-1">
                                 <div className="flex items-center gap-2">
-                                    <p className="text-foreground text-sm font-semibold">{ch.name}</p>
+                                    <p className="text-sm font-semibold">{ch.name}</p>
                                     <Badge variant="outline" className="capitalize">
                                         {ch.type}
                                     </Badge>
@@ -1990,7 +1965,7 @@ export function NotificationsSettings() {
                                 {ALL_EVENTS.map((ev) => (
                                     <label
                                         key={ev.value}
-                                        className="border-border bg-muted/30 flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs"
+                                        className="bg-muted/30 flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs"
                                     >
                                         <Checkbox checked={events.includes(ev.value)} onCheckedChange={() => toggleEvent(ev.value)} />
                                         <span>{ev.label}</span>
@@ -2009,43 +1984,6 @@ export function NotificationsSettings() {
                     </form>
                 </DialogContent>
             </Dialog>
-        </Card>
-    )
-}
-
-/* ------------------------------------------------------------------ */
-/* System & Demo Reset                                                 */
-/* ------------------------------------------------------------------ */
-
-export function SystemSettings() {
-    const queryClient = useQueryClient()
-
-    const resetMutation = useMutation({
-        mutationFn: () => api.settings.resetDemoData(),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries()
-            toast.add({
-                type: 'success',
-                title: 'Demo dataset restored',
-                description: 'Projects, services, servers and deployment history have been reset to defaults.',
-            })
-        },
-    })
-
-    return (
-        <Card>
-            <CardHeader>
-                <div>
-                    <CardTitle>Shiplet Instance & Demo Sandbox</CardTitle>
-                    <CardDescription>Version v1.4.0, Traefik v3.2, Nixpacks v1.29, Mock REST adapter active</CardDescription>
-                </div>
-                <CardAction>
-                    <Button variant="outline" size="xs" onClick={() => resetMutation.mutate()} disabled={resetMutation.isPending}>
-                        <Refresh data-icon="inline-start" />
-                        Reset Demo Data
-                    </Button>
-                </CardAction>
-            </CardHeader>
         </Card>
     )
 }

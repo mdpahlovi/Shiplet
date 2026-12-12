@@ -1,8 +1,10 @@
 import type { V1Deployment, V1Service } from "@kubernetes/client-node";
 import { NotFound } from "../../lib/errors";
 import { apps, batch, cluster, core } from "../../lib/kubernetes";
+import type { CloneAuth } from "../git-provider/client";
 import { buildDockerConfigJson } from "../registry/docker";
 
+const gitcredSecretNameOf = (release: string) => `${release}-gitcred`;
 const regcredSecretNameOf = (release: string) => `${release}-regcred`;
 const releaseSelectorOf = (release: string) => `shiplet.dev/release=${release}`;
 
@@ -16,6 +18,35 @@ async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Erro
 }
 
 export abstract class Application {
+    static async syncGitSecret(namespace: string, release: string, git: CloneAuth) {
+        const name = gitcredSecretNameOf(release);
+        const { protocol, host } = new URL(git.cloneUrl);
+        const gitCredentials = `${protocol}//${encodeURIComponent(git.username)}:${encodeURIComponent(git.token)}@${host}\n`;
+        const body = {
+            metadata: {
+                name,
+                namespace,
+            },
+            type: "Opaque",
+            stringData: {
+                ".git-credentials": gitCredentials,
+            },
+        };
+
+        const existing = await ignore(
+            cluster(() => core.readNamespacedSecret({ namespace, name })),
+            NotFound,
+        );
+
+        if (existing) {
+            await cluster(() => core.replaceNamespacedSecret({ namespace, name, body }));
+        } else {
+            await cluster(() => core.createNamespacedSecret({ namespace, body }));
+        }
+
+        return name;
+    }
+
     static async syncRegistrySecret(namespace: string, release: string, registry: { url: string; username: string; password: string }) {
         const name = regcredSecretNameOf(release);
         const dockerConfig = buildDockerConfigJson(registry);
@@ -134,6 +165,10 @@ export abstract class Application {
         );
         await ignore(
             cluster(() => core.deleteNamespacedService({ namespace, name: release })),
+            NotFound,
+        );
+        await ignore(
+            cluster(() => core.deleteNamespacedSecret({ namespace, name: gitcredSecretNameOf(release) })),
             NotFound,
         );
         await ignore(

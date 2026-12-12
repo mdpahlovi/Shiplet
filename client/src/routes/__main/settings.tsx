@@ -5,7 +5,6 @@ import {
     NotificationsSettings,
     RegistriesSettings,
     SshKeysSettings,
-    SystemSettings,
 } from '@/components/settings/platform-settings'
 import { ProfileForm } from '@/components/settings/profile-form'
 import { SecurityForm } from '@/components/settings/security-form'
@@ -105,8 +104,6 @@ function RouteComponent() {
             {tab === 'ssh' ? <SshKeysSettings /> : null}
             {tab === 'destinations' ? <DestinationsSettings /> : null}
             {tab === 'notifications' ? <NotificationsSettings /> : null}
-
-            <SystemSettings />
         </div>
     )
 }

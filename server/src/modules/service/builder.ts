@@ -5,10 +5,8 @@ import { NotFound } from "../../lib/errors";
 import { batch, cluster, core, streamPodLogs } from "../../lib/kubernetes";
 
 const BUILDKIT_ADDR = process.env.BUILDKIT_ADDR || "tcp://buildkitd.shiplet.svc.cluster.local:1234";
-const GIT_CLONE_IMAGE = process.env.GIT_CLONE_IMAGE || "alpine/git:2.47.2";
-const BUILDKIT_CLIENT_IMAGE = process.env.BUILDKIT_CLIENT_IMAGE || "moby/buildkit:rootless";
-const RAILPACK_VERSION = process.env.RAILPACK_VERSION || "v0.45.0";
-const RAILPACK_FRONTEND = process.env.RAILPACK_FRONTEND || `ghcr.io/railwayapp/railpack-frontend:${RAILPACK_VERSION}`;
+const BUILDER_IMAGE = process.env.BUILDER_IMAGE || "ghcr.io/mdpahlovi/shiplet-builder:latest";
+const RAILPACK_FRONTEND = process.env.RAILPACK_FRONTEND || "ghcr.io/railwayapp/railpack-frontend:v0.46.1";
 
 async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Error) {
     try {
@@ -30,8 +28,7 @@ export type StartBuildJobParams = {
     release: string;
     jobName: string;
     cloneUrl: string;
-    gitUsername: string;
-    gitToken: string;
+    gitSecretName: string;
     branch: string;
     commit: string;
     buildPath: string;
@@ -56,8 +53,7 @@ export abstract class Builder {
             release,
             jobName,
             cloneUrl,
-            gitUsername,
-            gitToken,
+            gitSecretName,
             branch,
             commit,
             buildPath,
@@ -77,87 +73,53 @@ export abstract class Builder {
         const dockerfileDir = path.dirname(fullDockerfilePath);
         const dockerfileName = path.basename(fullDockerfilePath);
 
-        const gitCloneScript = [
+        const cloneSteps = [
             "set -eu",
-            'printf "https://%s:%s@%s\\n" "$GIT_USERNAME" "$GIT_TOKEN" "$(echo "$CLONE_URL" | sed -E \'s#^https?://([^/]+).*#\\1#\')" > /tmp/.git-credentials',
-            'git config --global credential.helper "store --file=/tmp/.git-credentials"',
             'echo "Cloning $CLONE_URL (branch: $BRANCH)..."',
-            'git clone --depth 50 --branch "$BRANCH" "$CLONE_URL" /workspace',
+            'git -c credential.helper=\'!f() { if [ "$1" = get ]; then git credential-store --file=/git-config/.git-credentials get; fi; }; f\' clone --depth 50 --branch "$BRANCH" "$CLONE_URL" /workspace',
             "cd /workspace",
             'git checkout --detach "$COMMIT"',
             'echo "Checked out $(git rev-parse --short HEAD)"',
-            "rm -f /tmp/.git-credentials",
-        ].join("\n");
+        ];
 
-        const buildContainer =
+        const buildSteps =
             buildTool === "dockerfile"
-                ? {
-                      name: "build",
-                      image: BUILDKIT_CLIENT_IMAGE,
-                      command: ["sh", "-c"],
-                      args: [
-                          [
-                              "set -eu",
-                              'echo "Building Dockerfile ($DOCKERFILE_DIR/$DOCKERFILE_NAME) -> $IMAGE"',
-                              'buildctl --addr "$BUILDKIT_ADDR" build \\',
-                              "  --frontend dockerfile.v0 \\",
-                              '  --local context="$CONTEXT_DIR" \\',
-                              '  --local dockerfile="$DOCKERFILE_DIR" \\',
-                              '  --opt filename="$DOCKERFILE_NAME" \\',
-                              '  --output "type=image,name=$IMAGE,push=true"',
-                          ].join("\n"),
-                      ],
-                      env: [
-                          { name: "BUILDKIT_ADDR", value: BUILDKIT_ADDR },
-                          { name: "CONTEXT_DIR", value: contextDir },
-                          { name: "DOCKERFILE_DIR", value: dockerfileDir },
-                          { name: "DOCKERFILE_NAME", value: dockerfileName },
-                          { name: "IMAGE", value: image },
-                          { name: "DOCKER_CONFIG", value: "/docker-config" },
-                      ],
-                      volumeMounts: [
-                          { name: "workspace", mountPath: "/workspace" },
-                          { name: "docker-config", mountPath: "/docker-config", readOnly: true },
-                      ],
-                  }
-                : {
-                      name: "build",
-                      image: BUILDKIT_CLIENT_IMAGE,
-                      command: ["sh", "-c"],
-                      args: [
-                          [
-                              "set -eu",
-                              'ARCH="$(uname -m)"',
-                              'case "$ARCH" in x86_64) RP_ARCH="x86_64" ;; aarch64|arm64) RP_ARCH="arm64" ;; *) echo "Unsupported arch: $ARCH" >&2; exit 1 ;; esac',
-                              'echo "Downloading railpack $RAILPACK_VERSION ($RP_ARCH)..."',
-                              "mkdir -p /tmp/bin",
-                              'wget -qO /tmp/railpack.tar.gz "https://github.com/railwayapp/railpack/releases/download/${RAILPACK_VERSION}/railpack-${RAILPACK_VERSION}-${RP_ARCH}-unknown-linux-musl.tar.gz"',
-                              "tar -xzf /tmp/railpack.tar.gz -C /tmp/bin railpack",
-                              "chmod +x /tmp/bin/railpack",
-                              'echo "Preparing Railpack plan for $CONTEXT_DIR -> $IMAGE"',
-                              '/tmp/bin/railpack prepare "$CONTEXT_DIR" --plan-out /tmp/railpack-plan.json --info-out /tmp/railpack-info.json',
-                              'buildctl --addr "$BUILDKIT_ADDR" build \\',
-                              "  --frontend gateway.v0 \\",
-                              '  --opt source="$RAILPACK_FRONTEND" \\',
-                              '  --local context="$CONTEXT_DIR" \\',
-                              "  --local dockerfile=/tmp \\",
-                              "  --opt filename=railpack-plan.json \\",
-                              '  --output "type=image,name=$IMAGE,push=true"',
-                          ].join("\n"),
-                      ],
-                      env: [
-                          { name: "BUILDKIT_ADDR", value: BUILDKIT_ADDR },
-                          { name: "RAILPACK_VERSION", value: RAILPACK_VERSION },
-                          { name: "RAILPACK_FRONTEND", value: RAILPACK_FRONTEND },
-                          { name: "CONTEXT_DIR", value: contextDir },
-                          { name: "IMAGE", value: image },
-                          { name: "DOCKER_CONFIG", value: "/docker-config" },
-                      ],
-                      volumeMounts: [
-                          { name: "workspace", mountPath: "/workspace" },
-                          { name: "docker-config", mountPath: "/docker-config", readOnly: true },
-                      ],
-                  };
+                ? [
+                      'echo "Building Dockerfile ($DOCKERFILE_DIR/$DOCKERFILE_NAME) -> $IMAGE"',
+                      'buildctl --addr "$BUILDKIT_ADDR" build \\',
+                      "  --frontend dockerfile.v0 \\",
+                      '  --local context="$CONTEXT_DIR" \\',
+                      '  --local dockerfile="$DOCKERFILE_DIR" \\',
+                      '  --opt filename="$DOCKERFILE_NAME" \\',
+                      '  --output "type=image,name=$IMAGE,push=true"',
+                  ]
+                : [
+                      'echo "Preparing Railpack plan for $CONTEXT_DIR -> $IMAGE"',
+                      'railpack prepare "$CONTEXT_DIR" --plan-out /tmp/railpack-plan.json --info-out /tmp/railpack-info.json',
+                      'buildctl --addr "$BUILDKIT_ADDR" build \\',
+                      "  --frontend gateway.v0 \\",
+                      '  --opt source="$RAILPACK_FRONTEND" \\',
+                      '  --local context="$CONTEXT_DIR" \\',
+                      "  --local dockerfile=/tmp \\",
+                      "  --opt filename=railpack-plan.json \\",
+                      '  --output "type=image,name=$IMAGE,push=true"',
+                  ];
+
+        const env = [
+            { name: "CLONE_URL", value: cloneUrl },
+            { name: "BRANCH", value: branch },
+            { name: "COMMIT", value: commit },
+            { name: "BUILDKIT_ADDR", value: BUILDKIT_ADDR },
+            { name: "CONTEXT_DIR", value: contextDir },
+            { name: "IMAGE", value: image },
+            { name: "DOCKER_CONFIG", value: "/docker-config" },
+            ...(buildTool === "dockerfile"
+                ? [
+                      { name: "DOCKERFILE_DIR", value: dockerfileDir },
+                      { name: "DOCKERFILE_NAME", value: dockerfileName },
+                  ]
+                : [{ name: "RAILPACK_FRONTEND", value: RAILPACK_FRONTEND }]),
+        ];
 
         const jobBody: V1Job = {
             apiVersion: "batch/v1",
@@ -175,25 +137,26 @@ export abstract class Builder {
                     metadata: { labels },
                     spec: {
                         restartPolicy: "Never",
-                        initContainers: [
+                        containers: [
                             {
-                                name: "git-clone",
-                                image: GIT_CLONE_IMAGE,
+                                name: "build",
+                                image: BUILDER_IMAGE,
                                 command: ["sh", "-c"],
-                                args: [gitCloneScript],
-                                env: [
-                                    { name: "CLONE_URL", value: cloneUrl },
-                                    { name: "BRANCH", value: branch },
-                                    { name: "COMMIT", value: commit },
-                                    { name: "GIT_USERNAME", value: gitUsername },
-                                    { name: "GIT_TOKEN", value: gitToken },
+                                args: [[...cloneSteps, ...buildSteps].join("\n")],
+                                env,
+                                volumeMounts: [
+                                    { name: "git-config", mountPath: "/git-config", readOnly: true },
+                                    { name: "docker-config", mountPath: "/docker-config", readOnly: true },
                                 ],
-                                volumeMounts: [{ name: "workspace", mountPath: "/workspace" }],
                             },
                         ],
-                        containers: [buildContainer],
                         volumes: [
-                            { name: "workspace", emptyDir: {} },
+                            {
+                                name: "git-config",
+                                secret: {
+                                    secretName: gitSecretName,
+                                },
+                            },
                             {
                                 name: "docker-config",
                                 secret: {
@@ -243,24 +206,16 @@ export abstract class Builder {
         const podName = pod?.metadata?.name;
         if (!podName) return "";
 
-        const sections: string[] = [];
+        const text = await cluster(() =>
+            core.readNamespacedPodLog({
+                namespace,
+                name: podName,
+                container: "build",
+                timestamps: true,
+            }),
+        ).catch(() => "");
 
-        for (const container of ["git-clone", "build"]) {
-            const text = await cluster(() =>
-                core.readNamespacedPodLog({
-                    namespace,
-                    name: podName,
-                    container,
-                    timestamps: true,
-                }),
-            ).catch(() => "");
-
-            if (text.trim()) {
-                sections.push(`=== [${container}] ===\n${text.trimEnd()}`);
-            }
-        }
-
-        return sections.join("\n\n");
+        return text.trimEnd();
     }
 
     static async streamLogs(namespace: string, jobName: string, options: { tailLines?: number; signal: AbortSignal }) {
@@ -268,13 +223,10 @@ export abstract class Builder {
         const podName = pod?.metadata?.name;
         if (!podName) return null;
 
-        const initDone = pod.status?.initContainerStatuses?.every((c) => c.state?.terminated?.exitCode === 0) ?? false;
-        const container = initDone ? "build" : "git-clone";
-
         return streamPodLogs({
             namespace,
             name: podName,
-            container,
+            container: "build",
             tailLines: options.tailLines,
             signal: options.signal,
         });

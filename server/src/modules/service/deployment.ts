@@ -86,14 +86,14 @@ export abstract class Deployment {
             });
 
             const cloneAuth = await gitClient.getCloneAuth(row.gitProvider.id, row.application.repository);
+            const gitSecretName = await Application.syncGitSecret(row.project.namespace, row.service.releaseName, cloneAuth);
 
             await Builder.startJob({
                 namespace: row.project.namespace,
                 release: row.service.releaseName,
                 jobName,
                 cloneUrl: cloneAuth.cloneUrl,
-                gitUsername: cloneAuth.username,
-                gitToken: cloneAuth.token,
+                gitSecretName,
                 branch: row.application.branch,
                 commit: commit.sha,
                 buildPath: row.application.buildPath,
