@@ -69,6 +69,11 @@ spec:
           volumeMounts:
             - name: cache
               mountPath: /home/user/.local/share/buildkit
+        - name: socat
+          image: alpine/socat:latest
+          args:
+            - TCP-LISTEN:5000,bind=127.0.0.1,fork,reuseaddr
+            - TCP:registry.shiplet.svc.cluster.local:5000
       volumes:
         - name: cache
           persistentVolumeClaim:

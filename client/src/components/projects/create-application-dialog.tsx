@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { toast } from '@/components/ui/toast'
 import type { CreateApplicationPayload, ErrorResponse, GitProvider } from '@/lib/api'
-import { gitProvidersApi, registriesApi, servicesApi } from '@/lib/api'
+import { gitProvidersApi, servicesApi } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -38,6 +38,7 @@ const REPLICA_OPTIONS = [
 const emptyToUndefined = (value: string) => value.trim() || undefined
 
 const createApplicationSchema = z.object({
+    name: z.string().trim().min(1, 'Service name is required').max(100, 'Max 100 characters'),
     gitProviderId: z.string().min(1, 'Select a Git provider'),
     repository: z.string().trim().min(1, 'Select a repository'),
     branch: z.string().trim().min(1, 'Select a branch'),
@@ -52,8 +53,6 @@ const createApplicationSchema = z.object({
         .trim()
         .min(1, 'Dockerfile path is required')
         .refine((v) => !v.split('/').includes('..'), "Dockerfile path cannot contain '..'"),
-    registryId: z.string().min(1, 'Select a container registry'),
-    name: z.string().trim().min(1, 'Service name is required').max(100, 'Max 100 characters'),
     port: z
         .string()
         .transform((v) => Number(v))
@@ -95,13 +94,6 @@ export function CreateApplicationDialog({
     })
     const readyProviders = (providersData?.data.data ?? []).filter(isProviderReady)
 
-    const { data: registriesData, isLoading: registriesLoading } = useQuery({
-        queryKey: ['registries'],
-        queryFn: registriesApi.list,
-        enabled: open,
-    })
-    const registries = registriesData?.data.data ?? []
-
     const createMutation = useMutation({
         mutationFn: (payload: CreateApplicationPayload) => servicesApi.createApplication(payload),
         onSuccess: async (response) => {
@@ -131,14 +123,13 @@ export function CreateApplicationDialog({
 
     const form = useAppForm({
         defaultValues: {
+            name: '',
             gitProviderId: '',
             repository: '',
             branch: '',
             buildPath: '/',
             buildTool: 'railpack',
             dockerfilePath: 'Dockerfile',
-            registryId: '',
-            name: '',
             port: '3000',
             replica: '1',
             description: '',
@@ -151,7 +142,6 @@ export function CreateApplicationDialog({
                 name: parsed.name,
                 description: parsed.description,
                 gitProviderId: parsed.gitProviderId,
-                registryId: parsed.registryId,
                 repository: parsed.repository,
                 branch: parsed.branch,
                 buildPath: parsed.buildPath,
@@ -197,11 +187,6 @@ export function CreateApplicationDialog({
         value: b.name,
     }))
 
-    const registryOptions = registries.map((r) => ({
-        label: r.name,
-        value: r.id,
-    }))
-
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
@@ -226,22 +211,6 @@ export function CreateApplicationDialog({
                     </div>
                 ) : null}
 
-                {!registriesLoading && registries.length === 0 ? (
-                    <div className="bg-muted/50 flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm">
-                        <span className="text-muted-foreground">Connect an image registry before deploying an application.</span>
-                        <Button
-                            variant="outline"
-                            size="xs"
-                            nativeButton={false}
-                            render={
-                                <Link to="/settings" onClick={() => onOpenChange(false)}>
-                                    Settings
-                                </Link>
-                            }
-                        />
-                    </div>
-                ) : null}
-
                 <form
                     onSubmit={(e) => {
                         e.preventDefault()
@@ -251,6 +220,10 @@ export function CreateApplicationDialog({
                     className="flex flex-col gap-4"
                 >
                     <div className="grid gap-4 sm:grid-cols-2">
+                        <form.AppField name="name">
+                            {(field) => <field.FormInput label="Service Name" placeholder="e.g. web-api" />}
+                        </form.AppField>
+
                         <form.AppField
                             name="gitProviderId"
                             listeners={{
@@ -269,34 +242,34 @@ export function CreateApplicationDialog({
                                 />
                             )}
                         </form.AppField>
-
-                        <form.AppField
-                            name="repository"
-                            listeners={{
-                                onChange: ({ value }) => {
-                                    const matched = repos.find((r) => r.fullName === value)
-                                    form.setFieldValue('branch', matched?.defaultBranch ?? '')
-                                },
-                            }}
-                        >
-                            {(field) => (
-                                <field.FormSelect
-                                    label="Repository"
-                                    options={repoOptions}
-                                    placeholder={
-                                        !gitProviderId
-                                            ? 'Choose provider first'
-                                            : reposLoading
-                                              ? 'Loading repositories...'
-                                              : repoOptions.length === 0
-                                                ? 'No repositories found'
-                                                : 'Select repository'
-                                    }
-                                    disabled={!gitProviderId || reposLoading || repoOptions.length === 0}
-                                />
-                            )}
-                        </form.AppField>
                     </div>
+
+                    <form.AppField
+                        name="repository"
+                        listeners={{
+                            onChange: ({ value }) => {
+                                const matched = repos.find((r) => r.fullName === value)
+                                form.setFieldValue('branch', matched?.defaultBranch ?? '')
+                            },
+                        }}
+                    >
+                        {(field) => (
+                            <field.FormSelect
+                                label="Repository"
+                                options={repoOptions}
+                                placeholder={
+                                    !gitProviderId
+                                        ? 'Choose provider first'
+                                        : reposLoading
+                                          ? 'Loading repositories...'
+                                          : repoOptions.length === 0
+                                            ? 'No repositories found'
+                                            : 'Select repository'
+                                }
+                                disabled={!gitProviderId || reposLoading || repoOptions.length === 0}
+                            />
+                        )}
+                    </form.AppField>
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <form.AppField name="branch">
@@ -381,23 +354,6 @@ export function CreateApplicationDialog({
                             {(field) => <field.FormInput label="Dockerfile Path" placeholder="Dockerfile" />}
                         </form.AppField>
                     ) : null}
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <form.AppField name="name">
-                            {(field) => <field.FormInput label="Service Name" placeholder="e.g. web-api" />}
-                        </form.AppField>
-
-                        <form.AppField name="registryId">
-                            {(field) => (
-                                <field.FormSelect
-                                    label="Container Registry"
-                                    options={registryOptions}
-                                    placeholder={registryOptions.length === 0 ? 'No registry configured' : 'Select registry'}
-                                    disabled={registryOptions.length === 0}
-                                />
-                            )}
-                        </form.AppField>
-                    </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <form.AppField name="port">

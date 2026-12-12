@@ -47,7 +47,6 @@ export type ApplicationConfig = {
     id: string
     serviceId: string
     gitProviderId: string
-    registryId: string
     repository: string
     branch: string
     buildPath: string
@@ -80,7 +79,6 @@ export type CreateApplicationPayload = {
     name: string
     description?: string
     gitProviderId: string
-    registryId: string
     repository: string
     branch: string
     buildPath: string
@@ -93,13 +91,11 @@ export type CreateApplicationPayload = {
 
 export type UpdateApplicationPayload = {
     gitProviderId?: string
-    registryId?: string
     repository?: string
     branch?: string
     buildPath?: string
     buildTool?: ServiceBuildTool
     dockerfilePath?: string
-    port?: number
     autoDeploy?: boolean
 }
 

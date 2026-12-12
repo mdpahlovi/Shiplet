@@ -1,13 +1,18 @@
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "../../database";
-import { application, deployment, gitProvider, project, registry, service } from "../../database/schema";
-import { decrypt } from "../../lib/crypto";
+import { application, deployment, gitProvider, project, service } from "../../database/schema";
 import { BadRequest, NotFound } from "../../lib/errors";
 import { getGitClient, type CommitInfo } from "../git-provider/client";
 import { buildImageRef } from "../registry/docker";
 import { Application } from "./application";
 import { Builder } from "./builder";
 
+const CLUSTER_REGISTRY = {
+    url: "127.0.0.1:5000",
+    username: "shiplet",
+    password: "shiplet",
+    imagePrefix: null,
+};
 const POLL_INTERVAL = 3_000;
 const activeWatcher = new Map<string, AbortController>();
 
@@ -44,13 +49,11 @@ export abstract class Deployment {
                 project,
                 application,
                 gitProvider,
-                registry,
             })
             .from(service)
             .innerJoin(project, eq(service.projectId, project.id))
             .innerJoin(application, eq(application.serviceId, service.id))
             .innerJoin(gitProvider, eq(application.gitProviderId, gitProvider.id))
-            .innerJoin(registry, eq(application.registryId, registry.id))
             .where(eq(service.id, params.serviceId))
             .limit(1);
 
@@ -76,14 +79,14 @@ export abstract class Deployment {
             })
             .returning();
 
-        const image = buildImageRef(row.registry, row.project.namespace, row.service.releaseName, commit.sha);
+        const image = buildImageRef(CLUSTER_REGISTRY, row.project.namespace, row.service.releaseName, commit.sha);
 
         try {
-            const registrySecretName = await Application.syncRegistrySecret(row.project.namespace, row.service.releaseName, {
-                url: row.registry.url,
-                username: row.registry.username,
-                password: decrypt(row.registry.password),
-            });
+            const registrySecretName = await Application.syncRegistrySecret(
+                row.project.namespace,
+                row.service.releaseName,
+                CLUSTER_REGISTRY,
+            );
 
             const cloneAuth = await gitClient.getCloneAuth(row.gitProvider.id, row.application.repository);
             const gitSecretName = await Application.syncGitSecret(row.project.namespace, row.service.releaseName, cloneAuth);
@@ -242,13 +245,11 @@ export abstract class Deployment {
                 application,
                 service,
                 project,
-                registry,
             })
             .from(deployment)
             .innerJoin(application, eq(deployment.applicationId, application.id))
             .innerJoin(service, eq(application.serviceId, service.id))
             .innerJoin(project, eq(service.projectId, project.id))
-            .innerJoin(registry, eq(application.registryId, registry.id))
             .where(eq(deployment.status, "running"));
 
         for (const row of rows) {
@@ -264,7 +265,7 @@ export abstract class Deployment {
                 continue;
             }
 
-            const image = buildImageRef(row.registry, row.project.namespace, row.service.releaseName, row.deployment.commit);
+            const image = buildImageRef(CLUSTER_REGISTRY, row.project.namespace, row.service.releaseName, row.deployment.commit);
 
             Deployment.watch({
                 deploymentId: row.deployment.id,

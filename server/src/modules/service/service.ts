@@ -6,7 +6,6 @@ import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/ac
 import { decrypt, decryptNullable, encrypt } from "../../lib/crypto";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors";
 import { GitProvider } from "../git-provider/service";
-import { Registry } from "../registry/service";
 import type { S3ConnectionConfig } from "../s3-backup/s3";
 import { S3Backup } from "../s3-backup/service";
 import { Application } from "./application";
@@ -189,7 +188,6 @@ export abstract class Service {
     static async createApplication(actor: Actor, body: ServiceModel["applicationBody"]) {
         const project = await assertProjectExists(actor, body.projectId);
         await GitProvider.find(actor, body.gitProviderId);
-        await Registry.find(actor, body.registryId);
 
         const name = body.name.trim();
         const releaseName = slugify(name);
@@ -225,7 +223,6 @@ export abstract class Service {
             await tx.insert(application).values({
                 serviceId: id,
                 gitProviderId: body.gitProviderId,
-                registryId: body.registryId,
                 repository: body.repository.trim(),
                 branch: body.branch.trim() || "main",
                 buildPath,
@@ -279,7 +276,6 @@ export abstract class Service {
         if (existing.kind !== "application") throw new BadRequest("Service is not an application");
 
         if (body.gitProviderId !== undefined) await GitProvider.find(actor, body.gitProviderId);
-        if (body.registryId !== undefined) await Registry.find(actor, body.registryId);
         if (body.buildPath !== undefined) assertSafeRelativePath(body.buildPath.trim(), "Build path");
         if (body.dockerfilePath !== undefined) assertSafeRelativePath(body.dockerfilePath.trim(), "Dockerfile path");
 
@@ -287,13 +283,11 @@ export abstract class Service {
             .update(application)
             .set({
                 ...(body.gitProviderId !== undefined && { gitProviderId: body.gitProviderId }),
-                ...(body.registryId !== undefined && { registryId: body.registryId }),
                 ...(body.repository !== undefined && { repository: body.repository.trim() }),
                 ...(body.branch !== undefined && { branch: body.branch.trim() }),
                 ...(body.buildPath !== undefined && { buildPath: body.buildPath.trim() }),
                 ...(body.buildTool !== undefined && { buildTool: body.buildTool }),
                 ...(body.dockerfilePath !== undefined && { dockerfilePath: body.dockerfilePath.trim() }),
-                ...(body.port !== undefined && { port: body.port }),
                 ...(body.autoDeploy !== undefined && { autoDeploy: body.autoDeploy }),
             })
             .where(eq(application.serviceId, id))

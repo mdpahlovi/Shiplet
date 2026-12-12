@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, GitProvider, Service } from '@/lib/api'
-import { gitProvidersApi, registriesApi, servicesApi } from '@/lib/api'
+import { gitProvidersApi, servicesApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
@@ -62,11 +62,6 @@ const updateApplicationSchema = z.object({
         .trim()
         .min(1, 'Dockerfile path is required')
         .refine((v) => !v.split('/').includes('..'), "Dockerfile path cannot contain '..'"),
-    registryId: z.string().min(1, 'Select a container registry'),
-    port: z
-        .string()
-        .transform((v) => Number(v))
-        .pipe(z.number().int().min(1, 'Min port 1').max(65535, 'Max port 65535')),
     autoDeploy: z.boolean(),
 })
 
@@ -107,12 +102,6 @@ export function ApplicationView({
         queryFn: gitProvidersApi.list,
     })
     const readyProviders = (providersData?.data.data ?? []).filter(isProviderReady)
-
-    const { data: registriesData } = useQuery({
-        queryKey: ['registries'],
-        queryFn: registriesApi.list,
-    })
-    const registries = registriesData?.data.data ?? []
 
     const {
         data: resourceData,
@@ -165,8 +154,6 @@ export function ApplicationView({
             buildPath: app?.buildPath ?? '/',
             buildTool: app?.buildTool ?? 'railpack',
             dockerfilePath: app?.dockerfilePath ?? 'Dockerfile',
-            registryId: app?.registryId ?? '',
-            port: String(app?.port ?? 3000),
             autoDeploy: app?.autoDeploy ?? true,
         },
         validators: { onSubmit: updateApplicationSchema },
@@ -206,11 +193,6 @@ export function ApplicationView({
     const branchOptions = branches.map((b) => ({
         label: b.name,
         value: b.name,
-    }))
-
-    const registryOptions = registries.map((r) => ({
-        label: r.name,
-        value: r.id,
     }))
 
     return (
@@ -396,25 +378,6 @@ export function ApplicationView({
                                             {(field) => <field.FormInput label="Dockerfile Path" placeholder="Dockerfile" />}
                                         </form.AppField>
                                     ) : null}
-
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        <form.AppField name="registryId">
-                                            {(field) => (
-                                                <field.FormSelect
-                                                    label="Container Registry"
-                                                    options={registryOptions}
-                                                    placeholder={
-                                                        registryOptions.length === 0 ? 'No registry configured' : 'Select registry'
-                                                    }
-                                                    disabled={registryOptions.length === 0}
-                                                />
-                                            )}
-                                        </form.AppField>
-
-                                        <form.AppField name="port">
-                                            {(field) => <field.FormInput type="number" label="Container Port" placeholder="3000" />}
-                                        </form.AppField>
-                                    </div>
                                 </CardContent>
                                 {service.canManage ? (
                                     <CardFooter className="border-border justify-end border-t">

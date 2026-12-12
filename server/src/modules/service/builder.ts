@@ -91,7 +91,7 @@ export abstract class Builder {
                       '  --local context="$CONTEXT_DIR" \\',
                       '  --local dockerfile="$DOCKERFILE_DIR" \\',
                       '  --opt filename="$DOCKERFILE_NAME" \\',
-                      '  --output "type=image,name=$IMAGE,push=true"',
+                      '  --output "type=image,name=$IMAGE,push=true,registry.insecure=true"',
                   ]
                 : [
                       'echo "Preparing Railpack plan for $CONTEXT_DIR -> $IMAGE"',
@@ -102,7 +102,7 @@ export abstract class Builder {
                       '  --local context="$CONTEXT_DIR" \\',
                       "  --local dockerfile=/tmp \\",
                       "  --opt filename=railpack-plan.json \\",
-                      '  --output "type=image,name=$IMAGE,push=true"',
+                      '  --output "type=image,name=$IMAGE,push=true,registry.insecure=true"',
                   ];
 
         const env = [
