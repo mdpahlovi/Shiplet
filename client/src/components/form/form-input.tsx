@@ -6,8 +6,8 @@ import type { IconComponent } from 'reicon-react'
 import { Eye, EyeOff2 } from 'reicon-react'
 import { useFieldContext } from './form-context'
 
-type FormInputProps = Omit<React.ComponentProps<typeof Input>, 'id' | 'name' | 'value' | 'onBlur' | 'prefix'> & {
-    label: string
+type FormInputProps = Omit<React.ComponentProps<typeof Input>, 'id' | 'name' | 'onBlur' | 'prefix'> & {
+    label?: string
     containerClass?: string
     prefix?: IconComponent
 }
@@ -24,7 +24,7 @@ export function FormInput({ type = 'text', label, containerClass, prefix, onChan
             id={field.name}
             type={resolvedType}
             name={field.name}
-            value={field.state.value}
+            value={props.value ?? field.state.value}
             onBlur={field.handleBlur}
             onChange={(e) => {
                 if (onChange) {
@@ -41,7 +41,7 @@ export function FormInput({ type = 'text', label, containerClass, prefix, onChan
 
     return (
         <Field data-invalid={isInvalid} className={containerClass}>
-            <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+            {label ? <FieldLabel htmlFor={field.name}>{label}</FieldLabel> : null}
             <div className="relative">
                 {prefix ? (
                     <span className="text-muted-foreground pointer-events-none absolute inset-y-0 left-0 flex items-center justify-center px-4 [&_svg]:shrink-0">

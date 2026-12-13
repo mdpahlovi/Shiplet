@@ -3,7 +3,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useFieldContext } from './form-context'
 
 type FormSelectProps = {
-    label: string
+    label?: string
     containerClass?: string
     options: { label: string; value: string }[]
     placeholder?: string
@@ -16,7 +16,7 @@ export function FormSelect({ label, containerClass, options, placeholder, disabl
 
     return (
         <Field data-invalid={isInvalid} className={containerClass}>
-            <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+            {label ? <FieldLabel htmlFor={field.name}>{label}</FieldLabel> : null}
             <Select items={options} value={field.state.value} onValueChange={(value) => field.handleChange(value)} disabled={disabled}>
                 <SelectTrigger>
                     <SelectValue placeholder={placeholder} />

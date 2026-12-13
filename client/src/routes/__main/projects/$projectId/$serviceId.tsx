@@ -13,8 +13,8 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { Rocket } from 'lucide-react'
 import { z } from 'zod'
 
-const VALID_TABS = ['general', 'deployments', 'connection', 'instance', 'logs', 'backups', 'advanced'] as const
-const APP_TABS = new Set<string>(['general', 'deployments', 'instance', 'logs', 'advanced'])
+const VALID_TABS = ['general', 'environment', 'deployments', 'connection', 'instance', 'logs', 'backups', 'advanced'] as const
+const APP_TABS = new Set<string>(['general', 'environment', 'deployments', 'instance', 'logs', 'advanced'])
 const DB_TABS = new Set<string>(['connection', 'instance', 'logs', 'backups', 'advanced'])
 
 type ServiceTab = (typeof VALID_TABS)[number]

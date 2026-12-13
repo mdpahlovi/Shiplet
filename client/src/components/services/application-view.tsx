@@ -29,6 +29,7 @@ import { useState } from 'react'
 import { Box, Check, CpuBolt, Trash } from 'reicon-react'
 import { z } from 'zod'
 import { DeploymentsPanel } from './deployments-panel'
+import { EnvPanel } from './env-panel'
 import { ServiceLogs } from './logs/service-logs'
 import { podStatusBadgeClass } from './logs/utils'
 
@@ -200,6 +201,7 @@ export function ApplicationView({
             <Tabs value={tab} onValueChange={onTabChange}>
                 <TabsList>
                     <TabsTrigger value="general">General</TabsTrigger>
+                    <TabsTrigger value="environment">Environment</TabsTrigger>
                     <TabsTrigger value="deployments">Deployments</TabsTrigger>
                     <TabsTrigger value="instance">Instance</TabsTrigger>
                     <TabsTrigger value="logs">Logs</TabsTrigger>
@@ -389,6 +391,10 @@ export function ApplicationView({
                             </Card>
                         </form>
                     )}
+                </TabsContent>
+
+                <TabsContent value="environment">
+                    <EnvPanel serviceId={service.id} canManage={service.canManage} />
                 </TabsContent>
 
                 <TabsContent value="deployments">

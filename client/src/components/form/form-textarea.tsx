@@ -2,8 +2,8 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { useFieldContext } from './form-context'
 
-type FormTextareaProps = Omit<React.ComponentProps<typeof Textarea>, 'id' | 'name' | 'value' | 'onBlur'> & {
-    label: string
+type FormTextareaProps = Omit<React.ComponentProps<typeof Textarea>, 'id' | 'name' | 'onBlur'> & {
+    label?: string
     containerClass?: string
 }
 
@@ -13,11 +13,11 @@ export function FormTextarea({ label, containerClass, ...props }: FormTextareaPr
 
     return (
         <Field data-invalid={isInvalid} className={containerClass}>
-            <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+            {label ? <FieldLabel htmlFor={field.name}>{label}</FieldLabel> : null}
             <Textarea
                 id={field.name}
                 name={field.name}
-                value={field.state.value}
+                value={props.value ?? field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => {
                     if (props.onChange) {
