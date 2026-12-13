@@ -1,10 +1,11 @@
 import { and, desc, eq, getTableColumns, ilike, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
-import { application, chartSource, database, deployment, project, s3Backup, service } from "../../database/schema";
+import { application, chartSource, database, deployment, gitProvider, project, s3Backup, service } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/access";
 import { decrypt, decryptNullable, encrypt } from "../../lib/crypto";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors";
+import { getGitClient } from "../git-provider/client";
 import { GitProvider } from "../git-provider/service";
 import type { S3ConnectionConfig } from "../s3-backup/s3";
 import { S3Backup } from "../s3-backup/service";
@@ -80,6 +81,33 @@ export abstract class Service {
 
         if (!row) throw new NotFound("Service not found");
         return row;
+    }
+
+    static async findApplication(actor: Actor, id: string) {
+        const [row] = await db
+            .select({
+                namespace: project.namespace,
+                kind: service.kind,
+                release: service.releaseName,
+                userId: service.userId,
+                application,
+            })
+            .from(service)
+            .innerJoin(project, eq(service.projectId, project.id))
+            .leftJoin(application, eq(application.serviceId, service.id))
+            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
+            .limit(1);
+
+        if (!row) throw new NotFound("Service not found");
+        if (row.kind !== "application") throw new BadRequest("Service is not an application");
+        if (!row.application) throw new NotFound("Application details not found");
+
+        return {
+            namespace: row.namespace,
+            release: row.release,
+            userId: row.userId,
+            application: row.application,
+        };
     }
 
     static async findDatabase(actor: Actor, id: string) {
@@ -187,7 +215,7 @@ export abstract class Service {
 
     static async createApplication(actor: Actor, body: ServiceModel["applicationBody"]) {
         const project = await assertProjectExists(actor, body.projectId);
-        await GitProvider.find(actor, body.gitProviderId);
+        const gitProvider = await GitProvider.find(actor, body.gitProviderId);
 
         const name = body.name.trim();
         const releaseName = slugify(name);
@@ -207,7 +235,7 @@ export abstract class Service {
 
         const id = nanoid();
         const row = await db.transaction(async (tx) => {
-            const [created] = await tx
+            const [createdService] = await tx
                 .insert(service)
                 .values({
                     id,
@@ -220,23 +248,29 @@ export abstract class Service {
                 })
                 .returning();
 
-            await tx.insert(application).values({
-                serviceId: id,
-                gitProviderId: body.gitProviderId,
-                repository: body.repository.trim(),
-                branch: body.branch.trim() || "main",
-                buildPath,
-                buildTool: body.buildTool ?? "railpack",
-                dockerfilePath,
-                port: body.port ?? 3000,
-                autoDeploy: body.autoDeploy ?? true,
-            });
+            const [createdApplication] = await tx
+                .insert(application)
+                .values({
+                    serviceId: id,
+                    gitProviderId: body.gitProviderId,
+                    repository: body.repository.trim(),
+                    branch: body.branch.trim() || "main",
+                    buildPath,
+                    buildTool: body.buildTool ?? "railpack",
+                    dockerfilePath,
+                    port: body.port ?? 3000,
+                    autoDeploy: body.autoDeploy ?? true,
+                })
+                .returning();
 
-            return created!;
+            return { service: createdService, application: createdApplication };
         });
 
         await Deployment.trigger({
-            serviceId: id,
+            namespace: project.namespace,
+            release: releaseName,
+            application: row.application,
+            gitClient: getGitClient(gitProvider.provider.type),
             trigger: "manual",
             initialReplicas: body.replica ?? 1,
         }).catch((error) => {
@@ -246,22 +280,12 @@ export abstract class Service {
         return {
             success: true,
             message: "Application service created successfully",
-            data: toPublic(row, true),
+            data: toPublic(row.service, true),
         };
     }
 
     static async getApplication(actor: Actor, id: string) {
-        const [row] = await db
-            .select({ service, application })
-            .from(service)
-            .innerJoin(project, eq(service.projectId, project.id))
-            .leftJoin(application, eq(application.serviceId, service.id))
-            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
-            .limit(1);
-
-        if (!row) throw new NotFound("Service not found");
-        if (row.service.kind !== "application") throw new BadRequest("Service is not an application");
-        if (!row.application) throw new NotFound("Application details not found");
+        const row = await Service.findApplication(actor, id);
 
         return {
             success: true,
@@ -303,11 +327,23 @@ export abstract class Service {
     }
 
     static async deployApplication(actor: Actor, id: string) {
-        const existing = await Service.find(actor, id);
+        const existing = await Service.findApplication(actor, id);
         await assertCanManage(actor, existing.userId);
-        if (existing.kind !== "application") throw new BadRequest("Service is not an application");
 
-        const created = await Deployment.trigger({ serviceId: id, trigger: "manual" });
+        const [provider] = await db
+            .select({ type: gitProvider.type })
+            .from(gitProvider)
+            .where(eq(gitProvider.id, existing.application.gitProviderId))
+            .limit(1);
+        if (!provider) throw new NotFound("Git provider not found");
+
+        const created = await Deployment.trigger({
+            namespace: existing.namespace,
+            release: existing.release,
+            application: existing.application,
+            gitClient: getGitClient(provider.type),
+            trigger: "manual",
+        });
 
         return {
             success: true,
@@ -317,13 +353,14 @@ export abstract class Service {
     }
 
     static async listDeployments(actor: Actor, id: string) {
-        const existing = await Service.find(actor, id);
-        if (existing.kind !== "application") throw new BadRequest("Service is not an application");
+        const existing = await Service.findApplication(actor, id);
 
-        const [app] = await db.select({ id: application.id }).from(application).where(eq(application.serviceId, id)).limit(1);
-        if (!app) throw new NotFound("Application details not found");
+        const rows = await db
+            .select()
+            .from(deployment)
+            .where(eq(deployment.applicationId, existing.application.id))
+            .orderBy(desc(deployment.createdAt));
 
-        const rows = await Deployment.list(app.id);
         return {
             success: true,
             message: "Deployments retrieved successfully",

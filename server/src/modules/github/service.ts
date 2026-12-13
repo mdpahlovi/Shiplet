@@ -1,12 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
-import { application, gitProvider, github } from "../../database/schema";
+import { application, gitProvider, github, project, service } from "../../database/schema";
 import { assertCanManage, type Actor } from "../../lib/access";
 import { decryptNullable, encryptNullable } from "../../lib/crypto";
 import { BadRequest, NotFound, Unauthorized } from "../../lib/errors";
 import { signState, verifyState } from "../../lib/state";
 import { isLocalUrl, requestUrl } from "../../lib/url";
+import { getGitClient } from "../git-provider/client";
 import { GitProvider } from "../git-provider/service";
 import { Deployment } from "../service/deployment";
 import { githubApiBase, normalizeGithubUrl, verifyGithubWebhookSignature } from "./api";
@@ -250,9 +251,15 @@ export abstract class Github {
                 "Webhook deployment";
 
             if (repository && sha && !/^0+$/.test(sha)) {
-                const apps = await db
-                    .select({ serviceId: application.serviceId })
+                const matches = await db
+                    .select({
+                        namespace: project.namespace,
+                        release: service.releaseName,
+                        application,
+                    })
                     .from(application)
+                    .innerJoin(service, eq(application.serviceId, service.id))
+                    .innerJoin(project, eq(service.projectId, project.id))
                     .where(
                         and(
                             eq(application.gitProviderId, row.gitProviderId),
@@ -262,9 +269,10 @@ export abstract class Github {
                         ),
                     );
 
-                for (const app of apps) {
+                for (const match of matches) {
                     void Deployment.trigger({
-                        serviceId: app.serviceId,
+                        ...match,
+                        gitClient: getGitClient("github"),
                         trigger: "webhook",
                         commit: { sha, message },
                     }).catch(() => {});

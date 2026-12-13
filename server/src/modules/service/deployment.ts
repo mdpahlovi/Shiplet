@@ -1,8 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../../database";
-import { application, deployment, gitProvider, project, service } from "../../database/schema";
+import { application, deployment, project, service } from "../../database/schema";
 import { BadRequest, NotFound } from "../../lib/errors";
-import { getGitClient, type CommitInfo } from "../git-provider/client";
+import type { CommitInfo, GitClient } from "../git-provider/client";
 import { buildImageRef } from "../registry/docker";
 import { Application } from "./application";
 import { Builder } from "./builder";
@@ -42,36 +42,29 @@ type WatchParams = {
 };
 
 export abstract class Deployment {
-    static async trigger(params: { serviceId: string; trigger: "manual" | "webhook"; commit?: CommitInfo; initialReplicas?: number }) {
-        const [row] = await db
-            .select({
-                service,
-                project,
-                application,
-                gitProvider,
-            })
-            .from(service)
-            .innerJoin(project, eq(service.projectId, project.id))
-            .innerJoin(application, eq(application.serviceId, service.id))
-            .innerJoin(gitProvider, eq(application.gitProviderId, gitProvider.id))
-            .where(eq(service.id, params.serviceId))
-            .limit(1);
+    static async trigger(params: {
+        namespace: string;
+        release: string;
+        application: typeof application.$inferSelect;
+        gitClient: GitClient;
+        trigger: "manual" | "webhook";
+        commit?: CommitInfo;
+        initialReplicas?: number;
+    }) {
+        const { namespace, release, application, gitClient } = params;
 
-        if (!row) throw new NotFound("Application service not found");
-
-        const gitClient = getGitClient(row.gitProvider.type);
         const commit =
-            params.commit ?? (await gitClient.getCommitInfo(row.gitProvider.id, row.application.repository, row.application.branch));
+            params.commit ?? (await gitClient.getCommitInfo(application.gitProviderId, application.repository, application.branch));
 
-        const jobName = Builder.createJobName(row.service.releaseName);
+        const jobName = Builder.createJobName(release);
 
         const [created] = await db
             .insert(deployment)
             .values({
-                applicationId: row.application.id,
+                applicationId: application.id,
                 title: commit.message.slice(0, 500),
-                repository: row.application.repository,
-                branch: row.application.branch,
+                repository: application.repository,
+                branch: application.branch,
                 commit: commit.sha,
                 jobName,
                 status: "running",
@@ -79,29 +72,25 @@ export abstract class Deployment {
             })
             .returning();
 
-        const image = buildImageRef(CLUSTER_REGISTRY, row.project.namespace, row.service.releaseName, commit.sha);
+        const image = buildImageRef(CLUSTER_REGISTRY, namespace, release, commit.sha);
 
         try {
-            const registrySecretName = await Application.syncRegistrySecret(
-                row.project.namespace,
-                row.service.releaseName,
-                CLUSTER_REGISTRY,
-            );
+            const registrySecretName = await Application.syncRegistrySecret(namespace, release, CLUSTER_REGISTRY);
 
-            const cloneAuth = await gitClient.getCloneAuth(row.gitProvider.id, row.application.repository);
-            const gitSecretName = await Application.syncGitSecret(row.project.namespace, row.service.releaseName, cloneAuth);
+            const cloneAuth = await gitClient.getCloneAuth(application.gitProviderId, application.repository);
+            const gitSecretName = await Application.syncGitSecret(namespace, release, cloneAuth);
 
             await Builder.startJob({
-                namespace: row.project.namespace,
-                release: row.service.releaseName,
+                namespace,
+                release,
                 jobName,
                 cloneUrl: cloneAuth.cloneUrl,
                 gitSecretName,
-                branch: row.application.branch,
+                branch: application.branch,
                 commit: commit.sha,
-                buildPath: row.application.buildPath,
-                buildTool: row.application.buildTool,
-                dockerfilePath: row.application.dockerfilePath,
+                buildPath: application.buildPath,
+                buildTool: application.buildTool,
+                dockerfilePath: application.dockerfilePath,
                 image,
                 registrySecretName,
             });
@@ -120,11 +109,11 @@ export abstract class Deployment {
 
         Deployment.watch({
             deploymentId: created.id,
-            namespace: row.project.namespace,
-            release: row.service.releaseName,
+            namespace,
+            release,
             jobName,
             image,
-            port: row.application.port,
+            port: application.port,
             replicas: params.initialReplicas,
         });
 
@@ -227,15 +216,6 @@ export abstract class Deployment {
             .returning();
 
         return updated;
-    }
-
-    static async list(applicationId: string, limit = 20) {
-        return db
-            .select()
-            .from(deployment)
-            .where(eq(deployment.applicationId, applicationId))
-            .orderBy(desc(deployment.createdAt))
-            .limit(limit);
     }
 
     static async reconcileRunning() {
