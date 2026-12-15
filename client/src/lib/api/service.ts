@@ -99,6 +99,15 @@ export type UpdateApplicationPayload = {
     autoDeploy?: boolean
 }
 
+export type ServiceEnvVar = {
+    key: string
+    value: string
+}
+
+export type UpdateEnvPayload = {
+    values: ServiceEnvVar[]
+}
+
 export type CreateDatabaseCommonPayload = {
     projectId: string
     name: string
@@ -181,6 +190,8 @@ export const servicesApi = {
     getApplication: (id: string) => axios.get<AxiosResponse<ApplicationConfig>>(`/services/${id}/application`),
     updateApplication: (id: string, payload: UpdateApplicationPayload) =>
         axios.put<AxiosResponse<ApplicationConfig>>(`/services/${id}/application`, payload),
+    getEnv: (id: string) => axios.get<AxiosResponse<ServiceEnvVar[]>>(`/services/${id}/env`),
+    updateEnv: (id: string, payload: UpdateEnvPayload) => axios.put<AxiosResponse<ServiceEnvVar[]>>(`/services/${id}/env`, payload),
     deploy: (id: string) => axios.post<AxiosResponse<ServiceDeployment>>(`/services/${id}/deploy`),
     deployments: (id: string) => axios.get<AxiosResponse<ServiceDeployment[]>>(`/services/${id}/deployments`),
     deployment: (id: string, deploymentId: string) =>

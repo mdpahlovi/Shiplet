@@ -95,6 +95,16 @@ const deployment = t.Object({
     createdAt: t.Date(),
 });
 
+const envVar = t.Object({
+    key: t.String({
+        minLength: 1,
+        maxLength: 253,
+        pattern: "^[A-Za-z_][A-Za-z0-9_]*$",
+        error: "Invalid environment variable key",
+    }),
+    value: t.String(),
+});
+
 const name = t.String({ minLength: 1, maxLength: 100 });
 const description = t.String({ maxLength: 500 });
 const identifier = t.String({ minLength: 1, maxLength: 63, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" });
@@ -170,6 +180,9 @@ export const ServiceModel = {
         dockerfilePath: t.Optional(t.String({ minLength: 1, maxLength: 300 })),
         autoDeploy: t.Optional(t.Boolean()),
     }),
+    updateEnvBody: t.Object({
+        values: t.Array(envVar),
+    }),
     databaseBody: t.Union([
         t.Object({ ...dbCommon, engine: t.Literal("postgresql"), ...sqlFields }),
         t.Object({ ...dbCommon, engine: t.Literal("mysql"), ...sqlFields }),
@@ -183,6 +196,7 @@ export const ServiceModel = {
     }),
     serviceResponse: t.Object({ success: t.Boolean(), message: t.String(), data: service }),
     applicationResponse: t.Object({ success: t.Boolean(), message: t.String(), data: application }),
+    envResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(envVar) }),
     deploymentResponse: t.Object({ success: t.Boolean(), message: t.String(), data: deployment }),
     deploymentListResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(deployment) }),
     databaseResponse: t.Object({

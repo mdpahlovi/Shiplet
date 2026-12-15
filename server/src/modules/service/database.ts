@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { Conflict, NotFound } from "../../lib/errors";
+import { NotFound } from "../../lib/errors";
 import { cluster, core, custom } from "../../lib/kubernetes";
 import { ServiceModel } from "./model";
 
@@ -7,9 +7,8 @@ type DatabaseBody = ServiceModel["databaseBody"];
 export type DatabaseEngine = DatabaseBody["engine"];
 type BodyOf<E extends DatabaseEngine> = Extract<DatabaseBody, { engine: E }>;
 
-export const FLUX_HELM = { group: "helm.toolkit.fluxcd.io", version: "v2", plural: "helmreleases" } as const;
-const FLUX_SOURCE = { group: "source.toolkit.fluxcd.io", version: "v1", plural: "helmrepositories" } as const;
-const REPOSITORY_NAME = "helmforge";
+export const HELM_CHART = { group: "helm.cattle.io", version: "v1", plural: "helmcharts" } as const;
+const REPOSITORY = "oci://ghcr.io/helmforgedev/helm";
 
 type EngineSpec<E extends DatabaseEngine> = {
     chart: string;
@@ -148,9 +147,9 @@ function serviceNamesOf(engine: DatabaseEngine, release: string, replicated: boo
 
 export abstract class Database {
     static async endpoints(namespace: string, release: string, engine: DatabaseEngine) {
-        const helmRelease = await cluster(() => custom.getNamespacedCustomObject({ ...FLUX_HELM, namespace, name: release }));
+        const helmChart = await cluster(() => custom.getNamespacedCustomObject({ ...HELM_CHART, namespace, name: release }));
 
-        const architecture = helmRelease.spec?.values?.architecture ?? "standalone";
+        const architecture = helmChart.spec?.values?.architecture ?? "standalone";
         const names = serviceNamesOf(engine, release, architecture !== "standalone");
         const fqdn = (name: string) => `${name}.${namespace}.svc.cluster.local`;
 
@@ -169,22 +168,6 @@ export abstract class Database {
         const undo: (() => Promise<unknown>)[] = [];
 
         try {
-            await ignore(
-                cluster(() =>
-                    custom.createNamespacedCustomObject({
-                        ...FLUX_SOURCE,
-                        namespace,
-                        body: {
-                            apiVersion: "source.toolkit.fluxcd.io/v1",
-                            kind: "HelmRepository",
-                            metadata: { name: REPOSITORY_NAME, namespace },
-                            spec: { type: "oci", interval: "1h", url: "oci://ghcr.io/helmforgedev/helm" },
-                        },
-                    }),
-                ),
-                Conflict,
-            );
-
             await cluster(() =>
                 core.createNamespacedSecret({
                     namespace,
@@ -195,31 +178,24 @@ export abstract class Database {
 
             await cluster(() =>
                 custom.createNamespacedCustomObject({
-                    ...FLUX_HELM,
+                    ...HELM_CHART,
                     namespace,
                     body: {
-                        apiVersion: "helm.toolkit.fluxcd.io/v2",
-                        kind: "HelmRelease",
+                        apiVersion: "helm.cattle.io/v1",
+                        kind: "HelmChart",
                         metadata: { name: release, namespace },
                         spec: {
-                            interval: "30m",
+                            chart: `${REPOSITORY}/${spec.chart}`,
+                            version: spec.version,
                             timeout: "10m",
-                            chart: {
-                                spec: {
-                                    chart: spec.chart,
-                                    version: spec.version,
-                                    sourceRef: { kind: "HelmRepository", name: REPOSITORY_NAME, namespace },
-                                    interval: "12h",
-                                },
-                            },
-                            install: { remediation: { retries: 3 } },
-                            upgrade: { cleanupOnFail: true, remediation: { retries: 3 } },
+                            backOffLimit: 3,
+                            failurePolicy: "retry",
                             values: spec.values(body, secretName),
                         },
                     },
                 }),
             );
-            undo.push(() => cluster(() => custom.deleteNamespacedCustomObject({ ...FLUX_HELM, namespace, name: release })));
+            undo.push(() => cluster(() => custom.deleteNamespacedCustomObject({ ...HELM_CHART, namespace, name: release })));
         } catch (error) {
             for (const step of undo.reverse()) await step().catch(() => {});
             throw error;
@@ -228,7 +204,7 @@ export abstract class Database {
 
     static async remove(namespace: string, release: string) {
         await ignore(
-            cluster(() => custom.deleteNamespacedCustomObject({ ...FLUX_HELM, namespace, name: release })),
+            cluster(() => custom.deleteNamespacedCustomObject({ ...HELM_CHART, namespace, name: release })),
             NotFound,
         );
         await ignore(

@@ -1,4 +1,5 @@
-import type { V1Deployment, V1Service } from "@kubernetes/client-node";
+import { PatchStrategy, setHeaderOptions, type V1ConfigMap, type V1Deployment, type V1Service } from "@kubernetes/client-node";
+import { createHash } from "node:crypto";
 import { NotFound } from "../../lib/errors";
 import { apps, batch, cluster, core } from "../../lib/kubernetes";
 import type { CloneAuth } from "../git-provider/client";
@@ -6,7 +7,16 @@ import { buildDockerConfigJson } from "../registry/docker";
 
 const gitcredSecretNameOf = (release: string) => `${release}-gitcred`;
 const regcredSecretNameOf = (release: string) => `${release}-regcred`;
+const envConfigMapNameOf = (release: string) => `${release}-env`;
 const releaseSelectorOf = (release: string) => `shiplet.dev/release=${release}`;
+const ENV_CHECKSUM_ANNOTATION = "shiplet.dev/env-checksum";
+
+function computeEnvChecksum(data: Record<string, string>) {
+    const sorted = Object.keys(data)
+        .sort()
+        .map((key) => [key, data[key]]);
+    return createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
+}
 
 async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Error) {
     try {
@@ -75,10 +85,79 @@ export abstract class Application {
         return name;
     }
 
+    static async getEnv(namespace: string, release: string): Promise<Record<string, string>> {
+        const name = envConfigMapNameOf(release);
+        const existing = await ignore(
+            cluster(() => core.readNamespacedConfigMap({ namespace, name })),
+            NotFound,
+        );
+
+        return existing?.data ?? {};
+    }
+
+    static async syncEnv(namespace: string, release: string, env: Record<string, string>) {
+        const name = envConfigMapNameOf(release);
+        const body: V1ConfigMap = {
+            apiVersion: "v1",
+            kind: "ConfigMap",
+            metadata: {
+                name,
+                namespace,
+            },
+            data: env,
+        };
+
+        const existingConfigMap = await ignore(
+            cluster(() => core.readNamespacedConfigMap({ namespace, name })),
+            NotFound,
+        );
+
+        if (existingConfigMap) {
+            await cluster(() => core.replaceNamespacedConfigMap({ namespace, name, body }));
+        } else {
+            await cluster(() => core.createNamespacedConfigMap({ namespace, body }));
+        }
+
+        await ignore(
+            cluster(() =>
+                apps.patchNamespacedDeployment(
+                    {
+                        namespace,
+                        name: release,
+                        body: {
+                            spec: {
+                                template: {
+                                    metadata: {
+                                        annotations: {
+                                            [ENV_CHECKSUM_ANNOTATION]: computeEnvChecksum(env),
+                                        },
+                                    },
+                                    spec: {
+                                        containers: [
+                                            {
+                                                name: release,
+                                                envFrom: [{ configMapRef: { name, optional: true } }],
+                                            },
+                                        ],
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    setHeaderOptions("Content-Type", PatchStrategy.StrategicMergePatch),
+                ),
+            ),
+            NotFound,
+        );
+
+        return name;
+    }
+
     static async deploy(params: { namespace: string; release: string; image: string; port: number; replicas?: number }) {
         const { namespace, release, image, port } = params;
         const labels = { "app.kubernetes.io/instance": release };
         const regcred = regcredSecretNameOf(release);
+        const envConfigMap = envConfigMapNameOf(release);
 
         const existingDeployment = await ignore(
             cluster(() => apps.readNamespacedDeployment({ namespace, name: release })),
@@ -105,6 +184,9 @@ export abstract class Application {
                 template: {
                     metadata: {
                         labels,
+                        ...(existingDeployment?.spec?.template?.metadata?.annotations && {
+                            annotations: existingDeployment.spec.template.metadata.annotations,
+                        }),
                     },
                     spec: {
                         imagePullSecrets: [{ name: regcred }],
@@ -114,6 +196,7 @@ export abstract class Application {
                                 image,
                                 imagePullPolicy: "Always",
                                 ports: [{ name: "http", containerPort: port }],
+                                envFrom: [{ configMapRef: { name: envConfigMap, optional: true } }],
                             },
                         ],
                     },
@@ -165,6 +248,10 @@ export abstract class Application {
         );
         await ignore(
             cluster(() => core.deleteNamespacedService({ namespace, name: release })),
+            NotFound,
+        );
+        await ignore(
+            cluster(() => core.deleteNamespacedConfigMap({ namespace, name: envConfigMapNameOf(release) })),
             NotFound,
         );
         await ignore(

@@ -6,7 +6,7 @@ import { decrypt } from "../../lib/crypto";
 import { BadRequest, NotFound } from "../../lib/errors";
 import { batch, cluster, core, custom } from "../../lib/kubernetes";
 import { deleteS3Object, listS3Objects, pruneS3Objects, type S3ConnectionConfig } from "../s3-backup/s3";
-import { FLUX_HELM, fullnameOf, truncate, type DatabaseEngine } from "./database";
+import { HELM_CHART, fullnameOf, truncate, type DatabaseEngine } from "./database";
 
 const POLL_INTERVAL_MS = 5_000;
 const WATCH_TIMEOUT_MS = 60 * 60 * 1000;
@@ -187,7 +187,7 @@ export abstract class Backup {
 
         await cluster(() =>
             custom.patchNamespacedCustomObject({
-                ...FLUX_HELM,
+                ...HELM_CHART,
                 namespace,
                 name: release,
                 body: [

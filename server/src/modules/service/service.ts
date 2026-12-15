@@ -326,6 +326,41 @@ export abstract class Service {
         };
     }
 
+    static async getEnv(actor: Actor, id: string) {
+        const existing = await Service.findApplication(actor, id);
+        const data = await Application.getEnv(existing.namespace, existing.release);
+
+        return {
+            success: true,
+            message: "Environment variables retrieved successfully",
+            data: Object.entries(data).map(([key, value]) => ({ key, value })),
+        };
+    }
+
+    static async updateEnv(actor: Actor, id: string, body: ServiceModel["updateEnvBody"]) {
+        const existing = await Service.findApplication(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        const env: Record<string, string> = {};
+        const seen = new Set<string>();
+        for (const item of body.values) {
+            const key = item.key.trim();
+            if (seen.has(key)) {
+                throw new BadRequest(`Duplicate environment variable key "${key}"`);
+            }
+            seen.add(key);
+            env[key] = item.value;
+        }
+
+        await Application.syncEnv(existing.namespace, existing.release, env);
+
+        return {
+            success: true,
+            message: "Environment variables saved successfully",
+            data: Object.entries(env).map(([key, value]) => ({ key, value })),
+        };
+    }
+
     static async deployApplication(actor: Actor, id: string) {
         const existing = await Service.findApplication(actor, id);
         await assertCanManage(actor, existing.userId);

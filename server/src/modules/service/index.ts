@@ -174,6 +174,27 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
             description: "Updates build, repository, port, auto-deploy, or replica settings for an application service.",
         },
     })
+    .get("/:id/env", (ctx) => Service.getEnv(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ServiceModel.params,
+        response: { 200: ServiceModel.envResponse, 400: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Get application environment variables",
+            description: "Retrieves environment variables stored in the application ConfigMap.",
+        },
+    })
+    .put("/:id/env", (ctx) => Service.updateEnv(getActor(ctx), ctx.params.id, ctx.body), {
+        auth: true,
+        params: ServiceModel.params,
+        body: ServiceModel.updateEnvBody,
+        response: { 200: ServiceModel.envResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Update application environment variables",
+            description: "Creates or updates the application ConfigMap and updates the Deployment to apply the changes.",
+        },
+    })
     .post("/:id/deploy", (ctx) => Service.deployApplication(getActor(ctx), ctx.params.id), {
         auth: true,
         params: ServiceModel.params,

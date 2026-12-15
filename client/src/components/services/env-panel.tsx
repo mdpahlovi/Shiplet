@@ -1,7 +1,12 @@
 import { useAppForm } from '@/components/form/form-context'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { toast } from '@/components/ui/toast'
+import type { ErrorResponse, ServiceEnvVar } from '@/lib/api'
+import { servicesApi } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Plus, Trash } from 'reicon-react'
 import { z } from 'zod'
@@ -69,29 +74,59 @@ function serializeEnv(values: { key: string; value: string }[]) {
         .join('\n')
 }
 
-const environmentSchema = z.object({
-    values: z
-        .array(
+const environmentSchema = z
+    .object({
+        values: z.array(
             z.object({
                 key: z.string().trim().min(1, 'Key is required').regex(KEY_PATTERN, 'Invalid key, e.g. MY_VAR_1'),
                 value: z.string(),
             }),
-        )
-        .min(1, 'At least one environment variable is required'),
-})
+        ),
+    })
+    .superRefine((data, ctx) => {
+        const seen = new Set<string>()
+        data.values.forEach((item, index) => {
+            const key = item.key.trim()
+            if (!key) return
+            if (seen.has(key)) {
+                ctx.addIssue({
+                    code: 'custom',
+                    message: `Duplicate key "${key}"`,
+                    path: ['values', index, 'key'],
+                })
+            } else {
+                seen.add(key)
+            }
+        })
+    })
 
-export function EnvPanel({ serviceId, canManage }: { serviceId: string; canManage: boolean }) {
+function EnvForm({ serviceId, canManage, initialValues }: { serviceId: string; canManage: boolean; initialValues: ServiceEnvVar[] }) {
+    const queryClient = useQueryClient()
     const [mode, setMode] = useState<'table' | 'raw'>('table')
     // Kept separately so re-serializing doesn't clobber in-progress typing.
-    const [rawText, setRawText] = useState('')
+    const [rawText, setRawText] = useState(() => serializeEnv(initialValues))
+
+    const saveMutation = useMutation({
+        mutationFn: async ({ values }: z.infer<typeof environmentSchema>) => {
+            return await servicesApi.updateEnv(serviceId, { values })
+        },
+        onSuccess: async (res) => {
+            await queryClient.invalidateQueries({ queryKey: ['service-env', serviceId] })
+            await queryClient.invalidateQueries({ queryKey: ['service-resource', serviceId] })
+            toast.add({ type: 'success', title: 'Environment variables saved', description: res.data.message })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to save environment variables', description: error.message })
+        },
+    })
 
     const form = useAppForm({
         defaultValues: {
-            values: [{ key: '', value: '' }],
+            values: initialValues.length ? initialValues : [{ key: '', value: '' }],
         },
         validators: { onSubmit: environmentSchema },
         onSubmit: async ({ value }) => {
-            console.log(value)
+            await saveMutation.mutateAsync(environmentSchema.parse(value))
         },
     })
 
@@ -106,9 +141,7 @@ export function EnvPanel({ serviceId, canManage }: { serviceId: string; canManag
             <Card>
                 <CardHeader>
                     <CardTitle>Environment Variables</CardTitle>
-                    <CardDescription>
-                        Injected at build time and container runtime. Redeploy the service for changes to take effect.
-                    </CardDescription>
+                    <CardDescription>Injected into the container runtime. Saving triggers a rollout.</CardDescription>
                     <CardAction>
                         <div className="bg-muted flex rounded-full p-0.5">
                             {(['table', 'raw'] as const).map((m) => (
@@ -144,14 +177,16 @@ export function EnvPanel({ serviceId, canManage }: { serviceId: string; canManag
                                             <form.AppField name={`values[${index}].value`}>
                                                 {(field) => <field.FormInput placeholder="VARIABLE_VALUE" />}
                                             </form.AppField>
-                                            <Button
-                                                type="button"
-                                                variant="destructive"
-                                                size="icon"
-                                                onClick={() => field.removeValue(index)}
-                                            >
-                                                <Trash />
-                                            </Button>
+                                            {field.state.value.length > 1 ? (
+                                                <Button
+                                                    type="button"
+                                                    variant="destructive"
+                                                    size="icon"
+                                                    onClick={() => field.removeValue(index)}
+                                                >
+                                                    <Trash />
+                                                </Button>
+                                            ) : null}
                                         </div>
                                     ))}
                                     <div>
@@ -190,4 +225,43 @@ export function EnvPanel({ serviceId, canManage }: { serviceId: string; canManag
             </Card>
         </form>
     )
+}
+
+export function EnvPanel({ serviceId, canManage }: { serviceId: string; canManage: boolean }) {
+    const { data, isLoading, isError, refetch } = useQuery({
+        queryKey: ['service-env', serviceId],
+        queryFn: () => servicesApi.getEnv(serviceId),
+    })
+
+    if (isLoading) {
+        return (
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-5 w-44" />
+                    <Skeleton className="h-4 w-72" />
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className="h-10 w-full rounded-xl" />
+                    <Skeleton className="h-10 w-full rounded-xl" />
+                </CardContent>
+            </Card>
+        )
+    }
+
+    if (isError) {
+        return (
+            <Card>
+                <CardContent>
+                    <div className="bg-muted flex items-center justify-between rounded-xl px-4 py-3">
+                        <p className="text-muted-foreground text-sm">Unable to load environment variables.</p>
+                        <Button variant="outline" size="xs" onClick={() => void refetch()}>
+                            Retry
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+        )
+    }
+
+    return <EnvForm serviceId={serviceId} canManage={canManage} initialValues={data?.data.data ?? []} />
 }
