@@ -4,7 +4,7 @@ import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader,
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, ServiceEnvVar } from '@/lib/api'
-import { servicesApi } from '@/lib/api'
+import { applicationsApi } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -108,7 +108,7 @@ function EnvForm({ serviceId, canManage, initialValues }: { serviceId: string; c
 
     const saveMutation = useMutation({
         mutationFn: async ({ values }: z.infer<typeof environmentSchema>) => {
-            return await servicesApi.updateEnv(serviceId, { values })
+            return await applicationsApi.updateEnv(serviceId, { values })
         },
         onSuccess: async (res) => {
             await queryClient.invalidateQueries({ queryKey: ['service-env', serviceId] })
@@ -230,7 +230,7 @@ function EnvForm({ serviceId, canManage, initialValues }: { serviceId: string; c
 export function EnvPanel({ serviceId, canManage }: { serviceId: string; canManage: boolean }) {
     const { data, isLoading, isError, refetch } = useQuery({
         queryKey: ['service-env', serviceId],
-        queryFn: () => servicesApi.getEnv(serviceId),
+        queryFn: () => applicationsApi.getEnv(serviceId),
     })
 
     if (isLoading) {

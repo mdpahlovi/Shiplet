@@ -6,10 +6,10 @@ import type {
     Deployment,
     Destination,
     MockProject,
+    MockServer,
     MockService,
     MockSshKey,
     NotificationChannel,
-    MockServer,
 } from '@/lib/api/types'
 import type { ScriptLine } from './simulate'
 import { buildDeployScript } from './simulate'

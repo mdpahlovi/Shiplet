@@ -109,6 +109,15 @@ export async function cluster<T>(call: () => Promise<T>): Promise<T> {
     }
 }
 
+export async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Error): Promise<T | undefined> {
+    try {
+        return await call;
+    } catch (e) {
+        if (e instanceof error) return undefined;
+        throw e;
+    }
+}
+
 export type PodLogStreamOptions = {
     namespace: string;
     name: string;

@@ -1,8 +1,9 @@
-import crypto from "node:crypto";
 import { afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
+import crypto from "node:crypto";
 import { db } from "../src/database";
 import { github } from "../src/database/schema";
+import { registerGitClient } from "../src/modules/git-provider/client";
 import {
     clearGithubTokenCache,
     createGithubAppJwt,
@@ -11,7 +12,6 @@ import {
     normalizeGithubUrl,
     verifyGithubWebhookSignature,
 } from "../src/modules/github/api";
-import { registerGitClient } from "../src/modules/git-provider/client";
 import { createTestUser, json, mockFetch, request, type TestUser } from "./helpers";
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {

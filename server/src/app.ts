@@ -2,7 +2,9 @@ import { openapi } from "@elysia/openapi";
 import { staticPlugin } from "@elysia/static";
 import { Elysia } from "elysia";
 import { OpenAPI } from "./lib/auth";
+import { application } from "./modules/application";
 import { auth } from "./modules/auth";
+import { database } from "./modules/database";
 import { gitProvider } from "./modules/git-provider";
 import { github } from "./modules/github";
 import { gitlab } from "./modules/gitlab";
@@ -41,6 +43,8 @@ export const app = new Elysia()
     .use(gitlab)
     .use(project)
     .use(service)
+    .use(application)
+    .use(database)
     .use(sshKey)
     .use(server)
     .use(s3Backup);

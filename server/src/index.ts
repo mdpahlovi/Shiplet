@@ -1,6 +1,6 @@
 import { app } from "./app";
-import { Backup } from "./modules/service/backup";
-import { Deployment } from "./modules/service/deployment";
+import { Deployment } from "./modules/application/deployment";
+import { Backup } from "./modules/database/backup";
 
 app.listen(process.env.PORT ?? 4000);
 

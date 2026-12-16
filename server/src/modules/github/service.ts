@@ -7,9 +7,9 @@ import { decryptNullable, encryptNullable } from "../../lib/crypto";
 import { BadRequest, NotFound, Unauthorized } from "../../lib/errors";
 import { signState, verifyState } from "../../lib/state";
 import { isLocalUrl, requestUrl } from "../../lib/url";
+import { Deployment } from "../application/deployment";
 import { getGitClient } from "../git-provider/client";
 import { GitProvider } from "../git-provider/service";
-import { Deployment } from "../service/deployment";
 import { githubApiBase, normalizeGithubUrl, verifyGithubWebhookSignature } from "./api";
 import type { GithubModel } from "./model";
 

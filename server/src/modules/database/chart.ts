@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { NotFound } from "../../lib/errors";
-import { cluster, core, custom } from "../../lib/kubernetes";
-import { ServiceModel } from "./model";
+import { cluster, core, custom, ignore } from "../../lib/kubernetes";
+import type { DatabaseModel } from "./model";
 
-type DatabaseBody = ServiceModel["databaseBody"];
+type DatabaseBody = DatabaseModel["createBody"];
 export type DatabaseEngine = DatabaseBody["engine"];
 type BodyOf<E extends DatabaseEngine> = Extract<DatabaseBody, { engine: E }>;
 
@@ -101,15 +101,6 @@ const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
 const secretNameOf = (release: string) => `${release}-secret`;
 const instanceSelectorOf = (release: string) => `app.kubernetes.io/instance=${release}`;
 
-async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Error) {
-    try {
-        return await call;
-    } catch (e) {
-        if (e instanceof error) return undefined;
-        throw e;
-    }
-}
-
 const PORTS: { [E in DatabaseEngine]: number } = { postgresql: 5432, mysql: 3306, mongodb: 27017, redis: 6379 };
 
 export const truncate = (value: string, max = 63) => value.slice(0, max).replace(/-+$/, "");
@@ -145,7 +136,7 @@ function serviceNamesOf(engine: DatabaseEngine, release: string, replicated: boo
     }
 }
 
-export abstract class Database {
+export abstract class Chart {
     static async endpoints(namespace: string, release: string, engine: DatabaseEngine) {
         const helmChart = await cluster(() => custom.getNamespacedCustomObject({ ...HELM_CHART, namespace, name: release }));
 

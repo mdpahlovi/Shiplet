@@ -4,9 +4,9 @@ import { db } from "../../database";
 import { database, project, s3Backup, service } from "../../database/schema";
 import { decrypt } from "../../lib/crypto";
 import { BadRequest, NotFound } from "../../lib/errors";
-import { batch, cluster, core, custom } from "../../lib/kubernetes";
+import { batch, cluster, core, custom, ignore } from "../../lib/kubernetes";
 import { deleteS3Object, listS3Objects, pruneS3Objects, type S3ConnectionConfig } from "../s3-backup/s3";
-import { HELM_CHART, fullnameOf, truncate, type DatabaseEngine } from "./database";
+import { HELM_CHART, fullnameOf, truncate, type DatabaseEngine } from "./chart";
 
 const POLL_INTERVAL_MS = 5_000;
 const WATCH_TIMEOUT_MS = 60 * 60 * 1000;
@@ -29,15 +29,6 @@ export function toS3Config(row: typeof s3Backup.$inferSelect): S3ConnectionConfi
 
 export function isSupported(engine: DatabaseEngine): boolean {
     return engine === "postgresql" || engine === "mysql" || engine === "mongodb";
-}
-
-async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Error) {
-    try {
-        return await call;
-    } catch (e) {
-        if (e instanceof error) return undefined;
-        throw e;
-    }
 }
 
 export function assertValidCron(raw: string): string {

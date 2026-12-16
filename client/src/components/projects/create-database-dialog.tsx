@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { toast } from '@/components/ui/toast'
 import type { CreateDatabasePayload, ErrorResponse } from '@/lib/api'
-import { servicesApi } from '@/lib/api'
+import { databasesApi } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check } from 'reicon-react'
@@ -138,7 +138,7 @@ export function CreateDatabaseDialog({
     const queryClient = useQueryClient()
 
     const createMutation = useMutation({
-        mutationFn: (payload: CreateDatabasePayload) => servicesApi.createDatabase(payload),
+        mutationFn: databasesApi.create,
         onSuccess: async (response) => {
             await queryClient.invalidateQueries({ queryKey: ['services', projectId] })
             await queryClient.invalidateQueries({ queryKey: ['project', projectId] })

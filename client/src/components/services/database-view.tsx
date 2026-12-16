@@ -21,7 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toast'
 import type { DatabaseBackupSnapshot, DatabaseConfig, ErrorResponse, S3Backup, Service } from '@/lib/api'
-import { s3BackupsApi, servicesApi } from '@/lib/api'
+import { databasesApi, s3BackupsApi, servicesApi } from '@/lib/api'
 import { formatBytes, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -78,7 +78,7 @@ function BackupScheduleCard({ service, database, destinations }: { service: Serv
 
     const saveMutation = useMutation({
         mutationFn: async (values: z.infer<typeof backupScheduleSchema>) => {
-            return await servicesApi.updateBackup(service.id, values)
+            return await databasesApi.updateBackup(service.id, values)
         },
         onSuccess: async (res) => {
             await queryClient.invalidateQueries({ queryKey: ['service-database', service.id] })
@@ -196,7 +196,7 @@ export function DatabaseView({
         refetch: refetchDatabase,
     } = useQuery({
         queryKey: ['service-database', service.id],
-        queryFn: () => servicesApi.getDatabase(service.id),
+        queryFn: () => databasesApi.get(service.id),
     })
     const database = databaseData?.data.data
     const isBackup = database !== undefined && database.engine !== 'redis'
@@ -217,7 +217,7 @@ export function DatabaseView({
         refetch: refetchBackups,
     } = useQuery({
         queryKey: ['service-backups', service.id],
-        queryFn: () => servicesApi.backups(service.id),
+        queryFn: () => databasesApi.backups(service.id),
         enabled: activeTab === 'backups' && isBackup,
         refetchInterval: (query) => (query.state.data?.data.data.some((b) => b.status === 'running') ? 5000 : false),
     })
@@ -237,7 +237,7 @@ export function DatabaseView({
     const pods = resourceData?.data.data.pods ?? []
 
     const triggerBackupMutation = useMutation({
-        mutationFn: () => servicesApi.triggerBackup(service.id),
+        mutationFn: () => databasesApi.triggerBackup(service.id),
         onSuccess: async (res) => {
             await queryClient.invalidateQueries({ queryKey: ['service-backups', service.id] })
             toast.add({ type: 'success', title: 'Backup started', description: res.data.message })
@@ -248,7 +248,7 @@ export function DatabaseView({
     })
 
     const deleteBackupMutation = useMutation({
-        mutationFn: (backupId: string) => servicesApi.deleteBackup(service.id, backupId),
+        mutationFn: (backupId: string) => databasesApi.deleteBackup(service.id, backupId),
         onSuccess: async (res) => {
             await queryClient.invalidateQueries({ queryKey: ['service-backups', service.id] })
             setDeleteBackupTarget(null)

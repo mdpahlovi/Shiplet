@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge'
-import type { ServiceDeploymentStatus } from '@/lib/api/service'
+import type { ServiceDeploymentStatus } from '@/lib/api/application'
 import type { DeploymentStatus, ServerStatus, ServiceStatus } from '@/lib/api/types'
 import { cn } from '@/lib/utils'
 

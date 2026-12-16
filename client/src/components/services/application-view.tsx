@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, GitProvider, Service } from '@/lib/api'
-import { gitProvidersApi, servicesApi } from '@/lib/api'
+import { applicationsApi, gitProvidersApi, servicesApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
@@ -95,7 +95,7 @@ export function ApplicationView({
 
     const { data: appData, isLoading: appLoading } = useQuery({
         queryKey: ['service-application', service.id],
-        queryFn: () => servicesApi.getApplication(service.id),
+        queryFn: () => applicationsApi.get(service.id),
     })
     const app = appData?.data.data
 
@@ -120,7 +120,7 @@ export function ApplicationView({
 
     const updateMutation = useMutation({
         mutationFn: async (values: z.infer<typeof updateApplicationSchema>) => {
-            return await servicesApi.updateApplication(service.id, values)
+            return await applicationsApi.update(service.id, values)
         },
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['service', service.id] })

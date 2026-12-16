@@ -17,7 +17,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { toast } from '@/components/ui/toast'
-import { servicesApi } from '@/lib/api'
+import { applicationsApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
@@ -206,7 +206,7 @@ function DomainFormDialog({
 export function DomainsPanel({ serviceId, canManage }: { serviceId: string; canManage: boolean }) {
     const { data: appData } = useQuery({
         queryKey: ['service-application', serviceId],
-        queryFn: () => servicesApi.getApplication(serviceId),
+        queryFn: () => applicationsApi.get(serviceId),
     })
     const defaultPort = appData?.data.data.port ?? 3000
 

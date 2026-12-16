@@ -4,8 +4,8 @@ import { application, deployment, project, service } from "../../database/schema
 import { BadRequest, NotFound } from "../../lib/errors";
 import type { CommitInfo, GitClient } from "../git-provider/client";
 import { buildImageRef } from "../registry/docker";
-import { Application } from "./application";
 import { Builder } from "./builder";
+import { Workload } from "./workload";
 
 const CLUSTER_REGISTRY = {
     url: "127.0.0.1:5000",
@@ -75,10 +75,10 @@ export abstract class Deployment {
         const image = buildImageRef(CLUSTER_REGISTRY, namespace, release, commit.sha);
 
         try {
-            const registrySecretName = await Application.syncRegistrySecret(namespace, release, CLUSTER_REGISTRY);
+            const registrySecretName = await Workload.syncRegistrySecret(namespace, release, CLUSTER_REGISTRY);
 
             const cloneAuth = await gitClient.getCloneAuth(application.gitProviderId, application.repository);
-            const gitSecretName = await Application.syncGitSecret(namespace, release, cloneAuth);
+            const gitSecretName = await Workload.syncGitSecret(namespace, release, cloneAuth);
 
             await Builder.startJob({
                 namespace,
@@ -141,7 +141,7 @@ export abstract class Deployment {
 
                     if (status === "succeeded") {
                         try {
-                            await Application.deploy({
+                            await Workload.deploy({
                                 namespace: params.namespace,
                                 release: params.release,
                                 image: params.image,

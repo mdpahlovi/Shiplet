@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse } from '@/lib/api'
-import { projectsApi, servicesApi } from '@/lib/api'
+import { applicationsApi, projectsApi, servicesApi } from '@/lib/api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Rocket } from 'lucide-react'
@@ -59,7 +59,7 @@ function ServiceDetailPage() {
     }
 
     const deployMutation = useMutation({
-        mutationFn: () => servicesApi.deploy(serviceId),
+        mutationFn: () => applicationsApi.deploy(serviceId),
         onSuccess: async (res) => {
             await queryClient.invalidateQueries({ queryKey: ['service-deployments', serviceId] })
             await queryClient.invalidateQueries({ queryKey: ['service-resource', serviceId] })

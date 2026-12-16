@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
 import crypto from "node:crypto";
 import type { AddressInfo } from "node:net";
-import { eq } from "drizzle-orm";
 import { Server as SshServer, utils as sshUtils } from "ssh2";
 import { app } from "../src/app";
 import { db } from "../src/database";

@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, ServiceDeployment } from '@/lib/api'
-import { servicesApi } from '@/lib/api'
+import { applicationsApi } from '@/lib/api'
 import { formatDuration, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -71,7 +71,7 @@ function BuildLogsViewer({ serviceId, deployment }: { serviceId: string; deploym
             return
         }
 
-        const streamUrl = servicesApi.deploymentLogsStreamUrl(serviceId, deployment.id, { tail: lines })
+        const streamUrl = applicationsApi.deploymentLogsStreamUrl(serviceId, deployment.id, { tail: lines })
         const eventSource = new EventSource(streamUrl, { withCredentials: true })
 
         const clearNoDataTimer = () => {
@@ -254,7 +254,7 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
 
     const { data: deploymentsData } = useQuery({
         queryKey: ['service-deployments', serviceId],
-        queryFn: () => servicesApi.deployments(serviceId),
+        queryFn: () => applicationsApi.deployments(serviceId),
         refetchInterval: (query) => (query.state.data?.data.data.some((d) => d.status === 'running') ? 5000 : 10000),
     })
     const deployments = deploymentsData?.data.data ?? []
@@ -269,7 +269,7 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
 
     const { data: detailData } = useQuery({
         queryKey: ['service-deployment', serviceId, activeId],
-        queryFn: () => servicesApi.deployment(serviceId, activeId ?? ''),
+        queryFn: () => applicationsApi.deployment(serviceId, activeId ?? ''),
         enabled: Boolean(activeId),
         refetchInterval: (query) => (query.state.data?.data.data.status === 'running' ? 3000 : false),
     })
@@ -284,7 +284,7 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
     }, [detail?.status, queryClient, serviceId])
 
     const cancelMutation = useMutation({
-        mutationFn: (deploymentId: string) => servicesApi.cancelDeployment(serviceId, deploymentId),
+        mutationFn: (deploymentId: string) => applicationsApi.cancelDeployment(serviceId, deploymentId),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['service-deployments', serviceId] })
             await queryClient.invalidateQueries({ queryKey: ['service-deployment', serviceId, activeId] })

@@ -1,7 +1,7 @@
 import { PatchStrategy, setHeaderOptions, type V1ConfigMap, type V1Deployment, type V1Service } from "@kubernetes/client-node";
 import { createHash } from "node:crypto";
 import { NotFound } from "../../lib/errors";
-import { apps, batch, cluster, core } from "../../lib/kubernetes";
+import { apps, batch, cluster, core, ignore } from "../../lib/kubernetes";
 import type { CloneAuth } from "../git-provider/client";
 import { buildDockerConfigJson } from "../registry/docker";
 
@@ -18,16 +18,7 @@ function computeEnvChecksum(data: Record<string, string>) {
     return createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
 }
 
-async function ignore<T>(call: Promise<T>, error: new (...args: never[]) => Error) {
-    try {
-        return await call;
-    } catch (e) {
-        if (e instanceof error) return undefined;
-        throw e;
-    }
-}
-
-export abstract class Application {
+export abstract class Workload {
     static async syncGitSecret(namespace: string, release: string, git: CloneAuth) {
         const name = gitcredSecretNameOf(release);
         const { protocol, host } = new URL(git.cloneUrl);

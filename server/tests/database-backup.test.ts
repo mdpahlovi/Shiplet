@@ -1,19 +1,19 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import {
-    deleteS3Object,
-    listS3Objects,
-    parseListObjectsV2Xml,
-    pruneS3Objects,
-    type S3ConnectionConfig,
-} from "../src/modules/s3-backup/s3";
-import {
     assertValidCron,
     buildBackupValues,
     cronJobNameOf,
     isSupported,
     prefixOf,
     secretNameOf,
-} from "../src/modules/service/backup";
+} from "../src/modules/database/backup";
+import {
+    deleteS3Object,
+    listS3Objects,
+    parseListObjectsV2Xml,
+    pruneS3Objects,
+    type S3ConnectionConfig,
+} from "../src/modules/s3-backup/s3";
 import { mockFetch } from "./helpers";
 
 const s3Config: S3ConnectionConfig = {

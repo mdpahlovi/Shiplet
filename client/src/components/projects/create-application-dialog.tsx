@@ -3,8 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { toast } from '@/components/ui/toast'
-import type { CreateApplicationPayload, ErrorResponse, GitProvider } from '@/lib/api'
-import { gitProvidersApi, servicesApi } from '@/lib/api'
+import type { ErrorResponse, GitProvider } from '@/lib/api'
+import { applicationsApi, gitProvidersApi } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -95,7 +95,7 @@ export function CreateApplicationDialog({
     const readyProviders = (providersData?.data.data ?? []).filter(isProviderReady)
 
     const createMutation = useMutation({
-        mutationFn: (payload: CreateApplicationPayload) => servicesApi.createApplication(payload),
+        mutationFn: applicationsApi.create,
         onSuccess: async (response) => {
             const created = response.data.data
             await queryClient.invalidateQueries({ queryKey: ['services', projectId] })
