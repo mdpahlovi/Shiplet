@@ -381,14 +381,11 @@ function ServerCard({
     return (
         <Card>
             <CardHeader>
-                <div className="flex min-w-0 items-center gap-2">
-                    <CardTitle>
-                        <Link to="/servers/$serverId" params={{ serverId: server.id }} className="hover:text-primary transition-colors">
-                            {server.name}
-                        </Link>
-                    </CardTitle>
-                    {server.shared ? <Badge variant="secondary">Shared</Badge> : null}
-                </div>
+                <CardTitle>
+                    <Link to="/servers/$serverId" params={{ serverId: server.id }} className="hover:text-primary transition-colors">
+                        {server.name}
+                    </Link>
+                </CardTitle>
                 <CardDescription>
                     {server.username}@{server.host}:{server.port}
                 </CardDescription>

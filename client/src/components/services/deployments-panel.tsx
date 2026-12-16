@@ -300,10 +300,8 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
         <div className="grid gap-4 lg:grid-cols-12">
             <Card className="lg:col-span-5">
                 <CardHeader>
-                    <div>
-                        <CardTitle>Deployments</CardTitle>
-                        <CardDescription>{deployments.length} total builds</CardDescription>
-                    </div>
+                    <CardTitle>Deployments</CardTitle>
+                    <CardDescription>{deployments.length} total builds</CardDescription>
                 </CardHeader>
 
                 <CardContent className="max-h-128 overflow-y-auto">

@@ -29,6 +29,7 @@ import { useState } from 'react'
 import { Box, Check, CpuBolt, Trash } from 'reicon-react'
 import { z } from 'zod'
 import { DeploymentsPanel } from './deployments-panel'
+import { DomainsPanel } from './domains-panel'
 import { EnvPanel } from './env-panel'
 import { ServiceLogs } from './logs/service-logs'
 import { podStatusBadgeClass } from './logs/utils'
@@ -202,6 +203,7 @@ export function ApplicationView({
                 <TabsList>
                     <TabsTrigger value="general">General</TabsTrigger>
                     <TabsTrigger value="environment">Environment</TabsTrigger>
+                    <TabsTrigger value="domains">Domains</TabsTrigger>
                     <TabsTrigger value="deployments">Deployments</TabsTrigger>
                     <TabsTrigger value="instance">Instance</TabsTrigger>
                     <TabsTrigger value="logs">Logs</TabsTrigger>
@@ -397,6 +399,10 @@ export function ApplicationView({
                     <EnvPanel serviceId={service.id} canManage={service.canManage} />
                 </TabsContent>
 
+                <TabsContent value="domains">
+                    <DomainsPanel serviceId={service.id} canManage={service.canManage} />
+                </TabsContent>
+
                 <TabsContent value="deployments">
                     <DeploymentsPanel serviceId={service.id} canManage={service.canManage} />
                 </TabsContent>
@@ -404,12 +410,10 @@ export function ApplicationView({
                 <TabsContent value="instance">
                     <Card>
                         <CardHeader>
-                            <div>
-                                <CardTitle>Pods</CardTitle>
-                                <CardDescription>
-                                    Active Kubernetes pods backing <code className="font-mono">{service.releaseName}</code>.
-                                </CardDescription>
-                            </div>
+                            <CardTitle>Pods</CardTitle>
+                            <CardDescription>
+                                Active Kubernetes pods backing <code className="font-mono">{service.releaseName}</code>.
+                            </CardDescription>
                             <CardAction>
                                 <Button
                                     variant="ghost"

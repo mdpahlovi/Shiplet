@@ -402,12 +402,10 @@ export function DatabaseView({
                 <TabsContent value="instance">
                     <Card>
                         <CardHeader>
-                            <div>
-                                <CardTitle>Pods</CardTitle>
-                                <CardDescription>
-                                    Active Kubernetes pods backing <code className="font-mono">{service.releaseName}</code>.
-                                </CardDescription>
-                            </div>
+                            <CardTitle>Pods</CardTitle>
+                            <CardDescription>
+                                Active Kubernetes pods backing <code className="font-mono">{service.releaseName}</code>.
+                            </CardDescription>
                             <CardAction>
                                 <Button
                                     variant="ghost"
@@ -503,10 +501,8 @@ export function DatabaseView({
 
                             <Card>
                                 <CardHeader>
-                                    <div>
-                                        <CardTitle>Backup Snapshots</CardTitle>
-                                        <CardDescription>Manual and scheduled database dumps</CardDescription>
-                                    </div>
+                                    <CardTitle>Backup Snapshots</CardTitle>
+                                    <CardDescription>Manual and scheduled database dumps</CardDescription>
                                     <CardAction>
                                         <div className="flex items-center gap-2">
                                             <Button
@@ -700,7 +696,8 @@ export function DatabaseView({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete backup snapshot?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This will permanently delete <code className="font-mono">{deleteBackupTarget?.filename}</code> from your S3 bucket.
+                            This will permanently delete <code className="font-mono">{deleteBackupTarget?.filename}</code> from your S3
+                            bucket.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

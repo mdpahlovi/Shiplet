@@ -151,10 +151,8 @@ function ServerDetailPage() {
             <div className="grid gap-4 lg:grid-cols-3">
                 <Card className="lg:col-span-2">
                     <CardHeader>
-                        <div>
-                            <CardTitle>Telemetry History</CardTitle>
-                            <CardDescription>CPU and Memory utilization over time</CardDescription>
-                        </div>
+                        <CardTitle>Telemetry History</CardTitle>
+                        <CardDescription>CPU and Memory utilization over time</CardDescription>
                         <CardAction>
                             {(['1h', '24h', '7d'] as const).map((r) => (
                                 <button
