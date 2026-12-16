@@ -86,7 +86,6 @@ export abstract class Application {
                     buildPath,
                     buildTool: body.buildTool ?? "railpack",
                     dockerfilePath,
-                    port: body.port ?? 3000,
                     autoDeploy: body.autoDeploy ?? true,
                 })
                 .returning();
@@ -100,7 +99,6 @@ export abstract class Application {
             application: row.application,
             gitClient: getGitClient(provider.provider.type),
             trigger: "manual",
-            initialReplicas: body.replica ?? 1,
         }).catch((error) => {
             console.error(`Initial deployment failed for service ${id}:`, error);
         });
@@ -185,6 +183,55 @@ export abstract class Application {
             success: true,
             message: "Environment variables saved successfully",
             data: Object.entries(env).map(([key, value]) => ({ key, value })),
+        };
+    }
+
+    static async listDomains(actor: Actor, id: string) {
+        const existing = await Application.find(actor, id);
+        const domains = await Workload.listDomains(existing.namespace, existing.release);
+
+        return {
+            success: true,
+            message: "Domains retrieved successfully",
+            data: domains,
+        };
+    }
+
+    static async createDomain(actor: Actor, id: string, body: ApplicationModel["createDomainBody"]) {
+        const existing = await Application.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        const created = await Workload.createDomain(existing.namespace, existing.release, body);
+
+        return {
+            success: true,
+            message: "Domain created successfully",
+            data: created,
+        };
+    }
+
+    static async updateDomain(actor: Actor, id: string, domainId: string, body: ApplicationModel["updateDomainBody"]) {
+        const existing = await Application.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        const updated = await Workload.updateDomain(existing.namespace, existing.release, domainId, body);
+
+        return {
+            success: true,
+            message: "Domain updated successfully",
+            data: updated,
+        };
+    }
+
+    static async deleteDomain(actor: Actor, id: string, domainId: string) {
+        const existing = await Application.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        await Workload.deleteDomain(existing.namespace, existing.release, domainId);
+
+        return {
+            success: true,
+            message: "Domain deleted successfully",
         };
     }
 

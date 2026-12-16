@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { boolean, index, integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
 import { gitProvider } from "./git-provider";
 import { service } from "./service";
@@ -25,7 +25,6 @@ export const application = pgTable(
         buildPath: text("build_path").notNull().default("/"),
         buildTool: buildTool("build_tool").notNull().default("railpack"),
         dockerfilePath: text("dockerfile_path").notNull().default("Dockerfile"),
-        port: integer("port").notNull().default(3000),
         autoDeploy: boolean("auto_deploy").notNull().default(true),
         createdAt: timestamp("created_at").notNull().defaultNow(),
         updatedAt: timestamp("updated_at")

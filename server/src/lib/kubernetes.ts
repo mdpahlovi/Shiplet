@@ -7,6 +7,7 @@ import {
     CustomObjectsApi,
     HttpMethod,
     KubeConfig,
+    NetworkingV1Api,
     RequestContext,
     ResponseContext,
     ServerConfiguration,
@@ -79,6 +80,7 @@ export const core = config ? new CoreV1Api(config) : kubeConfig.makeApiClient(Co
 export const apps = config ? new AppsV1Api(config) : kubeConfig.makeApiClient(AppsV1Api);
 export const batch = config ? new BatchV1Api(config) : kubeConfig.makeApiClient(BatchV1Api);
 export const custom = config ? new CustomObjectsApi(config) : kubeConfig.makeApiClient(CustomObjectsApi);
+export const networking = config ? new NetworkingV1Api(config) : kubeConfig.makeApiClient(NetworkingV1Api);
 
 function parseMessage(body: unknown): string | undefined {
     try {

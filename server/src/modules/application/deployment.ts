@@ -37,8 +37,6 @@ type WatchParams = {
     release: string;
     jobName: string;
     image: string;
-    port: number;
-    replicas?: number;
 };
 
 export abstract class Deployment {
@@ -49,7 +47,6 @@ export abstract class Deployment {
         gitClient: GitClient;
         trigger: "manual" | "webhook";
         commit?: CommitInfo;
-        initialReplicas?: number;
     }) {
         const { namespace, release, application, gitClient } = params;
 
@@ -113,8 +110,6 @@ export abstract class Deployment {
             release,
             jobName,
             image,
-            port: application.port,
-            replicas: params.initialReplicas,
         });
 
         return created;
@@ -145,8 +140,6 @@ export abstract class Deployment {
                                 namespace: params.namespace,
                                 release: params.release,
                                 image: params.image,
-                                port: params.port,
-                                replicas: params.replicas,
                             });
 
                             await db
@@ -253,7 +246,6 @@ export abstract class Deployment {
                 release: row.service.releaseName,
                 jobName: row.deployment.jobName,
                 image,
-                port: row.application.port,
             });
         }
     }

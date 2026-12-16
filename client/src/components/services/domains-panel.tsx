@@ -14,47 +14,31 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { toast } from '@/components/ui/toast'
+import type { ErrorResponse, ServiceDomain } from '@/lib/api'
 import { applicationsApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe, Lock, LockOpen } from 'lucide-react'
 import { useState } from 'react'
 import { ArrowUpRight, Copy, Edit2, Plus, Trash } from 'reicon-react'
 import { z } from 'zod'
 
-type DomainStatus = 'active' | 'pending' | 'error'
-
-type ServiceDomain = {
-    id: string
-    host: string
-    path: string
-    port: number
-    https: boolean
-    stripPath: boolean
-    status: DomainStatus
-    createdAt: string
-}
-
-const HOST_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i
-
 const domainSchema = z.object({
     host: z
         .string()
-        .trim()
-        .toLowerCase()
         .min(1, 'Domain is required')
-        .refine((v) => !/^https?:\/\//i.test(v), 'Enter the hostname without http:// or https://')
-        .refine((v) => HOST_PATTERN.test(v), 'Enter a valid domain, e.g. app.example.com'),
+        .max(253, 'Domain is too long')
+        .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, 'Enter a valid lowercase domain, e.g. app.example.com'),
     path: z
         .string()
-        .trim()
         .min(1, 'Path is required')
-        .refine((v) => v.startsWith('/'), 'Path must start with /'),
+        .max(500, 'Path is too long')
+        .regex(/^\/\S*$/, "Path must start with '/' and cannot contain spaces"),
     port: z
         .string()
         .trim()
@@ -65,25 +49,6 @@ const domainSchema = z.object({
     stripPath: z.boolean(),
 })
 
-const DOMAIN_STATUS_CONFIG: Record<
-    DomainStatus,
-    { label: string; dotClass: string; badgeVariant: 'default' | 'secondary' | 'destructive' | 'outline' }
-> = {
-    active: { label: 'Active', dotClass: 'bg-success', badgeVariant: 'secondary' },
-    pending: { label: 'Pending', dotClass: 'bg-primary animate-pulse', badgeVariant: 'default' },
-    error: { label: 'Error', dotClass: 'bg-destructive', badgeVariant: 'destructive' },
-}
-
-function DomainStatusBadge({ status }: { status: DomainStatus }) {
-    const cfg = DOMAIN_STATUS_CONFIG[status]
-    return (
-        <Badge variant={cfg.badgeVariant} className="gap-1.5">
-            <span className={cn('size-1.5 rounded-full', cfg.dotClass)} />
-            {cfg.label}
-        </Badge>
-    )
-}
-
 function buildDomainUrl(domain: Pick<ServiceDomain, 'host' | 'path' | 'https'>): string {
     const scheme = domain.https ? 'https' : 'http'
     const suffix = domain.path === '/' ? '' : domain.path
@@ -91,36 +56,60 @@ function buildDomainUrl(domain: Pick<ServiceDomain, 'host' | 'path' | 'https'>):
 }
 
 function DomainFormDialog({
+    serviceId,
     open,
     onOpenChange,
-    domain,
-    defaultPort,
-    onSave,
+    editing,
 }: {
+    serviceId: string
     open: boolean
     onOpenChange: (open: boolean) => void
-    domain: ServiceDomain | null
-    defaultPort: number
-    onSave: (values: z.output<typeof domainSchema>) => void
+    editing: ServiceDomain | null
 }) {
-    const isEdit = Boolean(domain)
+    const queryClient = useQueryClient()
+    const isEditing = editing !== null
+
+    const saveMutation = useMutation({
+        mutationFn: (payload: z.infer<typeof domainSchema>) => {
+            if (isEditing) {
+                return applicationsApi.updateDomain(serviceId, editing.id, payload)
+            } else {
+                return applicationsApi.createDomain(serviceId, payload)
+            }
+        },
+        onSuccess: async (response) => {
+            await queryClient.invalidateQueries({ queryKey: ['service-domains', serviceId] })
+            onOpenChange(false)
+            toast.add({
+                type: 'success',
+                title: isEditing ? 'Domain updated' : 'Domain added',
+                description: response.data.data.host,
+            })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({
+                type: 'error',
+                title: isEditing ? 'Failed to update domain' : 'Failed to add domain',
+                description: error.message,
+            })
+        },
+    })
 
     const form = useAppForm({
         defaultValues: {
-            host: domain?.host ?? '',
-            path: domain?.path ?? '/',
-            port: String(domain?.port ?? defaultPort),
-            https: domain?.https ?? true,
-            stripPath: domain?.stripPath ?? false,
+            host: editing?.host ?? '',
+            path: editing?.path ?? '/',
+            port: editing?.port ? String(editing.port) : '',
+            https: editing?.https ?? true,
+            stripPath: editing?.stripPath ?? false,
         },
         validators: { onSubmit: domainSchema },
         onSubmit: async ({ value }) => {
             const parsed = domainSchema.parse(value)
-            onSave({
+            await saveMutation.mutateAsync({
                 ...parsed,
                 stripPath: parsed.path === '/' ? false : parsed.stripPath,
             })
-            onOpenChange(false)
         },
     })
 
@@ -131,9 +120,9 @@ function DomainFormDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{isEdit ? 'Edit Domain' : 'Add Domain'}</DialogTitle>
+                    <DialogTitle>{isEditing ? 'Edit Domain' : 'Add Domain'}</DialogTitle>
                     <DialogDescription>
-                        {isEdit
+                        {isEditing
                             ? 'Update routing and TLS settings for this domain.'
                             : 'Map a custom domain or subdomain to this application.'}
                     </DialogDescription>
@@ -194,7 +183,7 @@ function DomainFormDialog({
                             Cancel
                         </Button>
                         <form.AppForm>
-                            <form.FormSubmit label={isEdit ? 'Save Changes' : 'Add Domain'} />
+                            <form.FormSubmit label={isEditing ? 'Save Changes' : 'Add Domain'} />
                         </form.AppForm>
                     </DialogFooter>
                 </form>
@@ -204,16 +193,34 @@ function DomainFormDialog({
 }
 
 export function DomainsPanel({ serviceId, canManage }: { serviceId: string; canManage: boolean }) {
-    const { data: appData } = useQuery({
-        queryKey: ['service-application', serviceId],
-        queryFn: () => applicationsApi.get(serviceId),
-    })
-    const defaultPort = appData?.data.data.port ?? 3000
+    const queryClient = useQueryClient()
 
-    const [domains, setDomains] = useState<ServiceDomain[]>([])
+    const {
+        data: domainsData,
+        isLoading,
+        isError,
+        refetch,
+    } = useQuery({
+        queryKey: ['service-domains', serviceId],
+        queryFn: () => applicationsApi.domains(serviceId),
+    })
+    const domains = domainsData?.data.data ?? []
+
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editing, setEditing] = useState<ServiceDomain | null>(null)
     const [deleting, setDeleting] = useState<ServiceDomain | null>(null)
+
+    const deleteMutation = useMutation({
+        mutationFn: (domainId: string) => applicationsApi.deleteDomain(serviceId, domainId),
+        onSuccess: async (response) => {
+            await queryClient.invalidateQueries({ queryKey: ['service-domains', serviceId] })
+            setDeleting(null)
+            toast.add({ type: 'info', title: 'Domain removed', description: response.data.message })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to remove domain', description: error.message })
+        },
+    })
 
     function openCreate() {
         setEditing(null)
@@ -225,36 +232,9 @@ export function DomainsPanel({ serviceId, canManage }: { serviceId: string; canM
         setDialogOpen(true)
     }
 
-    function handleSave(values: z.output<typeof domainSchema>) {
-        if (editing) {
-            setDomains((prev) => prev.map((d) => (d.id === editing.id ? { ...d, ...values } : d)))
-            toast.add({ type: 'success', title: 'Domain updated', description: values.host })
-            return
-        }
-
-        const duplicate = domains.some((d) => d.host === values.host && d.path === values.path)
-        if (duplicate) {
-            toast.add({ type: 'error', title: 'Domain already exists', description: `${values.host}${values.path} is already configured.` })
-            return
-        }
-
-        setDomains((prev) => [
-            {
-                id: crypto.randomUUID(),
-                ...values,
-                status: 'pending',
-                createdAt: new Date().toISOString(),
-            },
-            ...prev,
-        ])
-        toast.add({ type: 'success', title: 'Domain added', description: values.host })
-    }
-
     function handleDelete() {
         if (!deleting) return
-        setDomains((prev) => prev.filter((d) => d.id !== deleting.id))
-        toast.add({ type: 'info', title: 'Domain removed', description: deleting.host })
-        setDeleting(null)
+        deleteMutation.mutate(deleting.id)
     }
 
     async function copyUrl(domain: ServiceDomain) {
@@ -280,7 +260,19 @@ export function DomainsPanel({ serviceId, canManage }: { serviceId: string; canM
                 </CardHeader>
 
                 <CardContent>
-                    {domains.length === 0 ? (
+                    {isLoading ? (
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-10 w-full rounded-lg" />
+                            <Skeleton className="h-10 w-full rounded-lg" />
+                        </div>
+                    ) : isError ? (
+                        <div className="bg-muted flex items-center justify-between rounded-xl px-4 py-3">
+                            <p className="text-muted-foreground text-sm">Unable to load domains for this application.</p>
+                            <Button variant="outline" size="xs" onClick={() => void refetch()}>
+                                Retry
+                            </Button>
+                        </div>
+                    ) : domains.length === 0 ? (
                         <Empty>
                             <EmptyHeader>
                                 <EmptyMedia variant="icon">
@@ -308,8 +300,7 @@ export function DomainsPanel({ serviceId, canManage }: { serviceId: string; canM
                                     <TableHead>Path</TableHead>
                                     <TableHead>Port</TableHead>
                                     <TableHead>TLS</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Added</TableHead>
+                                    <TableHead>Created</TableHead>
                                     {canManage ? <TableHead className="text-right">Actions</TableHead> : null}
                                 </TableRow>
                             </TableHeader>
@@ -364,9 +355,6 @@ export function DomainsPanel({ serviceId, canManage }: { serviceId: string; canM
                                                         HTTP
                                                     </Badge>
                                                 )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <DomainStatusBadge status={domain.status} />
                                             </TableCell>
                                             <TableCell>{formatRelativeTime(domain.createdAt)}</TableCell>
                                             {canManage ? (
@@ -430,12 +418,11 @@ export function DomainsPanel({ serviceId, canManage }: { serviceId: string; canM
             </Card>
 
             <DomainFormDialog
-                key={dialogOpen ? (editing?.id ?? 'create') : 'closed'}
+                key={dialogOpen ? (editing?.id ?? 'new') : 'closed'}
+                serviceId={serviceId}
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
-                domain={editing}
-                defaultPort={defaultPort}
-                onSave={handleSave}
+                editing={editing}
             />
 
             <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
@@ -449,8 +436,8 @@ export function DomainsPanel({ serviceId, canManage }: { serviceId: string; canM
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction variant="destructive" onClick={handleDelete}>
-                            Remove Domain
+                        <AlertDialogAction variant="destructive" disabled={deleteMutation.isPending} onClick={handleDelete}>
+                            {deleteMutation.isPending ? 'Removing...' : 'Remove Domain'}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

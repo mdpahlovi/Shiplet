@@ -14,7 +14,6 @@ const application = t.Object({
     buildPath: t.String(),
     buildTool,
     dockerfilePath: t.String(),
-    port: t.Number(),
     autoDeploy: t.Boolean(),
     createdAt: t.Date(),
     updatedAt: t.Date(),
@@ -46,11 +45,41 @@ const envVar = t.Object({
     value: t.String(),
 });
 
+const domain = t.Object({
+    id: t.String(),
+    host: t.String(),
+    path: t.String(),
+    port: t.Number(),
+    https: t.Boolean(),
+    stripPath: t.Boolean(),
+    createdAt: t.Date(),
+});
+
+const domainBody = t.Object({
+    host: t.String({
+        minLength: 1,
+        maxLength: 253,
+        pattern: "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$",
+        error: "Enter a valid lowercase domain, e.g. app.example.com",
+    }),
+    path: t.String({
+        minLength: 1,
+        maxLength: 500,
+        pattern: "^/\\S*$",
+        default: "/",
+        error: "Path must start with '/' and cannot contain spaces",
+    }),
+    port: t.Integer({ minimum: 1, maximum: 65535 }),
+    https: t.Boolean({ default: true }),
+    stripPath: t.Boolean({ default: false }),
+});
+
 export const ApplicationModel = {
     buildTool,
     application,
     deployment,
     params: ServiceModel.params,
+    domainParams: t.Object({ id: t.String(), domainId: t.String() }),
     deploymentParams: t.Object({ id: t.String(), deploymentId: t.String() }),
     deploymentLogsQuery: t.Object({
         tail: t.Optional(t.Numeric({ minimum: 1, maximum: 10000, default: 100 })),
@@ -65,9 +94,7 @@ export const ApplicationModel = {
         buildPath: t.String({ minLength: 1, maxLength: 300, default: "/" }),
         buildTool: t.Optional(buildTool),
         dockerfilePath: t.Optional(t.String({ minLength: 1, maxLength: 300 })),
-        port: t.Optional(t.Integer({ minimum: 1, maximum: 65535 })),
         autoDeploy: t.Optional(t.Boolean()),
-        replica: t.Optional(t.Integer({ minimum: 1, maximum: 16 })),
     }),
     updateBody: t.Object({
         gitProviderId: t.Optional(t.String({ minLength: 1 })),
@@ -81,9 +108,14 @@ export const ApplicationModel = {
     updateEnvBody: t.Object({
         values: t.Array(envVar),
     }),
+    createDomainBody: domainBody,
+    updateDomainBody: domainBody,
     serviceResponse: ServiceModel.serviceResponse,
     applicationResponse: t.Object({ success: t.Boolean(), message: t.String(), data: application }),
     envResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(envVar) }),
+    domainResponse: t.Object({ success: t.Boolean(), message: t.String(), data: domain }),
+    domainListResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(domain) }),
+    deleteResponse: ServiceModel.deleteResponse,
     deploymentResponse: t.Object({ success: t.Boolean(), message: t.String(), data: deployment }),
     deploymentListResponse: t.Object({ success: t.Boolean(), message: t.String(), data: t.Array(deployment) }),
 } as const;

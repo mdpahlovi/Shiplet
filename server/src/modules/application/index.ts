@@ -26,7 +26,7 @@ export const application = new Elysia({ name: "application", prefix: "api/applic
         detail: {
             tags: ["Application"],
             summary: "Get application configuration",
-            description: "Retrieves Git, build, and port details for an application service.",
+            description: "Retrieves Git and build details for an application service.",
         },
     })
     .put("/:id", (ctx) => Application.update(getActor(ctx), ctx.params.id, ctx.body), {
@@ -59,6 +59,48 @@ export const application = new Elysia({ name: "application", prefix: "api/applic
             tags: ["Application"],
             summary: "Update application environment variables",
             description: "Creates or updates the application ConfigMap and updates the Deployment to apply the changes.",
+        },
+    })
+    .get("/:id/domains", (ctx) => Application.listDomains(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: ApplicationModel.params,
+        response: { 200: ApplicationModel.domainListResponse, 400: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Application"],
+            summary: "List application domains",
+            description: "Lists custom domains configured via Kubernetes Ingresses for an application service.",
+        },
+    })
+    .post("/:id/domains", (ctx) => Application.createDomain(getActor(ctx), ctx.params.id, ctx.body), {
+        auth: true,
+        params: ApplicationModel.params,
+        body: ApplicationModel.createDomainBody,
+        response: { 200: ApplicationModel.domainResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse },
+        detail: {
+            tags: ["Application"],
+            summary: "Add an application domain",
+            description: "Creates a Kubernetes Ingress and syncs the backing ClusterIP Service.",
+        },
+    })
+    .put("/:id/domains/:domainId", (ctx) => Application.updateDomain(getActor(ctx), ctx.params.id, ctx.params.domainId, ctx.body), {
+        auth: true,
+        params: ApplicationModel.domainParams,
+        body: ApplicationModel.updateDomainBody,
+        response: { 200: ApplicationModel.domainResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse },
+        detail: {
+            tags: ["Application"],
+            summary: "Update an application domain",
+            description: "Updates an application Ingress and syncs the backing ClusterIP Service.",
+        },
+    })
+    .delete("/:id/domains/:domainId", (ctx) => Application.deleteDomain(getActor(ctx), ctx.params.id, ctx.params.domainId), {
+        auth: true,
+        params: ApplicationModel.domainParams,
+        response: { 200: ApplicationModel.deleteResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Application"],
+            summary: "Delete an application domain",
+            description: "Deletes an application Ingress and re-syncs or removes the backing ClusterIP Service.",
         },
     })
     .post("/:id/deploy", (ctx) => Application.deploy(getActor(ctx), ctx.params.id), {

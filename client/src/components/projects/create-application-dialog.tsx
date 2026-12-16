@@ -27,14 +27,6 @@ const BUILD_TOOL_OPTIONS = [
     },
 ] as const
 
-const REPLICA_OPTIONS = [
-    { label: '1', value: '1' },
-    { label: '2', value: '2' },
-    { label: '3', value: '3' },
-    { label: '4', value: '4' },
-    { label: '5', value: '5' },
-]
-
 const emptyToUndefined = (value: string) => value.trim() || undefined
 
 const createApplicationSchema = z.object({
@@ -53,14 +45,6 @@ const createApplicationSchema = z.object({
         .trim()
         .min(1, 'Dockerfile path is required')
         .refine((v) => !v.split('/').includes('..'), "Dockerfile path cannot contain '..'"),
-    port: z
-        .string()
-        .transform((v) => Number(v))
-        .pipe(z.number().int().min(1, 'Min port 1').max(65535, 'Max port 65535')),
-    replica: z
-        .string()
-        .transform((v) => Number(v))
-        .pipe(z.number().int().min(1).max(16)),
     description: z.string().max(500).transform(emptyToUndefined),
 })
 
@@ -130,8 +114,6 @@ export function CreateApplicationDialog({
             buildPath: '/',
             buildTool: 'railpack',
             dockerfilePath: 'Dockerfile',
-            port: '3000',
-            replica: '1',
             description: '',
         },
         validators: { onSubmit: createApplicationSchema },
@@ -147,9 +129,7 @@ export function CreateApplicationDialog({
                 buildPath: parsed.buildPath,
                 buildTool: parsed.buildTool,
                 dockerfilePath: parsed.dockerfilePath,
-                port: parsed.port,
                 autoDeploy: true,
-                replica: parsed.replica,
             })
         },
     })
@@ -354,15 +334,6 @@ export function CreateApplicationDialog({
                             {(field) => <field.FormInput label="Dockerfile Path" placeholder="Dockerfile" />}
                         </form.AppField>
                     ) : null}
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <form.AppField name="port">
-                            {(field) => <field.FormInput type="number" label="Container Port" placeholder="3000" />}
-                        </form.AppField>
-                        <form.AppField name="replica">
-                            {(field) => <field.FormSelect label="Replicas" options={REPLICA_OPTIONS} />}
-                        </form.AppField>
-                    </div>
 
                     <form.AppField name="description">
                         {(field) => <field.FormTextarea label="Description" placeholder="Optional notes about this application" />}
