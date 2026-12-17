@@ -1,6 +1,8 @@
 import { openapi } from "@elysia/openapi";
 import { staticPlugin } from "@elysia/static";
 import { Elysia } from "elysia";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { OpenAPI } from "./lib/auth";
 import { application } from "./modules/application";
 import { auth } from "./modules/auth";
@@ -18,6 +20,36 @@ import { upload } from "./modules/upload";
 import { errors } from "./plugins/errors";
 import { logger } from "./plugins/logger";
 
+const clientDistDir = path.resolve(process.cwd(), "dist");
+const clientIndexPath = path.join(clientDistDir, "index.html");
+
+const isReservedPath = (pathname: string) =>
+    pathname === "/api" ||
+    pathname.startsWith("/api/") ||
+    pathname === "/openapi" ||
+    pathname.startsWith("/openapi/") ||
+    pathname === "/public" ||
+    pathname.startsWith("/public/");
+
+const client = existsSync(clientIndexPath)
+    ? new Elysia({ name: "client" })
+          .use(
+              await staticPlugin({
+                  assets: clientDistDir,
+                  prefix: "/",
+                  alwaysStatic: true,
+                  indexHTML: true,
+                  detail: { hide: true },
+              }),
+          )
+          .onError({ as: "global" }, ({ code, request }) => {
+              if (code !== "NOT_FOUND" || request.method !== "GET") return;
+              const pathname = new URL(request.url).pathname;
+              if (isReservedPath(pathname)) return;
+              return new Response(Bun.file(clientIndexPath), { status: 200 });
+          })
+    : new Elysia({ name: "client" });
+
 export const app = new Elysia()
     .use(
         openapi({
@@ -34,6 +66,7 @@ export const app = new Elysia()
     )
     .use(staticPlugin())
     .use(logger)
+    .use(client)
     .use(errors)
     .use(auth)
     .use(upload)

@@ -1,0 +1,14 @@
+.git
+.github
+.vscode
+**/node_modules
+**/dist
+.env
+.env.*
+server/public
+server/tests
+k8s
+docker-compose.yml
+cloudflared.yml
+setup-tunnel.ps1
+README.md
