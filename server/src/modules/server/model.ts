@@ -50,7 +50,7 @@ export const ServerModel = {
     listQuery: t.Object({
         search: t.Optional(t.String()),
         page: t.Numeric({ minimum: 1, default: 1 }),
-        limit: t.Numeric({ minimum: 1, maximum: 60, default: 12 }),
+        limit: t.Numeric({ minimum: 1, maximum: 60, default: 6 }),
     }),
     createBody: t.Object({
         name: t.String({ minLength: 1, maxLength: 100 }),

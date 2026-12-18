@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Pagination } from '@/components/ui/pagination'
 import { Progress } from '@/components/ui/progress'
 import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -22,7 +23,7 @@ import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, Server, ServerAuthType, ServerMetrics, ServerTestResult, SshKey } from '@/lib/api'
 import { SERVER_AUTH_TYPE_OPTIONS, serversApi, sshKeysApi } from '@/lib/api'
 import { formatBytes } from '@/lib/format'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle, CloseCircle, Edit2, Plus, Server as ServerIcon, ShieldCheck, Trash } from 'reicon-react'
@@ -485,18 +486,36 @@ function ServerCard({
 function ServersPage() {
     const queryClient = useQueryClient()
     const [search, setSearch] = useState('')
+    const [page, setPage] = useState(1)
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editing, setEditing] = useState<Server | null>(null)
     const [deleting, setDeleting] = useState<Server | null>(null)
     const [diagnostics, setDiagnostics] = useState<ServerDiagnostics | null>(null)
     const [testingId, setTestingId] = useState<string | null>(null)
 
-    const { data: serversData, isLoading } = useQuery({
-        queryKey: ['servers', search],
-        queryFn: () => serversApi.list({ limit: 60, search: search.trim() || undefined }),
+    const {
+        data: serversData,
+        isLoading,
+        isPlaceholderData,
+    } = useQuery({
+        queryKey: ['servers', search, page],
+        queryFn: () => serversApi.list({ search: search.trim() || undefined, page }),
+        placeholderData: keepPreviousData,
     })
     const servers = serversData?.data.data ?? []
     const total = serversData?.data.meta.total ?? 0
+    const totalPages = serversData?.data.meta.totalPages ?? 1
+
+    useEffect(() => {
+        if (!isPlaceholderData && page > totalPages) {
+            setPage(totalPages)
+        }
+    }, [isPlaceholderData, page, totalPages])
+
+    function handleSearchChange(value: string) {
+        setSearch(value)
+        setPage(1)
+    }
 
     const { data: sshKeysData } = useQuery({
         queryKey: ['ssh-keys'],
@@ -565,7 +584,12 @@ function ServersPage() {
             />
 
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <SearchInput className="max-w-md flex-1" value={search} onValueChange={setSearch} placeholder="Search servers..." />
+                <SearchInput
+                    className="max-w-md flex-1"
+                    value={search}
+                    onValueChange={handleSearchChange}
+                    placeholder="Search servers..."
+                />
                 <p className="text-muted-foreground text-xs">
                     Showing <span className="text-foreground font-semibold">{servers.length}</span> of {total} servers
                 </p>
@@ -602,18 +626,21 @@ function ServersPage() {
                     </CardContent>
                 </Card>
             ) : (
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {servers.map((srv) => (
-                        <ServerCard
-                            key={srv.id}
-                            server={srv}
-                            onEdit={openEdit}
-                            onDelete={setDeleting}
-                            onTest={(s) => testMutation.mutate(s)}
-                            testingId={testingId}
-                        />
-                    ))}
-                </div>
+                <>
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        {servers.map((srv) => (
+                            <ServerCard
+                                key={srv.id}
+                                server={srv}
+                                onEdit={openEdit}
+                                onDelete={setDeleting}
+                                onTest={(s) => testMutation.mutate(s)}
+                                testingId={testingId}
+                            />
+                        ))}
+                    </div>
+                    <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+                </>
             )}
 
             <ServerFormDialog

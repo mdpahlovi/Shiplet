@@ -20,17 +20,18 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Pagination } from '@/components/ui/pagination'
 import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
-import type { ErrorResponse, Service, ServiceKind } from '@/lib/api'
+import type { ErrorResponse, Service } from '@/lib/api'
 import { projectsApi, servicesApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CpuBolt, Database, Edit2, Grid2, Trash } from 'reicon-react'
 import { z } from 'zod'
 
@@ -211,8 +212,8 @@ function ProjectDetailPage() {
     const { projectId } = Route.useParams()
     const queryClient = useQueryClient()
 
-    const [kindFilter, setKindFilter] = useState<'all' | ServiceKind>('all')
     const [search, setSearch] = useState('')
+    const [page, setPage] = useState(1)
     const [createApplicationOpen, setCreateApplicationOpen] = useState(false)
     const [createDatabaseOpen, setCreateDatabaseOpen] = useState(false)
     const [editing, setEditing] = useState<Service | null>(null)
@@ -224,17 +225,34 @@ function ProjectDetailPage() {
     })
     const project = projectData?.data.data
 
-    const { data: servicesData, isLoading: servicesLoading } = useQuery({
-        queryKey: ['services', projectId, kindFilter, search],
+    const {
+        data: servicesData,
+        isLoading: servicesLoading,
+        isPlaceholderData,
+    } = useQuery({
+        queryKey: ['services', projectId, search, page],
         queryFn: () =>
             servicesApi.list({
                 projectId,
-                kind: kindFilter === 'all' ? undefined : kindFilter,
                 search: search.trim() || undefined,
-                limit: 60,
+                page,
             }),
+        placeholderData: keepPreviousData,
     })
     const services = servicesData?.data.data ?? []
+    const total = servicesData?.data.meta.total ?? 0
+    const totalPages = servicesData?.data.meta.totalPages ?? 1
+
+    useEffect(() => {
+        if (!isPlaceholderData && page > totalPages) {
+            setPage(totalPages)
+        }
+    }, [isPlaceholderData, page, totalPages])
+
+    function handleSearchChange(value: string) {
+        setSearch(value)
+        setPage(1)
+    }
 
     const deleteMutation = useMutation({
         mutationFn: (id: string) => servicesApi.remove(id),
@@ -270,8 +288,6 @@ function ProjectDetailPage() {
             </>
         )
     }
-
-    const hasFilters = Boolean(search.trim()) || kindFilter !== 'all'
 
     return (
         <>
@@ -316,39 +332,16 @@ function ProjectDetailPage() {
                 }
             />
 
-            {/* Filter bar */}
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div className="bg-card flex max-w-max flex-wrap items-center gap-1 rounded-2xl p-1">
-                    {(
-                        [
-                            { value: 'all', label: 'All' },
-                            { value: 'application', label: 'Applications' },
-                            { value: 'database', label: 'Databases' },
-                            { value: 'template', label: 'Templates' },
-                        ] as const
-                    ).map((item) => (
-                        <button
-                            key={item.value}
-                            type="button"
-                            onClick={() => setKindFilter(item.value)}
-                            className={cn(
-                                'flex h-8 items-center rounded-full px-4 text-sm font-medium transition-colors',
-                                kindFilter === item.value
-                                    ? 'bg-primary text-primary-foreground shadow-xs'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            {item.label}
-                        </button>
-                    ))}
-                </div>
-
                 <SearchInput
-                    className="max-w-sm min-w-64 flex-1"
+                    className="max-w-md flex-1"
                     value={search}
-                    onValueChange={setSearch}
+                    onValueChange={handleSearchChange}
                     placeholder="Search services..."
                 />
+                <p className="text-muted-foreground text-xs">
+                    Showing <span className="text-foreground font-semibold">{services.length}</span> of {total} services
+                </p>
             </div>
 
             {servicesLoading ? (
@@ -365,10 +358,10 @@ function ProjectDetailPage() {
                                 <EmptyMedia variant="icon">
                                     <CpuBolt />
                                 </EmptyMedia>
-                                <EmptyTitle>{hasFilters ? 'No matching services' : 'No services yet'}</EmptyTitle>
+                                <EmptyTitle>{search ? 'No matching services' : 'No services yet'}</EmptyTitle>
                                 <EmptyDescription>
-                                    {hasFilters
-                                        ? 'Try clearing your search or kind filter, or create a new service.'
+                                    {search
+                                        ? 'Try clearing your search filter or create a new service.'
                                         : 'Deploy a Git repository or spin up a managed Postgres/Redis database.'}
                                 </EmptyDescription>
                             </EmptyHeader>
@@ -388,11 +381,14 @@ function ProjectDetailPage() {
                     </CardContent>
                 </Card>
             ) : (
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {services.map((service) => (
-                        <ServiceCard key={service.id} service={service} onEdit={setEditing} onDelete={setDeleting} />
-                    ))}
-                </div>
+                <>
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        {services.map((service) => (
+                            <ServiceCard key={service.id} service={service} onEdit={setEditing} onDelete={setDeleting} />
+                        ))}
+                    </div>
+                    <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+                </>
             )}
 
             <CreateApplicationDialog
