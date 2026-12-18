@@ -17,10 +17,9 @@ import { Route as _authSigninRouteImport } from './routes/__auth/signin'
 import { Route as _authSignupRouteImport } from './routes/__auth/signup'
 import { Route as _authVerificationRouteImport } from './routes/__auth/verification'
 import { Route as _mainIndexRouteImport } from './routes/__main/index'
+import { Route as _mainServersRouteImport } from './routes/__main/servers'
 import { Route as _mainSettingsRouteImport } from './routes/__main/settings'
 import { Route as _mainProjectsIndexRouteImport } from './routes/__main/projects/index'
-import { Route as _mainServersIndexRouteImport } from './routes/__main/servers/index'
-import { Route as _mainServersServerIdRouteImport } from './routes/__main/servers/$serverId'
 import { Route as _mainProjectsProjectIdIndexRouteImport } from './routes/__main/projects/$projectId/index'
 import { Route as _mainProjectsProjectIdServiceIdRouteImport } from './routes/__main/projects/$projectId/$serviceId'
 
@@ -63,6 +62,11 @@ const _mainIndexRoute = _mainIndexRouteImport.update({
   path: '/',
   getParentRoute: () => _mainRouteRoute,
 } as any)
+const _mainServersRoute = _mainServersRouteImport.update({
+  id: '/servers',
+  path: '/servers',
+  getParentRoute: () => _mainRouteRoute,
+} as any)
 const _mainSettingsRoute = _mainSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -71,16 +75,6 @@ const _mainSettingsRoute = _mainSettingsRouteImport.update({
 const _mainProjectsIndexRoute = _mainProjectsIndexRouteImport.update({
   id: '/projects/',
   path: '/projects/',
-  getParentRoute: () => _mainRouteRoute,
-} as any)
-const _mainServersIndexRoute = _mainServersIndexRouteImport.update({
-  id: '/servers/',
-  path: '/servers/',
-  getParentRoute: () => _mainRouteRoute,
-} as any)
-const _mainServersServerIdRoute = _mainServersServerIdRouteImport.update({
-  id: '/servers/$serverId',
-  path: '/servers/$serverId',
   getParentRoute: () => _mainRouteRoute,
 } as any)
 const _mainProjectsProjectIdIndexRoute =
@@ -104,10 +98,9 @@ export interface FileRoutesByFullPath {
   '/signin': typeof _authSigninRoute
   '/signup': typeof _authSignupRoute
   '/verification': typeof _authVerificationRoute
+  '/servers': typeof _mainServersRoute
   '/settings': typeof _mainSettingsRoute
-  '/servers/$serverId': typeof _mainServersServerIdRoute
   '/projects/': typeof _mainProjectsIndexRoute
-  '/servers/': typeof _mainServersIndexRoute
   '/projects/$projectId/$serviceId': typeof _mainProjectsProjectIdServiceIdRoute
   '/projects/$projectId/': typeof _mainProjectsProjectIdIndexRoute
 }
@@ -118,11 +111,10 @@ export interface FileRoutesByTo {
   '/signin': typeof _authSigninRoute
   '/signup': typeof _authSignupRoute
   '/verification': typeof _authVerificationRoute
+  '/servers': typeof _mainServersRoute
   '/settings': typeof _mainSettingsRoute
   '/': typeof _mainIndexRoute
-  '/servers/$serverId': typeof _mainServersServerIdRoute
   '/projects': typeof _mainProjectsIndexRoute
-  '/servers': typeof _mainServersIndexRoute
   '/projects/$projectId/$serviceId': typeof _mainProjectsProjectIdServiceIdRoute
   '/projects/$projectId': typeof _mainProjectsProjectIdIndexRoute
 }
@@ -135,11 +127,10 @@ export interface FileRoutesById {
   '/__auth/signin': typeof _authSigninRoute
   '/__auth/signup': typeof _authSignupRoute
   '/__auth/verification': typeof _authVerificationRoute
+  '/__main/servers': typeof _mainServersRoute
   '/__main/settings': typeof _mainSettingsRoute
   '/__main/': typeof _mainIndexRoute
-  '/__main/servers/$serverId': typeof _mainServersServerIdRoute
   '/__main/projects/': typeof _mainProjectsIndexRoute
-  '/__main/servers/': typeof _mainServersIndexRoute
   '/__main/projects/$projectId/$serviceId': typeof _mainProjectsProjectIdServiceIdRoute
   '/__main/projects/$projectId/': typeof _mainProjectsProjectIdIndexRoute
 }
@@ -153,10 +144,9 @@ export interface FileRouteTypes {
     | '/signin'
     | '/signup'
     | '/verification'
+    | '/servers'
     | '/settings'
-    | '/servers/$serverId'
     | '/projects/'
-    | '/servers/'
     | '/projects/$projectId/$serviceId'
     | '/projects/$projectId/'
   fileRoutesByTo: FileRoutesByTo
@@ -167,11 +157,10 @@ export interface FileRouteTypes {
     | '/signin'
     | '/signup'
     | '/verification'
+    | '/servers'
     | '/settings'
     | '/'
-    | '/servers/$serverId'
     | '/projects'
-    | '/servers'
     | '/projects/$projectId/$serviceId'
     | '/projects/$projectId'
   id:
@@ -183,11 +172,10 @@ export interface FileRouteTypes {
     | '/__auth/signin'
     | '/__auth/signup'
     | '/__auth/verification'
+    | '/__main/servers'
     | '/__main/settings'
     | '/__main/'
-    | '/__main/servers/$serverId'
     | '/__main/projects/'
-    | '/__main/servers/'
     | '/__main/projects/$projectId/$serviceId'
     | '/__main/projects/$projectId/'
   fileRoutesById: FileRoutesById
@@ -260,6 +248,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainIndexRouteImport
       parentRoute: typeof _mainRouteRoute
     }
+    '/__main/servers': {
+      id: '/__main/servers'
+      path: '/servers'
+      fullPath: '/servers'
+      preLoaderRoute: typeof _mainServersRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
     '/__main/settings': {
       id: '/__main/settings'
       path: '/settings'
@@ -272,20 +267,6 @@ declare module '@tanstack/react-router' {
       path: '/projects'
       fullPath: '/projects/'
       preLoaderRoute: typeof _mainProjectsIndexRouteImport
-      parentRoute: typeof _mainRouteRoute
-    }
-    '/__main/servers/': {
-      id: '/__main/servers/'
-      path: '/servers'
-      fullPath: '/servers/'
-      preLoaderRoute: typeof _mainServersIndexRouteImport
-      parentRoute: typeof _mainRouteRoute
-    }
-    '/__main/servers/$serverId': {
-      id: '/__main/servers/$serverId'
-      path: '/servers/$serverId'
-      fullPath: '/servers/$serverId'
-      preLoaderRoute: typeof _mainServersServerIdRouteImport
       parentRoute: typeof _mainRouteRoute
     }
     '/__main/projects/$projectId/': {
@@ -306,21 +287,19 @@ declare module '@tanstack/react-router' {
 }
 
 interface _mainRouteRouteChildren {
+  _mainServersRoute: typeof _mainServersRoute
   _mainSettingsRoute: typeof _mainSettingsRoute
   _mainIndexRoute: typeof _mainIndexRoute
-  _mainServersServerIdRoute: typeof _mainServersServerIdRoute
   _mainProjectsIndexRoute: typeof _mainProjectsIndexRoute
-  _mainServersIndexRoute: typeof _mainServersIndexRoute
   _mainProjectsProjectIdServiceIdRoute: typeof _mainProjectsProjectIdServiceIdRoute
   _mainProjectsProjectIdIndexRoute: typeof _mainProjectsProjectIdIndexRoute
 }
 
 const _mainRouteRouteChildren: _mainRouteRouteChildren = {
+  _mainServersRoute: _mainServersRoute,
   _mainSettingsRoute: _mainSettingsRoute,
   _mainIndexRoute: _mainIndexRoute,
-  _mainServersServerIdRoute: _mainServersServerIdRoute,
   _mainProjectsIndexRoute: _mainProjectsIndexRoute,
-  _mainServersIndexRoute: _mainServersIndexRoute,
   _mainProjectsProjectIdServiceIdRoute: _mainProjectsProjectIdServiceIdRoute,
   _mainProjectsProjectIdIndexRoute: _mainProjectsProjectIdIndexRoute,
 }

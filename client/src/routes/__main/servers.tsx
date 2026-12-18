@@ -11,7 +11,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -29,7 +28,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle, CloseCircle, Edit2, Plus, Server as ServerIcon, ShieldCheck, Trash } from 'reicon-react'
 import { z } from 'zod'
 
-export const Route = createFileRoute('/__main/servers/')({
+export const Route = createFileRoute('/__main/servers')({
     component: ServersPage,
 })
 
@@ -381,23 +380,12 @@ function ServerCard({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>
-                    <Link to="/servers/$serverId" params={{ serverId: server.id }} className="hover:text-primary transition-colors">
-                        {server.name}
-                    </Link>
-                </CardTitle>
+                <CardTitle>{server.name}</CardTitle>
                 <CardDescription>
                     {server.username}@{server.host}:{server.port}
                 </CardDescription>
                 <CardAction>
-                    {connectionState === 'connecting' ? (
-                        <Badge variant="outline" className="gap-1.5">
-                            <span className="bg-primary size-1.5 animate-pulse rounded-full" />
-                            Connecting
-                        </Badge>
-                    ) : (
-                        <ServerStatusBadge status={connectionState} />
-                    )}
+                    <ServerStatusBadge status={connectionState} />
                 </CardAction>
             </CardHeader>
 
@@ -488,14 +476,6 @@ function ServerCard({
                             </Button>
                         </>
                     ) : null}
-                    <Button
-                        variant="outline"
-                        size="xs"
-                        nativeButton={false}
-                        render={<Link to="/servers/$serverId" params={{ serverId: server.id }} />}
-                    >
-                        Inspect
-                    </Button>
                 </div>
             </CardFooter>
         </Card>

@@ -45,7 +45,7 @@ export const ServiceModel = {
     service,
     params: t.Object({ id: t.String() }),
     listQuery: t.Object({
-        projectId: t.String({ minLength: 1 }),
+        projectId: t.Optional(t.String({ minLength: 1 })),
         kind: t.Optional(kind),
         search: t.Optional(t.String()),
         page: t.Numeric({ minimum: 1, default: 1 }),

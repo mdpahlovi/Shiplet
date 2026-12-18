@@ -12,29 +12,12 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toast'
-import type {
-    ErrorResponse,
-    GitProvider,
-    NotificationChannel,
-    NotificationEvent,
-    Registry,
-    RegistryType,
-    S3Backup,
-    S3BackupProvider,
-    SshKey,
-    SshKeyType,
-} from '@/lib/api'
+import type { ErrorResponse, GitProvider, Registry, RegistryType, S3Backup, S3BackupProvider, SshKey, SshKeyType } from '@/lib/api'
 import {
-    api,
     GIT_PROVIDER_TYPE_LABELS,
     githubApi,
     gitlabApi,
@@ -53,7 +36,7 @@ import {
 import { formatRelativeTime } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ArrowUpRight, Bell, Box, CloudStorage, Code2, Copy, Edit2, Key, Plus, Trash } from 'reicon-react'
+import { ArrowUpRight, Box, CloudStorage, Code2, Copy, Edit2, Key, Plus, Trash } from 'reicon-react'
 import { z } from 'zod'
 
 /* ------------------------------------------------------------------ */
@@ -1780,210 +1763,6 @@ export function DestinationsSettings() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </Card>
-    )
-}
-
-/* ------------------------------------------------------------------ */
-/* Notifications & Alerts                                              */
-/* ------------------------------------------------------------------ */
-
-const ALL_EVENTS: { value: NotificationEvent; label: string }[] = [
-    { value: 'deploy.success', label: 'Deployment succeeded' },
-    { value: 'deploy.failed', label: 'Deployment failed' },
-    { value: 'backup.success', label: 'Database backup succeeded' },
-    { value: 'backup.failed', label: 'Database backup failed' },
-    { value: 'server.down', label: 'Server unreachable' },
-]
-
-export function NotificationsSettings() {
-    const queryClient = useQueryClient()
-    const [open, setOpen] = useState(false)
-    const [type, setType] = useState<NotificationChannel['type']>('email')
-    const [name, setName] = useState('')
-    const [target, setTarget] = useState('')
-    const [events, setEvents] = useState<NotificationEvent[]>(['deploy.failed', 'server.down'])
-
-    const { data: channels = [] } = useQuery({
-        queryKey: ['notifications'],
-        queryFn: () => api.settings.notifications.list(),
-    })
-
-    const createMutation = useMutation({
-        mutationFn: () =>
-            api.settings.notifications.create({
-                type,
-                name: name.trim(),
-                target: target.trim(),
-                events,
-            }),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['notifications'] })
-            setOpen(false)
-            setName('')
-            setTarget('')
-            toast.add({ type: 'success', title: 'Alert channel added' })
-        },
-    })
-
-    const toggleMutation = useMutation({
-        mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api.settings.notifications.update(id, { enabled }),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['notifications'] })
-        },
-    })
-
-    const testMutation = useMutation({
-        mutationFn: (id: string) => api.settings.notifications.test(id),
-        onSuccess: (res) => {
-            toast.add({
-                type: 'success',
-                title: 'Test alert delivered',
-                description: `Dispatched test message to ${res.channel}.`,
-            })
-        },
-    })
-
-    const removeMutation = useMutation({
-        mutationFn: (id: string) => api.settings.notifications.remove(id),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['notifications'] })
-            toast.add({ type: 'info', title: 'Channel removed' })
-        },
-    })
-
-    function toggleEvent(ev: NotificationEvent) {
-        setEvents((prev) => (prev.includes(ev) ? prev.filter((x) => x !== ev) : [...prev, ev]))
-    }
-
-    return (
-        <Card className="[--card-spacing:--spacing(6)]">
-            <CardHeader>
-                <CardTitle>Notifications & Webhooks</CardTitle>
-                <CardDescription>
-                    Receive real-time alerts via Slack, Discord, Telegram, Email, or webhooks for deployment, backup, and server events.
-                </CardDescription>
-                <CardAction>
-                    <Button size="sm" onClick={() => setOpen(true)}>
-                        <Plus data-icon="inline-start" />
-                        Add Channel
-                    </Button>
-                </CardAction>
-            </CardHeader>
-            <CardContent className="gap-4">
-                {channels.map((ch) => (
-                    <div key={ch.id} className="bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
-                        <div className="flex items-center gap-4">
-                            <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
-                                <Bell size={16} />
-                            </div>
-                            <div className="flex flex-col gap-1">
-                                <div className="flex items-center gap-2">
-                                    <p className="text-sm font-semibold">{ch.name}</p>
-                                    <Badge variant="outline" className="capitalize">
-                                        {ch.type}
-                                    </Badge>
-                                </div>
-                                <div className="flex flex-wrap gap-1">
-                                    {ch.events.map((ev) => (
-                                        <Badge key={ev} variant="secondary" className="font-mono text-[10px]">
-                                            {ev}
-                                        </Badge>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <Switch checked={ch.enabled} onCheckedChange={(enabled) => toggleMutation.mutate({ id: ch.id, enabled })} />
-                            <Button variant="outline" size="xs" onClick={() => testMutation.mutate(ch.id)}>
-                                Send Test
-                            </Button>
-                            <Button variant="ghost" size="icon-xs" onClick={() => removeMutation.mutate(ch.id)}>
-                                <Trash />
-                            </Button>
-                        </div>
-                    </div>
-                ))}
-            </CardContent>
-
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Add Notification Channel</DialogTitle>
-                        <DialogDescription>Choose where Shiplet sends deployment and server health alerts.</DialogDescription>
-                    </DialogHeader>
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault()
-                            createMutation.mutate()
-                        }}
-                        className="flex flex-col gap-4"
-                    >
-                        <div className="grid grid-cols-2 gap-3">
-                            <Field>
-                                <FieldLabel htmlFor="ntf-name">Channel Name</FieldLabel>
-                                <Input
-                                    id="ntf-name"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="#ops-alerts"
-                                    required
-                                />
-                            </Field>
-                            <Field>
-                                <FieldLabel>Provider</FieldLabel>
-                                <Select value={type} onValueChange={(v) => v && setType(v)}>
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            <SelectItem value="slack">Slack Webhook</SelectItem>
-                                            <SelectItem value="discord">Discord Webhook</SelectItem>
-                                            <SelectItem value="telegram">Telegram Bot</SelectItem>
-                                            <SelectItem value="email">Email (SMTP)</SelectItem>
-                                            <SelectItem value="webhook">Custom HTTP Webhook</SelectItem>
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            </Field>
-                        </div>
-                        <Field>
-                            <FieldLabel htmlFor="ntf-target">Webhook URL / Target</FieldLabel>
-                            <Input
-                                id="ntf-target"
-                                value={target}
-                                onChange={(e) => setTarget(e.target.value)}
-                                placeholder="https://hooks.slack.com/services/..."
-
-                                required
-                            />
-                        </Field>
-                        <Field>
-                            <FieldLabel>Subscribed Events</FieldLabel>
-                            <div className="grid gap-2 sm:grid-cols-2">
-                                {ALL_EVENTS.map((ev) => (
-                                    <label
-                                        key={ev.value}
-                                        className="bg-muted/30 flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs"
-                                    >
-                                        <Checkbox checked={events.includes(ev.value)} onCheckedChange={() => toggleEvent(ev.value)} />
-                                        <span>{ev.label}</span>
-                                    </label>
-                                ))}
-                            </div>
-                        </Field>
-                        <DialogFooter>
-                            <Button type="button" variant="muted" onClick={() => setOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={!name.trim() || !target.trim() || createMutation.isPending}>
-                                Save Channel
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
         </Card>
     )
 }

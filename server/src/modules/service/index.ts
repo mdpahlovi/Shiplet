@@ -16,7 +16,7 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
         detail: {
             tags: ["Service"],
             summary: "List services",
-            description: "Lists services in a project with filtering, search, and pagination.",
+            description: "Lists services in the organization or a specific project with filtering, search, and pagination.",
         },
     })
     .get("/:id", (ctx) => Service.get(getActor(ctx), ctx.params.id), {

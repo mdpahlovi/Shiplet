@@ -16,7 +16,7 @@ import { auth, SessionKey, SessionQuery } from '@/lib/auth'
 import { queryClient } from '@/lib/query-client'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Folder2, Grid2, Logout6, Rocket2, Search, Server, Setting2 } from 'reicon-react'
+import { Folder2, Logout6, Search, Server, Setting2 } from 'reicon-react'
 
 type HeaderProps = {
     onOpenCommandPalette: () => void
@@ -55,13 +55,13 @@ export function Header({ onOpenCommandPalette }: HeaderProps) {
                     type="search"
                     readOnly={Boolean(onOpenCommandPalette)}
                     onClick={onOpenCommandPalette}
-                    placeholder="Jump to project, service, server or template..."
+                    placeholder="Jump to project, service or page..."
                     className="cursor-pointer pr-14 pl-10"
                     aria-label="Search Shiplet"
                 />
                 <kbd className="bg-background text-muted-foreground pointer-events-none absolute top-1/2 right-3 inline-flex -translate-y-1/2 items-center gap-0.5 rounded-md border px-1.5 pt-1 pb-0.5 font-mono">
-                    <span className="text-[10px] leading-none">⌘</span>
-                    <span className="text-sm leading-none">K</span>
+                    <span className="text-sm leading-none">⌘</span>
+                    <span className="text-xs leading-none">K</span>
                 </kbd>
             </div>
 
@@ -94,17 +94,9 @@ export function Header({ onOpenCommandPalette }: HeaderProps) {
                                 <Folder2 />
                                 Projects
                             </DropdownMenuItem>
-                            <DropdownMenuItem render={<Link to="/deployments" />}>
-                                <Rocket2 />
-                                Deployments
-                            </DropdownMenuItem>
                             <DropdownMenuItem render={<Link to="/servers" />}>
                                 <Server />
                                 Servers
-                            </DropdownMenuItem>
-                            <DropdownMenuItem render={<Link to="/templates" />}>
-                                <Grid2 />
-                                Templates
                             </DropdownMenuItem>
                             <DropdownMenuItem render={<Link to="/settings" />}>
                                 <Setting2 />

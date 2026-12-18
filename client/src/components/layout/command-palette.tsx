@@ -1,17 +1,23 @@
-import { ServiceStatusBadge } from '@/components/shared/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { api } from '@/lib/api'
+import { SearchInput } from '@/components/ui/search-input'
+import { projectsApi, servicesApi, type Project } from '@/lib/api'
 import { MODULE_KEYS, MODULES } from '@/lib/module'
+import { MODULE_ICONS } from '@/lib/module-icons'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import { CpuBolt, Database, Folder2, Grid2, Search, Server, Widget5 } from 'reicon-react'
+import { createElement, useEffect, useState } from 'react'
+import { CpuBolt, Database, Folder2, Grid2 } from 'reicon-react'
+
+function ServiceKindIcon({ kind }: { kind: Project['services'][number]['kind'] }) {
+    if (kind === 'database') return <Database size={14} className="text-primary" />
+    if (kind === 'template') return <Grid2 size={14} className="text-primary" />
+    return <CpuBolt size={14} className="text-primary" />
+}
 
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const navigate = useNavigate()
-    const [query, setQuery] = useState('')
+    const [search, setSearch] = useState('')
 
     useEffect(() => {
         function onKeyDown(e: KeyboardEvent) {
@@ -24,60 +30,70 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         return () => window.removeEventListener('keydown', onKeyDown)
     }, [open, onOpenChange])
 
-    const { data: projects = [] } = useQuery({
-        queryKey: ['projects'],
-        queryFn: () => api.projects.list(),
+    const { data: projectsData } = useQuery({
+        queryKey: ['projects', search, 1],
+        queryFn: () => projectsApi.list({ search: search.trim() || undefined }),
         enabled: open,
     })
+    const projects = projectsData?.data.data ?? []
 
-    const { data: servers = [] } = useQuery({
-        queryKey: ['servers'],
-        queryFn: () => api.servers.list(),
+    const { data: servicesData } = useQuery({
+        queryKey: ['services', search, 1],
+        queryFn: () => servicesApi.list({ search: search.trim() || undefined }),
         enabled: open,
     })
+    const services = servicesData?.data.data ?? []
 
-    const q = query.trim().toLowerCase()
+    const query = search.trim().toLowerCase()
+    const matchingModules = MODULE_KEYS.map((key) => ({ key, ...MODULES[key] })).filter(
+        (m) => !query || m.title.toLowerCase().includes(query) || m.description.toLowerCase().includes(query),
+    )
 
-    const matchingProjects = projects.filter((p) => !q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q))
-    const allServices = projects.flatMap((p) => p.services.map((s) => ({ ...s, projectName: p.name })))
-    const matchingServices = allServices.filter(
-        (s) => !q || s.name.toLowerCase().includes(q) || s.appName.toLowerCase().includes(q) || s.projectName.toLowerCase().includes(q),
-    )
-    const matchingServers = servers.filter((srv) => !q || srv.name.toLowerCase().includes(q) || srv.ip.includes(q))
-    const matchingModules = MODULE_KEYS.map((k) => MODULES[k]).filter(
-        (m) => !q || m.title.toLowerCase().includes(q) || m.description.toLowerCase().includes(q),
-    )
+    function handleOpenChange(nextOpen: boolean) {
+        if (!nextOpen) setSearch('')
+        onOpenChange(nextOpen)
+    }
 
     function go(cb: () => void) {
-        onOpenChange(false)
-        setQuery('')
+        handleOpenChange(false)
         cb()
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent showCloseButton={false} className="sm:max-w-lg">
                 <DialogHeader className="sr-only">
                     <DialogTitle>Quick Jump</DialogTitle>
-                    <DialogDescription>Search across projects, services, servers and pages.</DialogDescription>
+                    <DialogDescription>Search across projects, services and pages.</DialogDescription>
                 </DialogHeader>
 
-                <div className="relative">
-                    <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
-                    <Input
-                        autoFocus
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Jump to service, project, server or page..."
-                        className="pl-10"
-                    />
-                </div>
+                <SearchInput autoFocus value={search} onValueChange={setSearch} placeholder="Jump to project, service or page..." />
 
-                <div className="flex max-h-88 flex-col gap-3 overflow-y-auto pr-1">
-                    {matchingServices.length > 0 ? (
+                <div className="flex max-h-96 flex-col gap-2 overflow-y-auto">
+                    {projects.length > 0 ? (
+                        <div className="flex flex-col gap-1">
+                            <p className="text-muted-foreground px-2 text-xs font-semibold">Projects</p>
+                            {projects.map((prj) => (
+                                <button
+                                    key={prj.id}
+                                    type="button"
+                                    onClick={() => go(() => void navigate({ to: '/projects/$projectId', params: { projectId: prj.id } }))}
+                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 transition-colors"
+                                >
+                                    <div className="flex items-center gap-2">
+                                        <Folder2 size={14} className="text-primary" />
+                                        <p className="text-foreground text-sm font-medium">{prj.name}</p>
+                                    </div>
+                                    <Badge variant="outline">{prj.namespace}</Badge>
+                                </button>
+                            ))}
+                        </div>
+                    ) : null}
+
+                    {services.length > 0 ? (
                         <div className="flex flex-col gap-1">
                             <p className="text-muted-foreground px-2 text-xs font-semibold">Services</p>
-                            {matchingServices.slice(0, 6).map((svc) => (
+                            {services.map((svc) => (
                                 <button
                                     key={svc.id}
                                     type="button"
@@ -85,67 +101,18 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                         go(
                                             () =>
                                                 void navigate({
-                                                    to: '/projects/$projectId/services/$serviceId',
+                                                    to: '/projects/$projectId/$serviceId',
                                                     params: { projectId: svc.projectId, serviceId: svc.id },
                                                 }),
                                         )
                                     }
-                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors"
+                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 transition-colors"
                                 >
-                                    <div className="flex min-w-0 items-center gap-2.5">
-                                        {svc.kind === 'database' ? (
-                                            <Database size={15} className="text-primary shrink-0" />
-                                        ) : (
-                                            <CpuBolt size={15} className="text-primary shrink-0" />
-                                        )}
-                                        <div className="min-w-0">
-                                            <p className="text-foreground truncate font-semibold">{svc.name}</p>
-                                            <p className="text-muted-foreground truncate text-[11px]">
-                                                {svc.projectName} · {svc.appName}
-                                            </p>
-                                        </div>
+                                    <div className="flex items-center gap-2">
+                                        <ServiceKindIcon kind={svc.kind} />
+                                        <p className="text-foreground text-sm font-medium">{svc.name}</p>
                                     </div>
-                                    <ServiceStatusBadge status={svc.status} />
-                                </button>
-                            ))}
-                        </div>
-                    ) : null}
-
-                    {matchingProjects.length > 0 ? (
-                        <div className="flex flex-col gap-1">
-                            <p className="text-muted-foreground px-2 text-xs font-semibold">Projects</p>
-                            {matchingProjects.map((prj) => (
-                                <button
-                                    key={prj.id}
-                                    type="button"
-                                    onClick={() => go(() => void navigate({ to: '/projects/$projectId', params: { projectId: prj.id } }))}
-                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors"
-                                >
-                                    <div className="flex items-center gap-2.5">
-                                        <Folder2 size={15} className="text-primary shrink-0" />
-                                        <span className="text-foreground font-semibold">{prj.name}</span>
-                                    </div>
-                                    <Badge variant="outline">{prj.services.length} services</Badge>
-                                </button>
-                            ))}
-                        </div>
-                    ) : null}
-
-                    {matchingServers.length > 0 ? (
-                        <div className="flex flex-col gap-1">
-                            <p className="text-muted-foreground px-2 text-xs font-semibold">Servers</p>
-                            {matchingServers.map((srv) => (
-                                <button
-                                    key={srv.id}
-                                    type="button"
-                                    onClick={() => go(() => void navigate({ to: '/servers/$serverId', params: { serverId: srv.id } }))}
-                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors"
-                                >
-                                    <div className="flex items-center gap-2.5">
-                                        <Server size={15} className="text-primary shrink-0" />
-                                        <span className="text-foreground font-semibold">{srv.name}</span>
-                                    </div>
-                                    <code className="text-muted-foreground font-mono text-[11px]">{srv.ip}</code>
+                                    <Badge variant="outline">{svc.releaseName}</Badge>
                                 </button>
                             ))}
                         </div>
@@ -159,17 +126,13 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                     key={mod.path}
                                     type="button"
                                     onClick={() => go(() => void navigate({ to: mod.path }))}
-                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors"
+                                    className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 transition-colors"
                                 >
-                                    <div className="flex items-center gap-2.5">
-                                        {mod.path === '/templates' ? (
-                                            <Grid2 size={15} className="text-muted-foreground" />
-                                        ) : (
-                                            <Widget5 size={15} className="text-muted-foreground" />
-                                        )}
-                                        <span className="text-foreground font-medium">{mod.title}</span>
+                                    <div className="flex items-center gap-2">
+                                        {createElement(MODULE_ICONS[mod.key], { size: 14 })}
+                                        <p className="text-foreground text-sm font-medium">{mod.title}</p>
                                     </div>
-                                    <span className="text-muted-foreground font-mono text-[11px]">{mod.path}</span>
+                                    <Badge variant="outline">{mod.path}</Badge>
                                 </button>
                             ))}
                         </div>

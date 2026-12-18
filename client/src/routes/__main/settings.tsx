@@ -1,11 +1,5 @@
 import { PageHeader } from '@/components/layout/page-header'
-import {
-    DestinationsSettings,
-    GitProvidersSettings,
-    NotificationsSettings,
-    RegistriesSettings,
-    SshKeysSettings,
-} from '@/components/settings/platform-settings'
+import { DestinationsSettings, GitProvidersSettings, RegistriesSettings, SshKeysSettings } from '@/components/settings/platform-settings'
 import { ProfileForm } from '@/components/settings/profile-form'
 import { SecurityForm } from '@/components/settings/security-form'
 import { toast } from '@/components/ui/toast'
@@ -14,7 +8,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { z } from 'zod'
 
-const VALID_TABS = ['profile', 'security', 'git', 'registries', 'ssh', 'destinations', 'notifications'] as const
+const VALID_TABS = ['profile', 'security', 'git', 'registries', 'ssh', 'destinations'] as const
 
 type SettingsTab = (typeof VALID_TABS)[number]
 
@@ -36,7 +30,6 @@ const TABS: { value: SettingsTab; label: string }[] = [
     { value: 'registries', label: 'Registries' },
     { value: 'ssh', label: 'SSH Keys' },
     { value: 'destinations', label: 'S3 Backups' },
-    { value: 'notifications', label: 'Notifications' },
 ]
 
 function RouteComponent() {
@@ -76,8 +69,8 @@ function RouteComponent() {
     }
 
     return (
-        <div className="flex flex-col gap-4">
-            <PageHeader title="Settings" subtitle="Manage your account, Git providers, registries and alert channels." />
+        <>
+            <PageHeader title="Settings" subtitle="Manage your account, Git providers, registries, SSH keys and S3 backups." />
 
             <div className="bg-card flex max-w-max flex-wrap items-center gap-1 rounded-2xl p-1">
                 {TABS.map((item) => (
@@ -103,7 +96,6 @@ function RouteComponent() {
             {tab === 'registries' ? <RegistriesSettings /> : null}
             {tab === 'ssh' ? <SshKeysSettings /> : null}
             {tab === 'destinations' ? <DestinationsSettings /> : null}
-            {tab === 'notifications' ? <NotificationsSettings /> : null}
-        </div>
+        </>
     )
 }

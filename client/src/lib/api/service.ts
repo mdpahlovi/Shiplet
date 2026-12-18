@@ -21,7 +21,7 @@ export type Service = {
 }
 
 export type ServiceListParams = {
-    projectId: string
+    projectId?: string
     kind?: ServiceKind
     search?: string
     page?: number
@@ -61,7 +61,7 @@ export type ServiceResource = {
 }
 
 export const servicesApi = {
-    list: (params: ServiceListParams) => axios.get<AxiosResponse<Service[], 'meta'>>('/services', { params }),
+    list: (params?: ServiceListParams) => axios.get<AxiosResponse<Service[], 'meta'>>('/services', { params }),
     get: (id: string) => axios.get<AxiosResponse<Service>>(`/services/${id}`),
     update: (id: string, payload: UpdateServicePayload) => axios.put<AxiosResponse<Service>>(`/services/${id}`, payload),
     remove: (id: string) => axios.delete<{ success: boolean; message: string }>(`/services/${id}`),

@@ -70,13 +70,12 @@ export abstract class Service {
     }
 
     static async list(actor: Actor, query: ServiceModel["listQuery"]) {
-        await assertProjectExists(actor, query.projectId);
-
         const { projectId, kind, search, page, limit } = query;
         const pattern = search ? `%${search.trim()}%` : undefined;
 
         const where = and(
-            eq(service.projectId, projectId),
+            eq(project.organizationId, actor.organizationId),
+            projectId ? eq(service.projectId, projectId) : undefined,
             kind ? eq(service.kind, kind) : undefined,
             pattern
                 ? or(ilike(service.name, pattern), ilike(service.description, pattern), ilike(service.releaseName, pattern))
@@ -85,8 +84,9 @@ export abstract class Service {
 
         const [rows, isManager, count] = await Promise.all([
             db
-                .select()
+                .select(getTableColumns(service))
                 .from(service)
+                .innerJoin(project, eq(service.projectId, project.id))
                 .where(where)
                 .orderBy(desc(service.createdAt))
                 .limit(limit)
@@ -95,6 +95,7 @@ export abstract class Service {
             db
                 .select({ value: sql<number>`count(*)::int` })
                 .from(service)
+                .innerJoin(project, eq(service.projectId, project.id))
                 .where(where),
         ]);
 
