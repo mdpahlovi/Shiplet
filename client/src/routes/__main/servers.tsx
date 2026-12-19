@@ -33,34 +33,40 @@ export const Route = createFileRoute('/__main/servers')({
     component: ServersPage,
 })
 
-const emptyToUndefined = (value: string) => value.trim() || undefined
+const hostSchema = z
+    .string()
+    .trim()
+    .min(1, 'Host or IP address is required')
+    .pipe(z.union([z.hostname(), z.ipv4(), z.ipv6()], { error: 'Invalid hostname, IPv4, or IPv6 address' }))
 
 const portSchema = z
     .string()
     .trim()
-    .refine((value) => {
-        if (!value) return true
-        const num = Number(value)
-        return Number.isInteger(num) && num >= 1 && num <= 65535
-    }, 'Port must be between 1 and 65535')
+    .min(1, 'Port is required')
+    .transform((v) => Number(v))
+    .pipe(z.number().int('Must be a whole number').min(1, 'Min port is 1').max(65535, 'Max port is 65535'))
 
 function buildServerFormSchema(editing: Server | null) {
     return z
         .object({
             name: z.string().trim().min(1, 'Server name is required').max(100),
-            host: z.string().trim().min(1, 'Host or IP address is required').max(255),
+            host: hostSchema,
             port: portSchema,
             username: z.string().trim().min(1, 'SSH username is required').max(100),
             authType: z.enum(['ssh_key', 'password']),
-            sshKeyId: z.string(),
+            sshKeyId: z.string().trim(),
             password: z.string(),
-            description: z.string().trim().max(500),
+            description: z
+                .string()
+                .trim()
+                .max(500)
+                .transform((v) => v || null),
             shared: z.boolean(),
         })
         .superRefine((values, ctx) => {
-            if (values.authType === 'ssh_key' && !values.sshKeyId.trim()) {
+            if (values.authType === 'ssh_key' && !values.sshKeyId) {
                 ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
+                    code: 'custom',
                     path: ['sshKeyId'],
                     message: 'Select an SSH key',
                 })
@@ -68,7 +74,7 @@ function buildServerFormSchema(editing: Server | null) {
             const needsPassword = values.authType === 'password' && (!editing || !editing.hasPassword)
             if (needsPassword && !values.password) {
                 ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
+                    code: 'custom',
                     path: ['password'],
                     message: 'Password is required',
                 })
@@ -99,16 +105,15 @@ function ServerFormDialog({
 
     const saveMutation = useMutation({
         mutationFn: async (values: z.output<typeof schema>) => {
-            const port = values.port.trim() ? Number(values.port.trim()) : 22
             const payload = {
-                name: values.name.trim(),
-                host: values.host.trim(),
-                port,
-                username: values.username.trim() || 'root',
+                name: values.name,
+                host: values.host,
+                port: values.port,
+                username: values.username,
                 authType: values.authType,
-                sshKeyId: values.authType === 'ssh_key' ? values.sshKeyId.trim() : null,
+                sshKeyId: values.authType === 'ssh_key' ? values.sshKeyId : null,
                 password: values.authType === 'password' ? values.password || undefined : undefined,
-                description: emptyToUndefined(values.description) ?? null,
+                description: values.description,
                 shared: values.shared,
             }
 
@@ -141,13 +146,17 @@ function ServerFormDialog({
     const testMutation = useMutation({
         mutationFn: async () => {
             const values = form.state.values
-            const host = values.host.trim()
-            if (!host) throw { status: 400, message: 'Enter a host or IP address first' }
-
-            const port = values.port.trim() ? Number(values.port.trim()) : 22
-            if (!Number.isInteger(port) || port < 1 || port > 65535) {
-                throw { status: 400, message: 'Port must be between 1 and 65535' }
+            const parsedHost = hostSchema.safeParse(values.host)
+            if (!parsedHost.success) {
+                throw { status: 400, message: parsedHost.error.issues[0]?.message ?? 'Invalid hostname, IPv4, or IPv6 address' }
             }
+            const host = parsedHost.data
+
+            const parsedPort = portSchema.safeParse(values.port)
+            if (!parsedPort.success) {
+                throw { status: 400, message: parsedPort.error.issues[0]?.message ?? 'Invalid port' }
+            }
+            const port = parsedPort.data
 
             if (values.authType === 'ssh_key' && !values.sshKeyId.trim()) {
                 throw { status: 400, message: 'Select an SSH key first' }
@@ -571,7 +580,7 @@ function ServersPage() {
     }
 
     return (
-        <div className="flex flex-col gap-4">
+        <>
             <PageHeader
                 title="Servers"
                 subtitle="Connect remote servers to monitor resources and manage workloads."
@@ -715,6 +724,6 @@ function ServersPage() {
                     </div>
                 </DialogContent>
             </Dialog>
-        </div>
+        </>
     )
 }

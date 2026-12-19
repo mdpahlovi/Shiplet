@@ -7,7 +7,6 @@ import { app } from "../src/app";
 import { db } from "../src/database";
 import { server } from "../src/database/schema";
 import { computeServerMetrics, METRICS_FRAME_BEGIN, METRICS_FRAME_END, parseMetricsFrame } from "../src/modules/server/metrics";
-import { normalizeHost } from "../src/modules/server/ssh";
 import { createTestUser, request, type TestUser } from "./helpers";
 
 function createTestSshServer(options: { acceptedPublicKeys: Set<string>; password: string; username: string }) {
@@ -104,20 +103,6 @@ function createTestSshServer(options: { acceptedPublicKeys: Set<string>; passwor
 }
 
 describe("server SSH helpers", () => {
-    it("normalizes valid server hosts", () => {
-        expect(normalizeHost(" 192.168.1.10 ")).toBe("192.168.1.10");
-        expect(normalizeHost("ssh://vps.example.com")).toBe("vps.example.com");
-        expect(normalizeHost("[::1]")).toBe("::1");
-        expect(normalizeHost("2001:db8::1")).toBe("2001:db8::1");
-    });
-
-    it("rejects invalid hosts", () => {
-        expect(() => normalizeHost("   ")).toThrow();
-        expect(() => normalizeHost("root@10.0.0.1")).toThrow();
-        expect(() => normalizeHost("10.0.0.1/path")).toThrow();
-        expect(() => normalizeHost("bad host")).toThrow();
-    });
-
     it("parses metrics frames and computes CPU, RAM, storage, and network deltas", () => {
         const raw1 = [
             "100.00 300.00",

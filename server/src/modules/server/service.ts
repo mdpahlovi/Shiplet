@@ -7,7 +7,7 @@ import { BadRequest, NotFound } from "../../lib/errors";
 import { SshKey } from "../ssh-key/service";
 import { openServerMetricsStream } from "./metrics";
 import type { ServerModel } from "./model";
-import { execSshCommand, normalizeHost, testSshConnection, type SshConnectionConfig } from "./ssh";
+import { execSshCommand, testSshConnection, type SshConnectionConfig } from "./ssh";
 
 type ServerRow = typeof server.$inferSelect;
 
@@ -134,7 +134,7 @@ export abstract class Server {
     }
 
     static async create(actor: Actor, body: ServerModel["createBody"]) {
-        const host = normalizeHost(body.host);
+        const host = body.host;
         const port = body.port ?? 22;
         const username = body.username?.trim() || "root";
         const authType = body.authType ?? "ssh_key";
@@ -210,7 +210,7 @@ export abstract class Server {
             .set({
                 ...(body.name !== undefined && { name: body.name.trim() }),
                 ...(body.description !== undefined && { description: emptyToNull(body.description) }),
-                ...(body.host !== undefined && { host: normalizeHost(body.host) }),
+                ...(body.host !== undefined && { host: body.host }),
                 ...(body.port !== undefined && { port: body.port }),
                 ...(body.username !== undefined && { username: body.username.trim() }),
                 authType: nextAuthType,
@@ -238,7 +238,7 @@ export abstract class Server {
     }
 
     static async test(actor: Actor, body: ServerModel["testBody"]) {
-        const host = normalizeHost(body.host);
+        const host = body.host;
         const port = body.port ?? 22;
         const username = body.username?.trim() || "root";
         const authType = body.authType ?? "ssh_key";

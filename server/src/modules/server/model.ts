@@ -19,8 +19,17 @@ const server = t.Object({
     updatedAt: t.Date(),
 });
 
+const host = t.Union(
+    [
+        t.String({ format: "hostname", minLength: 1, maxLength: 255 }),
+        t.String({ format: "ipv4" }),
+        t.String({ format: "ipv6" }),
+    ],
+    { error: "Invalid hostname, IPv4, or IPv6 address" },
+);
+
 const connectionFields = {
-    host: t.String({ minLength: 1, maxLength: 255 }),
+    host,
     port: t.Optional(t.Integer({ minimum: 1, maximum: 65535 })),
     username: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
     authType: t.Optional(serverAuthType),
