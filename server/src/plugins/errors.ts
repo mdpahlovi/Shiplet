@@ -18,10 +18,14 @@ export const errors = new Elysia({ name: "errors" }).onError({ as: "global" }, (
         };
     } else if (code === "VALIDATION") {
         status = 422;
+        const details = error.all.map((e) => ({
+            path: e.path,
+            message: typeof e.schema?.error === "string" && e.schema.error ? e.schema.error : (e.summary ?? e.message),
+        }));
         response = {
             code: "VALIDATION_ERROR",
-            message: "Invalid request",
-            details: error.all.map((e) => ({ field: e.path, message: e.message })),
+            message: details[0]?.message || "Invalid request",
+            details,
         };
     } else if (code === "NOT_FOUND") {
         status = 404;

@@ -21,6 +21,7 @@ import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, ServiceDomain } from '@/lib/api'
 import { applicationsApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
+import { DIRECTORY_PATH_PATTERN, DOMAIN_PATTERN } from '@/lib/patterns'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe, Lock, LockOpen } from 'lucide-react'
@@ -31,14 +32,17 @@ import { z } from 'zod'
 const domainSchema = z.object({
     host: z
         .string()
+        .trim()
+        .toLowerCase()
         .min(1, 'Domain is required')
-        .max(253, 'Domain is too long')
-        .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, 'Enter a valid lowercase domain, e.g. app.example.com'),
+        .max(253, 'Max 253 characters')
+        .regex(DOMAIN_PATTERN, 'Invalid domain, e.g. app.example.com'),
     path: z
         .string()
+        .trim()
         .min(1, 'Path is required')
-        .max(500, 'Path is too long')
-        .regex(/^\/\S*$/, "Path must start with '/' and cannot contain spaces"),
+        .max(255, 'Max 255 characters')
+        .regex(DIRECTORY_PATH_PATTERN, "Invalid path. Must start with '/'"),
     port: z
         .string()
         .trim()

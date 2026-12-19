@@ -1,4 +1,5 @@
 import { t, type UnwrapSchema } from "elysia";
+import { DIRECTORY_PATH_PATTERN, DOMAIN_PATTERN, FILE_PATH_PATTERN } from "../../lib/patterns";
 import { ServiceModel } from "../service/model";
 
 const buildTool = t.Union([t.Literal("dockerfile"), t.Literal("railpack")]);
@@ -59,15 +60,15 @@ const domainBody = t.Object({
     host: t.String({
         minLength: 1,
         maxLength: 253,
-        pattern: "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$",
-        error: "Enter a valid lowercase domain, e.g. app.example.com",
+        pattern: DOMAIN_PATTERN.source,
+        error: "Invalid domain, e.g. app.example.com",
     }),
     path: t.String({
         minLength: 1,
-        maxLength: 500,
-        pattern: "^/\\S*$",
+        maxLength: 255,
+        pattern: DIRECTORY_PATH_PATTERN.source,
         default: "/",
-        error: "Path must start with '/' and cannot contain spaces",
+        error: "Invalid path. Must start with '/'",
     }),
     port: t.Integer({ minimum: 1, maximum: 65535 }),
     https: t.Boolean({ default: true }),
@@ -90,19 +91,45 @@ export const ApplicationModel = {
         description: t.Optional(ServiceModel.description),
         gitProviderId: t.String({ minLength: 1 }),
         repository: t.String({ minLength: 1, maxLength: 300 }),
-        branch: t.String({ minLength: 1, maxLength: 200, default: "main" }),
-        buildPath: t.String({ minLength: 1, maxLength: 300, default: "/" }),
+        branch: t.String({ minLength: 1, maxLength: 255, default: "main" }),
+        buildPath: t.String({
+            minLength: 1,
+            maxLength: 255,
+            pattern: DIRECTORY_PATH_PATTERN.source,
+            default: "/",
+            error: "Invalid build path. Must start with '/'",
+        }),
         buildTool: t.Optional(buildTool),
-        dockerfilePath: t.Optional(t.String({ minLength: 1, maxLength: 300 })),
+        dockerfilePath: t.String({
+            minLength: 1,
+            maxLength: 255,
+            pattern: FILE_PATH_PATTERN.source,
+            default: "/Dockerfile",
+            error: "Invalid Dockerfile path. Must start with '/'",
+        }),
         autoDeploy: t.Optional(t.Boolean()),
     }),
     updateBody: t.Object({
         gitProviderId: t.Optional(t.String({ minLength: 1 })),
         repository: t.Optional(t.String({ minLength: 1, maxLength: 300 })),
-        branch: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
-        buildPath: t.Optional(t.String({ minLength: 1, maxLength: 300 })),
+        branch: t.Optional(t.String({ minLength: 1, maxLength: 255 })),
+        buildPath: t.Optional(
+            t.String({
+                minLength: 1,
+                maxLength: 255,
+                pattern: DIRECTORY_PATH_PATTERN.source,
+                error: "Invalid build path. Must start with '/'",
+            }),
+        ),
         buildTool: t.Optional(buildTool),
-        dockerfilePath: t.Optional(t.String({ minLength: 1, maxLength: 300 })),
+        dockerfilePath: t.Optional(
+            t.String({
+                minLength: 1,
+                maxLength: 255,
+                pattern: FILE_PATH_PATTERN.source,
+                error: "Invalid Dockerfile path. Must start with '/'",
+            }),
+        ),
         autoDeploy: t.Optional(t.Boolean()),
     }),
     updateEnvBody: t.Object({

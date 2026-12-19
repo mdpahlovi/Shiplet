@@ -5,6 +5,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, GitProvider } from '@/lib/api'
 import { applicationsApi, gitProvidersApi } from '@/lib/api'
+import { DIRECTORY_PATH_PATTERN, FILE_PATH_PATTERN } from '@/lib/patterns'
 import { cn } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -38,13 +39,15 @@ const createApplicationSchema = z.object({
         .string()
         .trim()
         .min(1, 'Build path is required')
-        .refine((v) => !v.split('/').includes('..'), "Build path cannot contain '..'"),
+        .max(255, 'Max 255 characters')
+        .regex(DIRECTORY_PATH_PATTERN, "Invalid build path. Must start with '/'"),
     buildTool: z.enum(['railpack', 'dockerfile']),
     dockerfilePath: z
         .string()
         .trim()
         .min(1, 'Dockerfile path is required')
-        .refine((v) => !v.split('/').includes('..'), "Dockerfile path cannot contain '..'"),
+        .max(255, 'Max 255 characters')
+        .regex(FILE_PATH_PATTERN, "Invalid Dockerfile path. Must start with '/'"),
     description: z.string().max(500).transform(emptyToUndefined),
 })
 
@@ -113,7 +116,7 @@ export function CreateApplicationDialog({
             branch: '',
             buildPath: '/',
             buildTool: 'railpack',
-            dockerfilePath: 'Dockerfile',
+            dockerfilePath: '/Dockerfile',
             description: '',
         },
         validators: { onSubmit: createApplicationSchema },
@@ -331,7 +334,7 @@ export function CreateApplicationDialog({
 
                     {buildTool === 'dockerfile' ? (
                         <form.AppField name="dockerfilePath">
-                            {(field) => <field.FormInput label="Dockerfile Path" placeholder="Dockerfile" />}
+                            {(field) => <field.FormInput label="Dockerfile Path" placeholder="/Dockerfile" />}
                         </form.AppField>
                     ) : null}
 

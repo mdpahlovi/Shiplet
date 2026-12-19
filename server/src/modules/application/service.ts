@@ -12,12 +12,6 @@ import { Deployment } from "./deployment";
 import type { ApplicationModel } from "./model";
 import { Workload } from "./workload";
 
-function assertSafeRelativePath(value: string, label: string) {
-    if (value.split("/").includes("..")) {
-        throw new BadRequest(`${label} cannot contain '..'`);
-    }
-}
-
 export abstract class Application {
     static async find(actor: Actor, id: string) {
         const [row] = await db
@@ -54,11 +48,6 @@ export abstract class Application {
         const releaseName = slugify(name);
         assertValidReleaseName(releaseName);
 
-        const buildPath = body.buildPath.trim() || "/";
-        const dockerfilePath = body.dockerfilePath?.trim() || "Dockerfile";
-        assertSafeRelativePath(buildPath, "Build path");
-        assertSafeRelativePath(dockerfilePath, "Dockerfile path");
-
         await assertReleaseNameAvailable(project.id, releaseName);
 
         const id = nanoid();
@@ -83,9 +72,9 @@ export abstract class Application {
                     gitProviderId: body.gitProviderId,
                     repository: body.repository.trim(),
                     branch: body.branch.trim() || "main",
-                    buildPath,
+                    buildPath: body.buildPath,
                     buildTool: body.buildTool ?? "railpack",
-                    dockerfilePath,
+                    dockerfilePath: body.dockerfilePath,
                     autoDeploy: body.autoDeploy ?? true,
                 })
                 .returning();
@@ -125,8 +114,6 @@ export abstract class Application {
         await assertCanManage(actor, existing.userId);
 
         if (body.gitProviderId !== undefined) await GitProvider.find(actor, body.gitProviderId);
-        if (body.buildPath !== undefined) assertSafeRelativePath(body.buildPath.trim(), "Build path");
-        if (body.dockerfilePath !== undefined) assertSafeRelativePath(body.dockerfilePath.trim(), "Dockerfile path");
 
         const [updated] = await db
             .update(application)
@@ -134,9 +121,9 @@ export abstract class Application {
                 ...(body.gitProviderId !== undefined && { gitProviderId: body.gitProviderId }),
                 ...(body.repository !== undefined && { repository: body.repository.trim() }),
                 ...(body.branch !== undefined && { branch: body.branch.trim() }),
-                ...(body.buildPath !== undefined && { buildPath: body.buildPath.trim() }),
+                ...(body.buildPath !== undefined && { buildPath: body.buildPath }),
                 ...(body.buildTool !== undefined && { buildTool: body.buildTool }),
-                ...(body.dockerfilePath !== undefined && { dockerfilePath: body.dockerfilePath.trim() }),
+                ...(body.dockerfilePath !== undefined && { dockerfilePath: body.dockerfilePath }),
                 ...(body.autoDeploy !== undefined && { autoDeploy: body.autoDeploy }),
             })
             .where(eq(application.serviceId, id))

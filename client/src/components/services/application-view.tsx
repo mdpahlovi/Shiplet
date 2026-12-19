@@ -21,6 +21,7 @@ import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, GitProvider, Service } from '@/lib/api'
 import { applicationsApi, gitProvidersApi, servicesApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
+import { DIRECTORY_PATH_PATTERN, FILE_PATH_PATTERN } from '@/lib/patterns'
 import { cn } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -57,13 +58,15 @@ const updateApplicationSchema = z.object({
         .string()
         .trim()
         .min(1, 'Build path is required')
-        .refine((v) => !v.split('/').includes('..'), "Build path cannot contain '..'"),
+        .max(255, 'Max 255 characters')
+        .regex(DIRECTORY_PATH_PATTERN, "Invalid build path. Must start with '/'"),
     buildTool: z.enum(['railpack', 'dockerfile']),
     dockerfilePath: z
         .string()
         .trim()
         .min(1, 'Dockerfile path is required')
-        .refine((v) => !v.split('/').includes('..'), "Dockerfile path cannot contain '..'"),
+        .max(255, 'Max 255 characters')
+        .regex(FILE_PATH_PATTERN, "Invalid Dockerfile path. Must start with '/'"),
     autoDeploy: z.boolean(),
 })
 
@@ -155,7 +158,7 @@ export function ApplicationView({
             branch: app?.branch ?? 'main',
             buildPath: app?.buildPath ?? '/',
             buildTool: app?.buildTool ?? 'railpack',
-            dockerfilePath: app?.dockerfilePath ?? 'Dockerfile',
+            dockerfilePath: app?.dockerfilePath ?? '/Dockerfile',
             autoDeploy: app?.autoDeploy ?? true,
         },
         validators: { onSubmit: updateApplicationSchema },
@@ -379,7 +382,7 @@ export function ApplicationView({
 
                                     {buildTool === 'dockerfile' ? (
                                         <form.AppField name="dockerfilePath">
-                                            {(field) => <field.FormInput label="Dockerfile Path" placeholder="Dockerfile" />}
+                                            {(field) => <field.FormInput label="Dockerfile Path" placeholder="/Dockerfile" />}
                                         </form.AppField>
                                     ) : null}
                                 </CardContent>

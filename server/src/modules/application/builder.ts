@@ -8,12 +8,6 @@ const BUILDKIT_ADDR = process.env.BUILDKIT_ADDR || "tcp://buildkitd.shiplet.svc.
 const BUILDER_IMAGE = process.env.BUILDER_IMAGE || "ghcr.io/mdpahlovi/shiplet-builder:latest";
 const RAILPACK_FRONTEND = process.env.RAILPACK_FRONTEND || "ghcr.io/railwayapp/railpack-frontend:v0.46.1";
 
-function normalizeRelativePath(raw: string): string {
-    const cleaned = path.normalize(`/${raw.trim()}`).replace(/^\/+/, "");
-    if (cleaned === "." || cleaned === "") return "";
-    return cleaned;
-}
-
 export type StartBuildJobParams = {
     namespace: string;
     release: string;
@@ -56,11 +50,8 @@ export abstract class Builder {
 
         const labels = { "shiplet.dev/release": release };
 
-        const relBuildPath = normalizeRelativePath(buildPath);
-        const contextDir = relBuildPath ? path.join("/workspace", relBuildPath) : "/workspace";
-
-        const relDockerfile = normalizeRelativePath(dockerfilePath || "Dockerfile") || "Dockerfile";
-        const fullDockerfilePath = path.join(contextDir, relDockerfile);
+        const contextDir = path.join("/workspace", buildPath).replace(/\/+$/, "");
+        const fullDockerfilePath = path.join(contextDir, dockerfilePath);
         const dockerfileDir = path.dirname(fullDockerfilePath);
         const dockerfileName = path.basename(fullDockerfilePath);
 

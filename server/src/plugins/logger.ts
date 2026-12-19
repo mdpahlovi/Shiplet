@@ -13,5 +13,5 @@ export const logger = new Elysia({ name: "logger" })
         const start = requestStartTimes.get(request);
         const duration = start !== undefined ? `${(performance.now() - start).toFixed(1)}ms` : "-";
 
-        console.log(`[${status}] ${request.method} ${request.url} (${duration})`, responseValue);
+        console.log(`[${status}] ${request.method} ${request.url} (${duration})`);
     });

@@ -24,7 +24,7 @@ export const application = pgTable(
         branch: text("branch").notNull().default("main"),
         buildPath: text("build_path").notNull().default("/"),
         buildTool: buildTool("build_tool").notNull().default("railpack"),
-        dockerfilePath: text("dockerfile_path").notNull().default("Dockerfile"),
+        dockerfilePath: text("dockerfile_path").notNull().default("/Dockerfile"),
         autoDeploy: boolean("auto_deploy").notNull().default(true),
         createdAt: timestamp("created_at").notNull().defaultNow(),
         updatedAt: timestamp("updated_at")
