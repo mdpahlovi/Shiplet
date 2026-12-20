@@ -169,7 +169,7 @@ export abstract class Instance {
         const { items } = await cluster(() =>
             core.listNamespacedPod({
                 namespace,
-                labelSelector: instanceSelectorOf(release),
+                labelSelector: `${instanceSelectorOf(release)},!batch.kubernetes.io/job-name`,
             }),
         );
 

@@ -597,7 +597,7 @@ function DashboardPage() {
         <>
             <PageHeader
                 title={`Welcome back, ${session?.user.name ?? ''}`}
-                subtitle="Overview of your projects, running workloads, servers, and deployments."
+                subtitle="Overview of your projects, workloads, servers and deployments."
             />
 
             {projects.length === 0 ? (
@@ -1126,9 +1126,9 @@ function DashboardPage() {
 function DashboardSkeleton() {
     return (
         <>
-            <div className="flex flex-col gap-1">
-                <Skeleton className="h-6 w-52" />
-                <Skeleton className="h-4 w-80 max-w-full" />
+            <div className="flex h-12 flex-col justify-center gap-2">
+                <Skeleton className="h-5 w-56" />
+                <Skeleton className="h-3.5 w-96 max-w-full" />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -6,7 +6,7 @@ import { VirtualLogList } from '@/components/services/logs/virtual-log-list'
 import { DeploymentStatusBadge } from '@/components/shared/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
@@ -40,15 +40,12 @@ function BuildLogsViewer({ serviceId, deployment }: { serviceId: string; deploym
     const [copied, setCopied] = useState(false)
     const [reconnectCount, setReconnectCount] = useState(0)
 
-    const prevDeploymentStatusRef = useRef<string | undefined>(deployment.status)
-
-    // Auto-reconnect if the deployment transitions into running while the stream was inactive
+    // Build pod may not be ready yet, so the stream can end empty. Retry until logs arrive.
     useEffect(() => {
-        if (prevDeploymentStatusRef.current !== 'running' && isRunning) {
-            setReconnectCount((c) => c + 1)
-        }
-        prevDeploymentStatusRef.current = deployment.status
-    }, [deployment.status, isRunning])
+        if (!isRunning || rawLogs) return
+        const t = setTimeout(() => setReconnectCount((c) => c + 1), 1500)
+        return () => clearTimeout(t)
+    }, [isRunning, rawLogs, reconnectCount])
 
     function handleLinesChange(nextLines: number) {
         setRawLogs('')
@@ -297,7 +294,7 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
     })
 
     return (
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <Card className="lg:col-span-5">
                 <CardHeader>
                     <CardTitle>Deployments</CardTitle>
@@ -316,43 +313,43 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
                             </EmptyHeader>
                         </Empty>
                     ) : (
-                        <div className="flex flex-col gap-2">
-                            {deployments.map((dep) => {
-                                const selected = dep.id === activeId
-                                return (
-                                    <button
-                                        key={dep.id}
-                                        type="button"
-                                        onClick={() => setSelectedId(dep.id)}
-                                        className={cn(
-                                            'flex flex-col gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors',
-                                            selected
-                                                ? 'border-primary bg-primary/5 ring-primary/30 ring-1'
-                                                : 'border-border bg-card hover:bg-muted/50',
-                                        )}
-                                    >
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div className="flex min-w-0 flex-col">
-                                                <span className="truncate text-sm font-medium">{dep.title}</span>
-                                                <span className="text-muted-foreground text-xs">
-                                                    {formatRelativeTime(dep.createdAt)} · {formatDuration(dep.startedAt, dep.finishedAt)}
-                                                </span>
-                                            </div>
-                                            <DeploymentStatusBadge status={dep.status} />
-                                        </div>
+                        deployments.map((dep) => {
+                            const selected = dep.id === activeId
+                            return (
+                                <button
+                                    key={dep.id}
+                                    type="button"
+                                    onClick={() => setSelectedId(dep.id)}
+                                    className={cn(
+                                        'flex flex-col gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors',
+                                        selected
+                                            ? 'border-primary bg-primary/5 ring-primary/30 ring-1'
+                                            : 'border-border bg-card hover:bg-muted/50',
+                                    )}
+                                >
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-sm font-medium">{dep.title}</span>
+                                        <DeploymentStatusBadge status={dep.status} />
+                                    </div>
 
-                                        <div className="flex flex-wrap items-center gap-1.5">
-                                            <Badge variant="secondary">{dep.commit.slice(0, 7)}</Badge>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5 overflow-hidden">
+                                            <Badge variant="secondary" className="font-mono">
+                                                {dep.commit.slice(0, 7)}
+                                            </Badge>
                                             <Badge variant="outline">
                                                 <GitBranch className="size-3" />
                                                 {dep.branch}
                                             </Badge>
                                             <Badge variant="outline">{dep.trigger}</Badge>
                                         </div>
-                                    </button>
-                                )
-                            })}
-                        </div>
+                                        <span className="text-muted-foreground text-xs whitespace-nowrap">
+                                            {formatRelativeTime(dep.createdAt)} · {formatDuration(dep.startedAt, dep.finishedAt)}
+                                        </span>
+                                    </div>
+                                </button>
+                            )
+                        })
                     )}
                 </CardContent>
             </Card>
@@ -361,19 +358,9 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
                 {detail ? (
                     <>
                         <Card size="sm">
-                            <CardHeader>
-                                <CardTitle>{detail.title}</CardTitle>
-                                <CardDescription>
-                                    Commit <code className="font-mono">{detail.commit.slice(0, 7)}</code> · {detail.branch} ·{' '}
-                                    {formatDuration(detail.startedAt, detail.finishedAt)}
-                                    {detail.jobName ? (
-                                        <>
-                                            {' '}
-                                            · Job <code className="font-mono">{detail.jobName}</code>
-                                        </>
-                                    ) : null}
-                                </CardDescription>
-                                <CardAction>
+                            <div className="flex flex-col gap-2 px-4">
+                                <div className="flex items-center justify-between gap-2">
+                                    <CardTitle>{detail.title}</CardTitle>
                                     <div className="flex items-center gap-2">
                                         <DeploymentStatusBadge status={detail.status} />
                                         {detail.status === 'running' && canManage ? (
@@ -388,8 +375,28 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
                                             </Button>
                                         ) : null}
                                     </div>
-                                </CardAction>
-                            </CardHeader>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 overflow-hidden">
+                                        <Badge variant="secondary" className="font-mono">
+                                            {detail.commit.slice(0, 7)}
+                                        </Badge>
+                                        <Badge variant="outline">
+                                            <GitBranch className="size-3" />
+                                            {detail.branch}
+                                        </Badge>
+                                        <Badge variant="outline">{detail.trigger}</Badge>
+                                        {detail.jobName ? (
+                                            <Badge variant="outline" className="font-mono">
+                                                {detail.jobName}
+                                            </Badge>
+                                        ) : null}
+                                    </div>
+                                    <span className="text-muted-foreground text-xs whitespace-nowrap">
+                                        {formatRelativeTime(detail.createdAt)} · {formatDuration(detail.startedAt, detail.finishedAt)}
+                                    </span>
+                                </div>
+                            </div>
                         </Card>
 
                         <BuildLogsViewer serviceId={serviceId} deployment={detail} />

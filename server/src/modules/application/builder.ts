@@ -57,10 +57,12 @@ export abstract class Builder {
 
         const cloneSteps = [
             "set -eu",
-            'echo "Cloning $CLONE_URL (branch: $BRANCH)..."',
-            'git -c credential.helper=\'!f() { if [ "$1" = get ]; then git credential-store --file=/git-config/.git-credentials get; fi; }; f\' clone --depth 50 --branch "$BRANCH" "$CLONE_URL" /workspace',
+            'echo "Cloning $CLONE_URL (branch: $BRANCH, commit: $COMMIT)..."',
+            "git init -q /workspace",
             "cd /workspace",
-            'git checkout --detach "$COMMIT"',
+            'git remote add origin "$CLONE_URL"',
+            'git -c credential.helper=\'!f() { if [ "$1" = get ]; then git credential-store --file=/git-config/.git-credentials get; fi; }; f\' fetch --depth 1 origin "$COMMIT"',
+            "git checkout --detach FETCH_HEAD",
             'echo "Checked out $(git rev-parse --short HEAD)"',
         ];
 
@@ -177,7 +179,7 @@ export abstract class Builder {
         const { items } = await cluster(() =>
             core.listNamespacedPod({
                 namespace,
-                labelSelector: `job-name=${jobName}`,
+                labelSelector: `batch.kubernetes.io/job-name=${jobName}`,
             }),
         );
         return items[0] ?? null;

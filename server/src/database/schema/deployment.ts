@@ -1,7 +1,9 @@
 import { relations } from "drizzle-orm";
 import { index, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-import { nanoid } from "nanoid";
+import { customAlphabet } from "nanoid";
 import { application } from "./application";
+
+const createDeploymentId = customAlphabet("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
 
 export const deploymentStatus = pgEnum("deployment_status", ["running", "done", "error", "cancelled"]);
 export const deploymentTrigger = pgEnum("deployment_trigger", ["manual", "webhook"]);
@@ -12,7 +14,7 @@ export const deployment = pgTable(
         id: text("id")
             .notNull()
             .primaryKey()
-            .$defaultFn(() => nanoid()),
+            .$defaultFn(() => createDeploymentId()),
         applicationId: text("application_id")
             .notNull()
             .references(() => application.id, { onDelete: "cascade" }),

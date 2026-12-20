@@ -69,7 +69,7 @@ export abstract class Deployment {
             })
             .returning();
 
-        const image = buildImageRef(CLUSTER_REGISTRY, namespace, release, commit.sha);
+        const image = buildImageRef(CLUSTER_REGISTRY, namespace, release, created.id);
 
         try {
             const registrySecretName = await Workload.syncRegistrySecret(namespace, release, CLUSTER_REGISTRY);
@@ -238,7 +238,7 @@ export abstract class Deployment {
                 continue;
             }
 
-            const image = buildImageRef(CLUSTER_REGISTRY, row.project.namespace, row.service.releaseName, row.deployment.commit);
+            const image = buildImageRef(CLUSTER_REGISTRY, row.project.namespace, row.service.releaseName, row.deployment.id);
 
             Deployment.watch({
                 deploymentId: row.deployment.id,
