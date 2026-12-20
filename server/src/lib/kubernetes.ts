@@ -5,6 +5,7 @@ import {
     CoreV1Api,
     createConfiguration,
     CustomObjectsApi,
+    Exec,
     HttpMethod,
     KubeConfig,
     NetworkingV1Api,
@@ -12,8 +13,11 @@ import {
     ResponseContext,
     ServerConfiguration,
     wrapHttpLibrary,
+    type V1Status,
 } from "@kubernetes/client-node";
+import { WebSocketHandler } from "@kubernetes/client-node/dist/web-socket-handler.js";
 import { readFileSync } from "node:fs";
+import type { Readable, Writable } from "node:stream";
 import { BadRequest, Conflict, Forbidden, HttpError, NotFound } from "./errors";
 
 const kubeConfig = new KubeConfig();
@@ -172,4 +176,35 @@ export async function streamPodLogs(options: PodLogStreamOptions): Promise<Reada
     }
 
     return resp.body;
+}
+
+export type ExecInPodOptions = {
+    namespace: string;
+    name: string;
+    container: string;
+    command: string[];
+    stdin: Readable;
+    stdout: Writable;
+    tty: boolean;
+    onStatus: (status: V1Status) => void;
+};
+
+export function execInPod(options: ExecInPodOptions) {
+    const handler = new WebSocketHandler(kubeConfig, undefined, {
+        stdin: options.stdin,
+        stdout: options.stdout,
+        stderr: options.stdout,
+    });
+
+    return new Exec(kubeConfig, handler).exec(
+        options.namespace,
+        options.name,
+        options.container,
+        options.command,
+        options.stdout,
+        null,
+        options.stdin,
+        options.tty,
+        options.onStatus,
+    );
 }

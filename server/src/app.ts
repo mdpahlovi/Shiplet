@@ -17,6 +17,7 @@ import { server } from "./modules/server";
 import { service } from "./modules/service";
 import { shiplet } from "./modules/shiplet";
 import { sshKey } from "./modules/ssh-key";
+import { terminal } from "./modules/terminal";
 import { upload } from "./modules/upload";
 import { errors } from "./plugins/errors";
 import { logger } from "./plugins/logger";
@@ -78,6 +79,7 @@ export const app = new Elysia()
     .use(gitlab)
     .use(project)
     .use(service)
+    .use(terminal)
     .use(application)
     .use(database)
     .use(sshKey)

@@ -1,7 +1,9 @@
 import { PageHeader } from '@/components/layout/page-header'
 import { podStatusBadgeClass, resolveContainerSelection, resolvePodSelection } from '@/components/services/logs/utils'
+import { PodTerminal } from '@/components/terminal/pod-terminal'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldLabel } from '@/components/ui/field'
 import {
     Select,
@@ -17,6 +19,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { servicesApi, shipletApi, type TerminalShell } from '@/lib/api'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
+import { Terminal } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 export const Route = createFileRoute('/__main/terminal')({
@@ -38,6 +41,7 @@ function TerminalPage() {
     const { data: shipletResourceData, isLoading: shipletResourcesLoading } = useQuery({
         queryKey: ['shiplet-resource'],
         queryFn: () => shipletApi.resource(),
+        enabled: !selectedServiceId,
     })
 
     const { data: servicesData, isLoading: servicesLoading } = useQuery({
@@ -52,9 +56,9 @@ function TerminalPage() {
         enabled: Boolean(selectedServiceId),
     })
 
-    const resourcesLoading = shipletResourcesLoading || serviceResourcesLoading
+    const resourcesLoading = selectedServiceId ? serviceResourcesLoading : shipletResourcesLoading
 
-    const pods = [...(shipletResourceData?.data.data.pods ?? []), ...(serviceResourceData?.data.data.pods ?? [])]
+    const pods = selectedServiceId ? (serviceResourceData?.data.data.pods ?? []) : (shipletResourceData?.data.data.pods ?? [])
 
     useEffect(() => {
         setSelectedPodName((prev) => resolvePodSelection(prev, pods))
@@ -227,7 +231,19 @@ function TerminalPage() {
                 </CardContent>
             </Card>
 
-            <div className="flex-1">Terminal</div>
+            {activePodName && activeContainer ? (
+                <PodTerminal serviceId={selectedServiceId} podName={activePodName} container={activeContainer} shell={shell} />
+            ) : (
+                <Empty className="min-h-112 border">
+                    <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                            <Terminal />
+                        </EmptyMedia>
+                        <EmptyTitle>Select a pod to open a terminal</EmptyTitle>
+                        <EmptyDescription>Choose a pod and container above to start an interactive shell session.</EmptyDescription>
+                    </EmptyHeader>
+                </Empty>
+            )}
         </>
     )
 }
