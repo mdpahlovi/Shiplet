@@ -2,17 +2,22 @@ export const MODULES = {
     dashboard: {
         path: '/',
         title: 'Dashboard',
-        description: 'Overview of platform activity, servers and deployments.',
+        description: 'Overview of your projects, workloads, servers and deployments.',
     },
     projects: {
         path: '/projects',
         title: 'Projects',
-        description: 'Group applications and databases.',
+        description: 'Organize your applications and managed databases.',
     },
     servers: {
         path: '/servers',
         title: 'Servers',
         description: 'Manage local and remote nodes and monitor resources.',
+    },
+    terminal: {
+        path: '/terminal',
+        title: 'Terminal',
+        description: 'Open an interactive shell inside Shiplet or service pods.',
     },
     settings: {
         path: '/settings',

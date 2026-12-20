@@ -1,5 +1,5 @@
 import type { V1Container, V1Pod, V1PodCondition } from "@kubernetes/client-node";
-import { BadRequest, NotFound } from "../../lib/errors";
+import { NotFound } from "../../lib/errors";
 import { cluster, core, streamPodLogs } from "../../lib/kubernetes";
 
 const instanceSelectorOf = (release: string) => `app.kubernetes.io/instance=${release}`;
@@ -200,7 +200,7 @@ export abstract class Instance {
         release: string,
         options: {
             podName: string;
-            container?: string;
+            container: string;
             tailLines?: number;
             sinceSeconds?: number;
             signal: AbortSignal;
@@ -214,25 +214,21 @@ export abstract class Instance {
         );
 
         if (pod.metadata?.labels?.["app.kubernetes.io/instance"] !== release) {
-            throw new NotFound("Pod not found");
+            throw new NotFound(`Pod "${options.podName}" not found`);
         }
 
-        const specInitContainers = pod.spec?.initContainers ?? [];
-        const appContainers = pod.spec?.containers.map((c) => c.name) ?? [];
-        const sidecarContainers = specInitContainers.filter(isRestartableInitContainer).map((c) => c.name);
-        const initContainers = specInitContainers.filter((c) => !isRestartableInitContainer(c)).map((c) => c.name);
-        const allContainers = [...appContainers, ...sidecarContainers, ...initContainers];
+        const hasContainer =
+            pod.spec?.containers.some((c) => c.name === options.container) ||
+            pod.spec?.initContainers?.some((c) => c.name === options.container);
 
-        if (options.container && !allContainers.includes(options.container)) {
-            throw new BadRequest(`Container "${options.container}" not found in pod "${options.podName}"`);
+        if (!hasContainer) {
+            throw new NotFound(`Container "${options.container}" not found`);
         }
-
-        const container = options.container ?? appContainers[0] ?? sidecarContainers[0] ?? initContainers[0];
 
         return streamPodLogs({
             namespace,
             name: options.podName,
-            container,
+            container: options.container,
             tailLines: options.tailLines,
             sinceSeconds: options.sinceSeconds,
             signal: options.signal,

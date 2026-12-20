@@ -53,7 +53,7 @@ export const ServiceModel = {
     }),
     logsQuery: t.Object({
         pod: t.String({ minLength: 1 }),
-        container: t.Optional(t.String({ minLength: 1 })),
+        container: t.String({ minLength: 1 }),
         tail: t.Optional(t.Numeric({ minimum: 1, maximum: 10000, default: 100 })),
         sinceSeconds: t.Optional(t.Numeric({ minimum: 1 })),
     }),

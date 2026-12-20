@@ -15,6 +15,7 @@ import { registry } from "./modules/registry";
 import { s3Backup } from "./modules/s3-backup";
 import { server } from "./modules/server";
 import { service } from "./modules/service";
+import { shiplet } from "./modules/shiplet";
 import { sshKey } from "./modules/ssh-key";
 import { upload } from "./modules/upload";
 import { errors } from "./plugins/errors";
@@ -68,6 +69,7 @@ export const app = new Elysia()
     .use(logger)
     .use(client)
     .use(errors)
+    .use(shiplet)
     .use(auth)
     .use(upload)
     .use(registry)

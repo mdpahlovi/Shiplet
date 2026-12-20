@@ -19,6 +19,7 @@ import { Route as _authVerificationRouteImport } from './routes/__auth/verificat
 import { Route as _mainIndexRouteImport } from './routes/__main/index'
 import { Route as _mainServersRouteImport } from './routes/__main/servers'
 import { Route as _mainSettingsRouteImport } from './routes/__main/settings'
+import { Route as _mainTerminalRouteImport } from './routes/__main/terminal'
 import { Route as _mainProjectsIndexRouteImport } from './routes/__main/projects/index'
 import { Route as _mainProjectsProjectIdIndexRouteImport } from './routes/__main/projects/$projectId/index'
 import { Route as _mainProjectsProjectIdServiceIdRouteImport } from './routes/__main/projects/$projectId/$serviceId'
@@ -72,6 +73,11 @@ const _mainSettingsRoute = _mainSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => _mainRouteRoute,
 } as any)
+const _mainTerminalRoute = _mainTerminalRouteImport.update({
+  id: '/terminal',
+  path: '/terminal',
+  getParentRoute: () => _mainRouteRoute,
+} as any)
 const _mainProjectsIndexRoute = _mainProjectsIndexRouteImport.update({
   id: '/projects/',
   path: '/projects/',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/verification': typeof _authVerificationRoute
   '/servers': typeof _mainServersRoute
   '/settings': typeof _mainSettingsRoute
+  '/terminal': typeof _mainTerminalRoute
   '/projects/': typeof _mainProjectsIndexRoute
   '/projects/$projectId/$serviceId': typeof _mainProjectsProjectIdServiceIdRoute
   '/projects/$projectId/': typeof _mainProjectsProjectIdIndexRoute
@@ -113,6 +120,7 @@ export interface FileRoutesByTo {
   '/verification': typeof _authVerificationRoute
   '/servers': typeof _mainServersRoute
   '/settings': typeof _mainSettingsRoute
+  '/terminal': typeof _mainTerminalRoute
   '/': typeof _mainIndexRoute
   '/projects': typeof _mainProjectsIndexRoute
   '/projects/$projectId/$serviceId': typeof _mainProjectsProjectIdServiceIdRoute
@@ -129,6 +137,7 @@ export interface FileRoutesById {
   '/__auth/verification': typeof _authVerificationRoute
   '/__main/servers': typeof _mainServersRoute
   '/__main/settings': typeof _mainSettingsRoute
+  '/__main/terminal': typeof _mainTerminalRoute
   '/__main/': typeof _mainIndexRoute
   '/__main/projects/': typeof _mainProjectsIndexRoute
   '/__main/projects/$projectId/$serviceId': typeof _mainProjectsProjectIdServiceIdRoute
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/verification'
     | '/servers'
     | '/settings'
+    | '/terminal'
     | '/projects/'
     | '/projects/$projectId/$serviceId'
     | '/projects/$projectId/'
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/verification'
     | '/servers'
     | '/settings'
+    | '/terminal'
     | '/'
     | '/projects'
     | '/projects/$projectId/$serviceId'
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/__auth/verification'
     | '/__main/servers'
     | '/__main/settings'
+    | '/__main/terminal'
     | '/__main/'
     | '/__main/projects/'
     | '/__main/projects/$projectId/$serviceId'
@@ -262,6 +274,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainSettingsRouteImport
       parentRoute: typeof _mainRouteRoute
     }
+    '/__main/terminal': {
+      id: '/__main/terminal'
+      path: '/terminal'
+      fullPath: '/terminal'
+      preLoaderRoute: typeof _mainTerminalRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
     '/__main/projects/': {
       id: '/__main/projects/'
       path: '/projects'
@@ -289,6 +308,7 @@ declare module '@tanstack/react-router' {
 interface _mainRouteRouteChildren {
   _mainServersRoute: typeof _mainServersRoute
   _mainSettingsRoute: typeof _mainSettingsRoute
+  _mainTerminalRoute: typeof _mainTerminalRoute
   _mainIndexRoute: typeof _mainIndexRoute
   _mainProjectsIndexRoute: typeof _mainProjectsIndexRoute
   _mainProjectsProjectIdServiceIdRoute: typeof _mainProjectsProjectIdServiceIdRoute
@@ -298,6 +318,7 @@ interface _mainRouteRouteChildren {
 const _mainRouteRouteChildren: _mainRouteRouteChildren = {
   _mainServersRoute: _mainServersRoute,
   _mainSettingsRoute: _mainSettingsRoute,
+  _mainTerminalRoute: _mainTerminalRoute,
   _mainIndexRoute: _mainIndexRoute,
   _mainProjectsIndexRoute: _mainProjectsIndexRoute,
   _mainProjectsProjectIdServiceIdRoute: _mainProjectsProjectIdServiceIdRoute,

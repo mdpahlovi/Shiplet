@@ -21,7 +21,7 @@ interface PodLogsProps {
 }
 
 export function PodLogs({ serviceId, releaseName, podName, container, podStatus }: PodLogsProps) {
-    const hasPod = Boolean(podName)
+    const hasPod = Boolean(podName && container)
 
     const [rawLogs, setRawLogs] = useState('')
     const [lines, setLines] = useState<number>(100)
@@ -58,7 +58,7 @@ export function PodLogs({ serviceId, releaseName, podName, container, podStatus 
     }
 
     useEffect(() => {
-        if (!podName) {
+        if (!podName || !container) {
             setRawLogs('')
             setIsLoading(false)
             return

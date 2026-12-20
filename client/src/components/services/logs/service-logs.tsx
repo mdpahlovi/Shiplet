@@ -79,9 +79,9 @@ export function ServiceLogs({ service }: { service: Service }) {
                         <FieldLabel>Select a pod to view logs</FieldLabel>
                         <Select
                             value={activePodName ?? null}
-                            onValueChange={(val) => {
-                                if (val) {
-                                    setSelectedPodName(val)
+                            onValueChange={(value) => {
+                                if (value) {
+                                    setSelectedPodName(value)
                                     setSelectedContainer(undefined)
                                 }
                             }}
@@ -94,12 +94,12 @@ export function ServiceLogs({ service }: { service: Service }) {
                                         <span>Loading pods...</span>
                                     </div>
                                 ) : (
-                                    <SelectValue placeholder={pods.length === 0 ? 'No running pods found' : 'Select a pod'}>
-                                        {(val) => {
-                                            const pod = pods.find((p) => p.name === val)
-                                            if (!pod) return val ?? (pods.length === 0 ? 'No running pods found' : 'Select a pod')
+                                    <SelectValue placeholder={pods.length === 0 ? 'No pods found' : 'Select pod'}>
+                                        {(value) => {
+                                            const pod = pods.find((p) => p.name === value)
+                                            if (!pod) return value ?? (pods.length === 0 ? 'No pods found' : 'Select pod')
                                             return (
-                                                <span className="flex items-center gap-2 truncate">
+                                                <span className="flex items-center gap-2">
                                                     <span>{pod.name}</span>
                                                     <Badge variant="outline" className={podStatusBadgeClass(pod.status)}>
                                                         {pod.status}
@@ -137,8 +137,8 @@ export function ServiceLogs({ service }: { service: Service }) {
                             <FieldLabel>Container</FieldLabel>
                             <Select
                                 value={activeContainer ?? null}
-                                onValueChange={(val) => {
-                                    if (val) setSelectedContainer(val)
+                                onValueChange={(value) => {
+                                    if (value) setSelectedContainer(value)
                                 }}
                             >
                                 <SelectTrigger size="sm" className="w-full">
