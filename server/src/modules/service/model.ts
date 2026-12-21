@@ -65,7 +65,7 @@ export const ServiceModel = {
     resourceResponse: t.Object({
         success: t.Boolean(),
         message: t.String(),
-        data: t.Object({ pods: t.Array(pods) }),
+        data: t.Object({ status: t.String(), pods: t.Array(pods) }),
     }),
     listResponse: t.Object({
         success: t.Boolean(),

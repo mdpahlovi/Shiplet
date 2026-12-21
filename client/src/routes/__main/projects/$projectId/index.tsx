@@ -2,7 +2,6 @@ import { useAppForm } from '@/components/form/form-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { CreateApplicationDialog } from '@/components/projects/create-application-dialog'
 import { CreateDatabaseDialog } from '@/components/projects/create-database-dialog'
-import { podStatusBadgeClass } from '@/components/services/logs/utils'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -27,7 +26,7 @@ import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, Service } from '@/lib/api'
 import { projectsApi, servicesApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { cn, podStatusBadgeClass, workloadStatusBadgeClass } from '@/lib/utils'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
@@ -128,20 +127,29 @@ function ServiceCard({
         queryKey: ['service-resource', service.id],
         queryFn: () => servicesApi.resource(service.id),
     })
+    const status = resourceData?.data.data.status
     const pods = resourceData?.data.data.pods ?? []
 
     return (
         <Card className="transition-shadow hover:shadow-sm">
             <CardHeader>
-                <CardTitle className="flex items-center justify-between gap-2">
+                <CardTitle className="flex min-w-0 items-center justify-between gap-2">
                     <Link
                         to="/projects/$projectId/$serviceId"
                         params={{ projectId: service.projectId, serviceId: service.id }}
-                        className="hover:text-primary transition-colors"
+                        title={service.name}
+                        className="hover:text-primary min-w-0 flex-1 truncate transition-colors"
                     >
                         {service.name}
                     </Link>
-                    <Badge variant="outline">{service.releaseName}</Badge>
+                    <div className="flex items-center gap-1.5">
+                        <Badge variant="outline">{service.releaseName}</Badge>
+                        {status ? (
+                            <Badge variant="outline" className={workloadStatusBadgeClass(status)}>
+                                {status}
+                            </Badge>
+                        ) : null}
+                    </div>
                 </CardTitle>
                 <CardDescription>{service.description || 'No description provided'}</CardDescription>
             </CardHeader>
@@ -382,7 +390,7 @@ function ProjectDetailPage() {
                 </Card>
             ) : (
                 <>
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                         {services.map((service) => (
                             <ServiceCard key={service.id} service={service} onEdit={setEditing} onDelete={setDeleting} />
                         ))}

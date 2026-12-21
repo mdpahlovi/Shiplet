@@ -57,6 +57,7 @@ export type ServicePod = {
 }
 
 export type ServiceResource = {
+    status: string
     pods: ServicePod[]
 }
 

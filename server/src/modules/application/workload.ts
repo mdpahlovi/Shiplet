@@ -74,6 +74,13 @@ function ingressToDomain(ingress: V1Ingress): Domain | null {
 }
 
 export abstract class Workload {
+    static async find(namespace: string, release: string) {
+        return await ignore(
+            cluster(() => apps.readNamespacedDeployment({ namespace, name: release })),
+            NotFound,
+        );
+    }
+
     static async syncGitSecret(namespace: string, release: string, git: CloneAuth) {
         const name = gitcredSecretNameOf(release);
         const url = new URL(git.cloneUrl);
@@ -210,8 +217,6 @@ export abstract class Workload {
             NotFound,
         );
 
-        const replicas = existingDeployment?.spec?.replicas ?? 1;
-
         const deploymentBody: V1Deployment = {
             apiVersion: "apps/v1",
             kind: "Deployment",
@@ -221,7 +226,7 @@ export abstract class Workload {
                 labels,
             },
             spec: {
-                replicas,
+                replicas: existingDeployment?.spec?.replicas ?? 1,
                 selector: { matchLabels: labels },
                 strategy: {
                     type: "RollingUpdate",
@@ -254,14 +259,6 @@ export abstract class Workload {
         } else {
             await cluster(() => apps.createNamespacedDeployment({ namespace, body: deploymentBody }));
         }
-    }
-
-    private static async getDeploymentOwnerRef(namespace: string, release: string): Promise<V1OwnerReference[] | undefined> {
-        const deployment = await ignore(
-            cluster(() => apps.readNamespacedDeployment({ namespace, name: release })),
-            NotFound,
-        );
-        return deploymentOwnerRef(deployment);
     }
 
     private static async syncStripMiddleware(namespace: string, ingress: V1Ingress, path: string, enabled: boolean) {
@@ -327,9 +324,7 @@ export abstract class Workload {
             }
         }
 
-        const ports = [...portSet].sort((a, b) => a - b);
-
-        if (ports.length === 0) {
+        if (portSet.size === 0) {
             await ignore(
                 cluster(() => core.deleteNamespacedService({ namespace, name: release })),
                 NotFound,
@@ -358,7 +353,7 @@ export abstract class Workload {
             spec: {
                 selector: labels,
                 ...(existingService?.spec?.clusterIP && { clusterIP: existingService.spec.clusterIP }),
-                ports: ports.map((port) => ({
+                ports: Array.from(portSet, (port) => ({
                     name: `http-${port}`,
                     port,
                     targetPort: port,
@@ -457,7 +452,7 @@ export abstract class Workload {
 
         const ingressName = ingressNameOf(release);
         const stripPath = body.path !== "/" && body.stripPath;
-        const ownerReferences = await Workload.getDeploymentOwnerRef(namespace, release);
+        const ownerReferences = deploymentOwnerRef(await Workload.find(namespace, release));
 
         const ingressBody = Workload.buildIngressBody(namespace, release, ingressName, { ...body, stripPath }, ownerReferences);
         const created = await cluster(() => networking.createNamespacedIngress({ namespace, body: ingressBody }));
@@ -486,7 +481,7 @@ export abstract class Workload {
         }
 
         const stripPath = body.path !== "/" && body.stripPath;
-        const ownerReferences = await Workload.getDeploymentOwnerRef(namespace, release);
+        const ownerReferences = deploymentOwnerRef(await Workload.find(namespace, release));
 
         const ingressBody = Workload.buildIngressBody(
             namespace,
@@ -521,7 +516,7 @@ export abstract class Workload {
             NotFound,
         );
 
-        const ownerReferences = await Workload.getDeploymentOwnerRef(namespace, release);
+        const ownerReferences = deploymentOwnerRef(await Workload.find(namespace, release));
         await Workload.syncService(namespace, release, ownerReferences);
     }
 

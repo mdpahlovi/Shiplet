@@ -1,5 +1,4 @@
 import { PageHeader } from '@/components/layout/page-header'
-import { podStatusBadgeClass, resolveContainerSelection, resolvePodSelection } from '@/components/services/logs/utils'
 import { PodTerminal } from '@/components/terminal/pod-terminal'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -17,6 +16,7 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { servicesApi, shipletApi, type TerminalShell } from '@/lib/api'
+import { podStatusBadgeClass, resolveContainerSelection, resolvePodSelection } from '@/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { Terminal } from 'lucide-react'

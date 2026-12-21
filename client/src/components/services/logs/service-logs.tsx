@@ -15,12 +15,11 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import type { Service } from '@/lib/api'
 import { servicesApi } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { cn, podStatusBadgeClass, resolveContainerSelection, resolvePodSelection } from '@/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PodLogs } from './pod-logs'
-import { podStatusBadgeClass, resolveContainerSelection, resolvePodSelection } from './utils'
 
 export function ServiceLogs({ service }: { service: Service }) {
     const [selectedPodName, setSelectedPodName] = useState<string | undefined>()

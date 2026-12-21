@@ -137,6 +137,13 @@ function serviceNamesOf(engine: DatabaseEngine, release: string, replicated: boo
 }
 
 export abstract class Chart {
+    static async find(namespace: string, release: string) {
+        return await ignore(
+            cluster(() => custom.getNamespacedCustomObject({ ...HELM_CHART, namespace, name: release })),
+            NotFound,
+        );
+    }
+
     static async endpoints(namespace: string, release: string, engine: DatabaseEngine) {
         const helmChart = await cluster(() => custom.getNamespacedCustomObject({ ...HELM_CHART, namespace, name: release }));
 

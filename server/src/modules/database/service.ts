@@ -7,13 +7,7 @@ import { decrypt, decryptNullable, encrypt } from "../../lib/crypto";
 import { BadRequest, NotFound } from "../../lib/errors";
 import type { S3ConnectionConfig } from "../s3-backup/s3";
 import { S3Backup } from "../s3-backup/service";
-import {
-    assertProjectExists,
-    assertReleaseNameAvailable,
-    assertValidReleaseName,
-    slugify,
-    toPublicService,
-} from "../service/service";
+import { assertProjectExists, assertReleaseNameAvailable, assertValidReleaseName, slugify, toPublicService } from "../service/service";
 import { assertValidCron, Backup, isSupported as isBackupSupported, toS3Config } from "./backup";
 import { Chart } from "./chart";
 import type { DatabaseModel } from "./model";

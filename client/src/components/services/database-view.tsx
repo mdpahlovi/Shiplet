@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -23,14 +22,13 @@ import { toast } from '@/components/ui/toast'
 import type { DatabaseBackupSnapshot, DatabaseConfig, ErrorResponse, S3Backup, Service } from '@/lib/api'
 import { databasesApi, s3BackupsApi, servicesApi } from '@/lib/api'
 import { formatBytes, formatRelativeTime } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { cn, podStatusBadgeClass } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, Server } from 'lucide-react'
 import { useState } from 'react'
 import { ArchiveAdd, Copy, Eye, EyeOff2, ShieldCheck, Trash } from 'reicon-react'
 import { z } from 'zod'
 import { ServiceLogs } from './logs/service-logs'
-import { podStatusBadgeClass } from './logs/utils'
 
 const backupScheduleSchema = z
     .object({
@@ -626,46 +624,22 @@ export function DatabaseView({
                 ) : null}
 
                 <TabsContent value="advanced">
-                    <div className="flex flex-col gap-4">
+                    {service.canManage ? (
                         <Card>
                             <CardHeader>
-                                <CardTitle>Resource Limits</CardTitle>
-                                <CardDescription>Constrain CPU cores and memory allocated to this database container.</CardDescription>
+                                <CardTitle className="text-destructive">Danger Zone</CardTitle>
+                                <CardDescription>
+                                    Deleting this database permanently destroys its persistent volume and data.
+                                </CardDescription>
+                                <CardAction>
+                                    <Button variant="destructive" size="sm" className="my-1" onClick={() => setDeleteOpen(true)}>
+                                        <Trash data-icon="inline-start" />
+                                        Delete Database
+                                    </Button>
+                                </CardAction>
                             </CardHeader>
-                            <CardContent>
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <Field>
-                                        <FieldLabel htmlFor="db-cpu">CPU Limit (cores)</FieldLabel>
-                                        <Input id="db-cpu" type="number" step="0.5" placeholder="Unlimited" />
-                                    </Field>
-                                    <Field>
-                                        <FieldLabel htmlFor="db-mem">Memory Limit (MB)</FieldLabel>
-                                        <Input id="db-mem" type="number" placeholder="Unlimited" />
-                                    </Field>
-                                </div>
-                            </CardContent>
-                            <CardFooter className="border-border justify-end border-t">
-                                <Button>Save Limits</Button>
-                            </CardFooter>
                         </Card>
-
-                        {service.canManage ? (
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="text-destructive">Danger Zone</CardTitle>
-                                    <CardDescription>
-                                        Deleting this database permanently destroys its persistent volume and data.
-                                    </CardDescription>
-                                    <CardAction>
-                                        <Button variant="destructive" size="sm" className="my-1" onClick={() => setDeleteOpen(true)}>
-                                            <Trash data-icon="inline-start" />
-                                            Delete Database
-                                        </Button>
-                                    </CardAction>
-                                </CardHeader>
-                            </Card>
-                        ) : null}
-                    </div>
+                    ) : null}
                 </TabsContent>
             </Tabs>
 

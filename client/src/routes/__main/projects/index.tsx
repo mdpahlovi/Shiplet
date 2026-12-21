@@ -22,6 +22,7 @@ import { toast } from '@/components/ui/toast'
 import type { AvailableNamespace, ErrorResponse, Project } from '@/lib/api'
 import { projectsApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
+import { namespaceStatusBadgeClass } from '@/lib/utils'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
@@ -396,19 +397,25 @@ function ProjectsPage() {
                 </Card>
             ) : (
                 <>
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                         {projects.map((project) => (
                             <Card key={project.id} className="transition-shadow hover:shadow-sm">
                                 <CardHeader>
-                                    <CardTitle className="flex items-center justify-between gap-2">
+                                    <CardTitle className="flex min-w-0 items-center justify-between gap-2">
                                         <Link
                                             to="/projects/$projectId"
                                             params={{ projectId: project.id }}
-                                            className="hover:text-primary transition-colors"
+                                            title={project.name}
+                                            className="hover:text-primary min-w-0 flex-1 truncate transition-colors"
                                         >
                                             {project.name}
                                         </Link>
-                                        <Badge variant="outline">{project.namespace}</Badge>
+                                        <div className="flex items-center gap-1.5">
+                                            <Badge variant="outline">{project.namespace}</Badge>
+                                            <Badge variant="outline" className={namespaceStatusBadgeClass(project.status)}>
+                                                {project.status}
+                                            </Badge>
+                                        </div>
                                     </CardTitle>
                                     <CardDescription>{project.description || 'No description provided'}</CardDescription>
                                 </CardHeader>

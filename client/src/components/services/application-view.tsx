@@ -22,7 +22,7 @@ import type { ErrorResponse, GitProvider, Service } from '@/lib/api'
 import { applicationsApi, gitProvidersApi, servicesApi } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 import { DIRECTORY_PATH_PATTERN, FILE_PATH_PATTERN } from '@/lib/patterns'
-import { cn } from '@/lib/utils'
+import { cn, podStatusBadgeClass } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, Server } from 'lucide-react'
@@ -33,7 +33,6 @@ import { DeploymentsPanel } from './deployments-panel'
 import { DomainsPanel } from './domains-panel'
 import { EnvPanel } from './env-panel'
 import { ServiceLogs } from './logs/service-logs'
-import { podStatusBadgeClass } from './logs/utils'
 
 const BUILD_TOOL_OPTIONS = [
     {
