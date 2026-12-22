@@ -1,6 +1,0 @@
-# run setup-tunnel.ps1 first
-
-ingress:
-    - hostname: shiplet.mdpahlovi.com # client + API (reverse proxy)
-      service: http://localhost:3000
-    - service: http_status:404

@@ -86,6 +86,9 @@ export const batch = config ? new BatchV1Api(config) : kubeConfig.makeApiClient(
 export const custom = config ? new CustomObjectsApi(config) : kubeConfig.makeApiClient(CustomObjectsApi);
 export const networking = config ? new NetworkingV1Api(config) : kubeConfig.makeApiClient(NetworkingV1Api);
 
+export const namespace = process.env.NAMESPACE!;
+export const release = process.env.RELEASE_NAME!;
+
 function parseMessage(body: unknown): string | undefined {
     try {
         const parsed = typeof body === "string" ? JSON.parse(body) : body;

@@ -1,0 +1,94 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "shiplet.buildkit.fullname" . }}-cache
+  labels:
+    {{- include "shiplet.buildkit.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.buildkit.persistence.size }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "shiplet.buildkit.fullname" . }}
+  labels:
+    {{- include "shiplet.buildkit.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "shiplet.buildkit.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "shiplet.buildkit.labels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: buildkitd
+          image: moby/buildkit:rootless
+          args:
+            - --addr
+            - unix:///run/user/1000/buildkit/buildkitd.sock
+            - --addr
+            - tcp://0.0.0.0:1234
+            - --oci-worker-no-process-sandbox
+          ports:
+            - name: buildkit
+              containerPort: 1234
+              protocol: TCP
+          readinessProbe:
+            exec:
+              command:
+                - buildctl
+                - debug
+                - workers
+            initialDelaySeconds: 5
+            periodSeconds: 30
+          livenessProbe:
+            exec:
+              command:
+                - buildctl
+                - debug
+                - workers
+            initialDelaySeconds: 5
+            periodSeconds: 30
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: Unconfined
+            appArmorProfile:
+              type: Unconfined
+          volumeMounts:
+            - name: cache
+              mountPath: /home/user/.local/share/buildkit
+        - name: socat
+          image: alpine/socat:latest
+          args:
+            - TCP-LISTEN:5000,bind=127.0.0.1,fork,reuseaddr
+            - TCP:{{ include "shiplet.registry.host" . }}:5000
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: {{ include "shiplet.buildkit.fullname" . }}-cache
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "shiplet.buildkit.fullname" . }}
+  labels:
+    {{- include "shiplet.buildkit.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "shiplet.buildkit.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: buildkit
+      port: 1234
+      targetPort: buildkit
+      protocol: TCP

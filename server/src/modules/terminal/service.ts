@@ -1,6 +1,6 @@
 import { isOrganizationManager, type Actor } from "../../lib/access";
 import { Forbidden, NotFound } from "../../lib/errors";
-import { cluster, core } from "../../lib/kubernetes";
+import { cluster, core, namespace as shipletNamespace, release as shipletRelease } from "../../lib/kubernetes";
 import { Service } from "../service/service";
 import type { TerminalModel } from "./model";
 import { openExecSession, type TerminalSink } from "./session";
@@ -18,8 +18,8 @@ export abstract class Terminal {
             if (!(await isOrganizationManager(actor))) {
                 throw new Forbidden("Only organization owners and admins can open shiplet terminal");
             }
-            namespace = "shiplet";
-            release = "shiplet";
+            namespace = shipletNamespace;
+            release = shipletRelease;
         }
 
         const pod = await cluster(() =>

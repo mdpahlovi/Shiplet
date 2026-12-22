@@ -1,0 +1,27 @@
+# Node-level proxy: host containerd/kubelet can't resolve *.svc.cluster.local,
+# so proxy the in-cluster registry to 127.0.0.1:5000 on each node.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "shiplet.registryProxy.fullname" . }}
+  labels:
+    {{- include "shiplet.registryProxy.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "shiplet.registryProxy.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "shiplet.registryProxy.labels" . | nindent 8 }}
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: socat
+          image: alpine/socat:latest
+          args:
+            - TCP-LISTEN:5000,bind=127.0.0.1,fork,reuseaddr
+            - TCP:{{ include "shiplet.registry.host" . }}:5000

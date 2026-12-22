@@ -1,0 +1,16 @@
+Shiplet has been deployed to namespace "{{ .Release.Namespace }}".
+
+1. Access Shiplet:
+{{- if .Values.ingress.enabled }}
+  https://{{ .Values.ingress.host }}
+{{- else }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "shiplet.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+  Then visit http://127.0.0.1:{{ .Values.service.port }}
+{{- end }}
+
+2. Components:
+  - Shiplet app:    {{ include "shiplet.fullname" . }} (port {{ .Values.service.port }})
+  - PostgreSQL:     {{ if .Values.postgresql.enabled }}bundled ({{ include "shiplet.postgresql.fullname" . }}){{ else }}external{{ end }}
+  - BuildKit:       {{ include "shiplet.buildkit.fullname" . }}
+  - Registry:       {{ include "shiplet.registry.fullname" . }} (+ {{ include "shiplet.registryProxy.fullname" . }})
+  - ClusterIssuer:  letsencrypt-prod ({{ .Values.clusterIssuer.email }})

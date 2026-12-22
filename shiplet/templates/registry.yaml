@@ -1,0 +1,119 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "shiplet.registry.fullname" . }}-data
+  labels:
+    {{- include "shiplet.registry.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.registry.persistence.size }}
+---
+{{- $secretName := include "shiplet.registry.secretName" . }}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $secretName }}
+{{- $existingUser := "" }}
+{{- $existingPass := "" }}
+{{- $existingHtpasswd := "" }}
+{{- if and $existing $existing.data }}
+  {{- with (index $existing.data "REGISTRY_USER") }}
+    {{- $existingUser = . | b64dec }}
+  {{- end }}
+  {{- with (index $existing.data "REGISTRY_PASS") }}
+    {{- $existingPass = . | b64dec }}
+  {{- end }}
+  {{- with (index $existing.data "htpasswd") }}
+    {{- $existingHtpasswd = . | b64dec }}
+  {{- end }}
+{{- end }}
+{{- $username := required "registry.auth.username is required" .Values.registry.auth.username }}
+{{- $password := .Values.registry.auth.password }}
+{{- if not $password }}
+  {{- if $existingPass }}
+    {{- $password = $existingPass }}
+  {{- else }}
+    {{- $password = randAlphaNum 24 }}
+  {{- end }}
+{{- end }}
+{{- $htpasswd := "" }}
+{{- if and $existingHtpasswd (eq $username $existingUser) (eq $password $existingPass) }}
+  {{- $htpasswd = $existingHtpasswd }}
+{{- else }}
+  {{- $htpasswd = htpasswd $username $password }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $secretName }}
+  labels:
+    {{- include "shiplet.registry.labels" . | nindent 4 }}
+type: Opaque
+data:
+  REGISTRY_USER: {{ $username | b64enc | quote }}
+  REGISTRY_PASS: {{ $password | b64enc | quote }}
+  htpasswd: {{ $htpasswd | b64enc | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "shiplet.registry.fullname" . }}
+  labels:
+    {{- include "shiplet.registry.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "shiplet.registry.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "shiplet.registry.labels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: registry
+          image: registry:latest
+          ports:
+            - name: registry
+              containerPort: 5000
+              protocol: TCP
+          env:
+            - name: REGISTRY_AUTH
+              value: htpasswd
+            - name: REGISTRY_AUTH_HTPASSWD_REALM
+              value: "Shiplet Registry"
+            - name: REGISTRY_AUTH_HTPASSWD_PATH
+              value: /auth/htpasswd
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/registry
+            - name: auth
+              mountPath: /auth
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "shiplet.registry.fullname" . }}-data
+        - name: auth
+          secret:
+            secretName: {{ $secretName }}
+            items:
+              - key: htpasswd
+                path: htpasswd
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "shiplet.registry.fullname" . }}
+  labels:
+    {{- include "shiplet.registry.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "shiplet.registry.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: registry
+      port: 5000
+      targetPort: registry
+      protocol: TCP

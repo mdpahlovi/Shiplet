@@ -1,0 +1,76 @@
+# Default values for shiplet.
+
+nameOverride: ""
+fullnameOverride: ""
+
+# ------------------------------------------------------------------------------
+# Shiplet Application
+# ------------------------------------------------------------------------------
+persistence:
+  size: "2Gi"
+
+# Application secrets mounted via envFrom (BETTER_AUTH_SECRET, ENCRYPTION_KEY, EMAIL_*).
+secret:
+  # Reference an existing Secret instead of creating one.
+  existingSecret: ""
+  # Leave empty to auto-generate a 32-character secret (preserved across Helm upgrades).
+  betterAuthSecret: ""
+  encryptionKey: ""
+  # Optional SMTP/Gmail settings for account verification and password reset emails.
+  emailFrom: ""
+  emailUser: ""
+  emailPass: ""
+
+service:
+  type: "ClusterIP"
+  port: 3000
+
+ingress:
+  enabled: false
+  host: ""
+
+# ------------------------------------------------------------------------------
+# Cert-Manager ClusterIssuer
+# ------------------------------------------------------------------------------
+clusterIssuer:
+  # Required contact email for Let's Encrypt ACME registration.
+  email: ""
+
+# ------------------------------------------------------------------------------
+# Bundled PostgreSQL
+# ------------------------------------------------------------------------------
+postgresql:
+  enabled: true
+  auth:
+    # Use an existing Secret containing POSTGRES_USER, POSTGRES_PASSWORD, and POSTGRES_DB.
+    existingSecret: ""
+    username: "shiplet"
+    # Leave empty to auto-generate a 24-character password (preserved across Helm upgrades).
+    password: ""
+    database: "shiplet"
+  persistence:
+    size: "2Gi"
+
+# External PostgreSQL configuration (used when postgresql.enabled is false).
+externalDatabase:
+  url: ""
+  # Use an existing Secret containing a DATABASE_URL key.
+  existingSecret: ""
+
+# ------------------------------------------------------------------------------
+# In-Cluster BuildKit
+# ------------------------------------------------------------------------------
+buildkit:
+  persistence:
+    size: "10Gi"
+
+# ------------------------------------------------------------------------------
+# In-Cluster Container Registry
+# ------------------------------------------------------------------------------
+registry:
+  auth:
+    username: "shiplet"
+    # Leave empty to auto-generate a 24-character password (preserved across Helm upgrades).
+    password: ""
+  persistence:
+    size: "20Gi"

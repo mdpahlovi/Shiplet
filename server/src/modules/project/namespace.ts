@@ -1,8 +1,8 @@
 import { BadRequest, NotFound } from "../../lib/errors";
-import { cluster, core } from "../../lib/kubernetes";
+import { cluster, core, namespace } from "../../lib/kubernetes";
 
 const NAMESPACE_PATTERN = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
-const RESERVED = new Set(["default", "kube-system", "kube-public", "kube-node-lease", "shiplet", "flux-system"]);
+const RESERVED = new Set(["default", "kube-system", "kube-public", "kube-node-lease", "helm-controller", "cert-manager", "traefik", namespace]);
 
 export function slugify(value: string) {
     return value

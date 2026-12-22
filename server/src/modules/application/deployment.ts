@@ -9,8 +9,8 @@ import { Workload } from "./workload";
 
 const CLUSTER_REGISTRY = {
     url: "127.0.0.1:5000",
-    username: "shiplet",
-    password: "shiplet",
+    username: process.env.REGISTRY_USER!,
+    password: process.env.REGISTRY_PASS!,
     imagePrefix: null,
 };
 const POLL_INTERVAL = 3_000;
