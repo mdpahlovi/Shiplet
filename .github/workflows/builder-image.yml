@@ -3,6 +3,7 @@ name: Build and Push Builder Image
 on:
   push:
     branches: [main]
+    tags: ["v*.*.*"]
     paths:
       - "k8s/builder/**"
       - ".github/workflows/builder-image.yml"
@@ -30,9 +31,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/shiplet-builder
+          tags: |
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable={{is_default_branch}}
+
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
           context: k8s/builder
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/shiplet-builder:latest
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

@@ -94,8 +94,8 @@ spec:
       serviceAccountName: {{ include "shiplet.fullname" . }}
       containers:
         - name: shiplet
-          image: ghcr.io/mdpahlovi/shiplet:latest
-          imagePullPolicy: Always
+          image: ghcr.io/mdpahlovi/shiplet:{{ .Chart.AppVersion }}
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}
@@ -141,8 +141,8 @@ spec:
             - name: DATABASE_URL
               value: {{ required "externalDatabase.url or externalDatabase.existingSecret is required when postgresql.enabled is false" .Values.externalDatabase.url | quote }}
             {{- end }}
-            - name: BUILDKIT_ADDR
-              value: {{ include "shiplet.buildkit.addr" . | quote }}
+            - name: BUILDER_IMAGE
+              value: ghcr.io/mdpahlovi/shiplet-builder:{{ .Chart.AppVersion }}
             - name: REGISTRY_USER
               valueFrom:
                 secretKeyRef:

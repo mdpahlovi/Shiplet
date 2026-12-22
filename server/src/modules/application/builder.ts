@@ -4,7 +4,7 @@ import path from "node:path/posix";
 import { NotFound } from "../../lib/errors";
 import { batch, cluster, core, ignore, namespace, streamPodLogs } from "../../lib/kubernetes";
 
-const BUILDKIT_ADDR = process.env.BUILDKIT_ADDR || `tcp://buildkitd.${namespace}.svc.cluster.local:1234`;
+const BUILDKIT_ADDR = `tcp://buildkitd.${namespace}.svc.cluster.local:1234`;
 const BUILDER_IMAGE = process.env.BUILDER_IMAGE || "ghcr.io/mdpahlovi/shiplet-builder:latest";
 const RAILPACK_FRONTEND = process.env.RAILPACK_FRONTEND || "ghcr.io/railwayapp/railpack-frontend:v0.46.1";
 

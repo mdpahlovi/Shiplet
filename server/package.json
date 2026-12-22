@@ -1,6 +1,6 @@
 {
     "name": "shiplet",
-    "version": "1.0.50",
+    "version": "1.0.0",
     "scripts": {
         "test": "bun test",
         "typecheck": "tsc --noEmit",

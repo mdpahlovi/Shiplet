@@ -1,35 +1,33 @@
 import { isOrganizationManager, type Actor } from "../../lib/access";
 import { Forbidden, NotFound } from "../../lib/errors";
-import { cluster, core, namespace as shipletNamespace, release as shipletRelease } from "../../lib/kubernetes";
+import { cluster, core, namespace, release } from "../../lib/kubernetes";
 import { Service } from "../service/service";
 import type { TerminalModel } from "./model";
 import { openExecSession, type TerminalSink } from "./session";
 
+async function resolveTarget(actor: Actor, serviceId?: string) {
+    if (serviceId) {
+        const row = await Service.find(actor, serviceId);
+        return { namespace: row.namespace, release: row.releaseName };
+    }
+    if (!(await isOrganizationManager(actor))) {
+        throw new Forbidden("Only organization owners and admins can open shiplet terminal");
+    }
+    return { namespace, release };
+}
+
 export abstract class Terminal {
     static async open(actor: Actor, query: TerminalModel["query"], sink: TerminalSink) {
-        let namespace: string;
-        let release: string;
-
-        if (query.serviceId) {
-            const row = await Service.find(actor, query.serviceId);
-            namespace = row.namespace;
-            release = row.releaseName;
-        } else {
-            if (!(await isOrganizationManager(actor))) {
-                throw new Forbidden("Only organization owners and admins can open shiplet terminal");
-            }
-            namespace = shipletNamespace;
-            release = shipletRelease;
-        }
+        const target = await resolveTarget(actor, query.serviceId);
 
         const pod = await cluster(() =>
             core.readNamespacedPod({
-                namespace,
+                namespace: target.namespace,
                 name: query.podName,
             }),
         );
 
-        if (pod.metadata?.labels?.["app.kubernetes.io/instance"] !== release) {
+        if (pod.metadata?.labels?.["app.kubernetes.io/instance"] !== target.release) {
             throw new NotFound(`Pod "${query.podName}" not found`);
         }
 
@@ -43,7 +41,7 @@ export abstract class Terminal {
 
         return openExecSession(
             {
-                namespace,
+                namespace: target.namespace,
                 podName: query.podName,
                 container: query.container,
                 shell: query.shell,

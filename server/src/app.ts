@@ -3,6 +3,7 @@ import { staticPlugin } from "@elysia/static";
 import { Elysia } from "elysia";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { version } from "../package.json";
 import { OpenAPI } from "./lib/auth";
 import { application } from "./modules/application";
 import { auth } from "./modules/auth";
@@ -59,7 +60,7 @@ export const app = new Elysia()
                 info: {
                     title: "Shiplet API",
                     description: "Endpoint for Shiplet application.",
-                    version: "0.0.1",
+                    version,
                 },
                 components: await OpenAPI.components,
                 paths: await OpenAPI.getPaths(),

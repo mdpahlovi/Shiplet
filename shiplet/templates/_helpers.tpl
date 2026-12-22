@@ -121,10 +121,6 @@ app.kubernetes.io/component: buildkit
 {{ include "shiplet.buildkit.selectorLabels" . }}
 {{- end }}
 
-{{- define "shiplet.buildkit.addr" -}}
-{{- printf "tcp://%s.%s.svc.cluster.local:1234" (include "shiplet.buildkit.fullname" .) .Release.Namespace }}
-{{- end }}
-
 {{/*
 Registry helpers.
 */}}
