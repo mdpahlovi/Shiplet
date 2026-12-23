@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 356" width="1040" height="356" role="img" aria-label="Shiplet application deployment flow">
+  
+    <defs>
+      <pattern id="dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1" fill="#DFDFE6"/>
+      </pattern>
+      <filter id="card-shadow" x="-10%" y="-15%" width="120%" height="145%">
+        <feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="rgba(15, 23, 42, 0.06)" flood-opacity="1"/>
+      </filter>
+    </defs>
+  <rect x="0.5" y="0.5" width="1039" height="355" rx="16" fill="#FAFAFB" stroke="#E4E4E7" stroke-width="1"/>
+  <rect x="1" y="1" width="1038" height="354" rx="15" fill="url(#dot-grid)"/>
+
+  
+    <g>
+      <rect x="270" y="22" width="750" height="312" rx="16" fill="#F3F5F9" stroke="#CBD5E1" stroke-width="1.25" stroke-dasharray="6 4"/>
+      <rect x="286" y="36" width="158" height="24" rx="12" fill="#FFFFFF" stroke="#DBE3EE" stroke-width="1"/>
+      <circle cx="299" cy="48" r="3.5" fill="#2563EB"/>
+      <text x="310" y="51.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="600" letter-spacing="0.4" fill="#334155">KUBERNETES CLUSTER</text>
+    </g>
+
+  
+    <g>
+      <line x1="194" y1="117" x2="285.5" y2="117.0" stroke="#94A3B8" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="291.0,117.0 283.5,121.2 283.5,112.8" fill="#94A3B8"/>
+      <rect x="208" y="106" width="48" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="232" y="120.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">clone</text>
+    </g>
+
+    <g>
+      <line x1="490" y1="117" x2="555.5" y2="117.0" stroke="#94A3B8" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="561.0,117.0 553.5,121.2 553.5,112.8" fill="#94A3B8"/>
+      <rect x="499" y="106" width="48" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="523" y="120.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">build</text>
+    </g>
+
+    <g>
+      <line x1="738" y1="117" x2="801.5" y2="117.0" stroke="#94A3B8" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="807.0,117.0 799.5,121.2 799.5,112.8" fill="#94A3B8"/>
+      <rect x="748" y="106" width="46" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="771" y="120.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">push</text>
+    </g>
+
+    <g>
+      <line x1="904" y1="154" x2="904.0" y2="229.5" stroke="#2563EB" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="904.0,235.0 899.8,227.5 908.2,227.5" fill="#2563EB"/>
+      <rect x="836" y="181" width="136" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="904" y="195.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">pull via node proxy</text>
+    </g>
+
+    <g>
+      <line x1="194" y1="275" x2="285.5" y2="275.0" stroke="#10B981" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="291.0,275.0 283.5,279.2 283.5,270.8" fill="#10B981"/>
+      <rect x="207" y="264" width="50" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="232" y="278.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">HTTPS</text>
+    </g>
+
+    <g>
+      <line x1="490" y1="275" x2="555.5" y2="275.0" stroke="#10B981" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="561.0,275.0 553.5,279.2 553.5,270.8" fill="#10B981"/>
+      <rect x="499" y="264" width="48" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="523" y="278.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">route</text>
+    </g>
+
+    <g>
+      <line x1="738" y1="275" x2="801.5" y2="275.0" stroke="#10B981" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="807.0,275.0 799.5,279.2 799.5,270.8" fill="#10B981"/>
+      <rect x="747" y="264" width="48" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="771" y="278.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">proxy</text>
+    </g>
+  
+    <g filter="url(#card-shadow)">
+      
+      <rect x="20" y="80" width="174" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="32" y="99" width="36" height="36" rx="9" fill="#F4F4F5" stroke="#E4E4E7" stroke-width="1"/>
+      <g transform="translate(40, 107)">
+        
+                <circle cx="6" cy="5.5" r="2.2" stroke="#3F3F46" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <circle cx="14.5" cy="5.5" r="2.2" stroke="#3F3F46" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <circle cx="6" cy="14.8" r="2.2" stroke="#3F3F46" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M6 7.7v4.9M14.5 7.7c0 3.2-2.2 4.2-6.3 4.8" stroke="#3F3F46" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="79" y="113" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">GitHub / GitLab</text>
+      <text x="79" y="130" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">Source · Webhook</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      
+      <rect x="20" y="238" width="174" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="32" y="257" width="36" height="36" rx="9" fill="#F4F4F5" stroke="#E4E4E7" stroke-width="1"/>
+      <g transform="translate(40, 265)">
+        
+                <circle cx="10" cy="10" r="7" stroke="#3F3F46" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <ellipse cx="10" cy="10" rx="3.1" ry="7" stroke="#3F3F46" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M3.3 10h13.4" stroke="#3F3F46" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="79" y="271" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Visitor</text>
+      <text x="79" y="288" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">Browser · Client</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      
+      <rect x="294" y="80" width="196" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="306" y="99" width="36" height="36" rx="9" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+      <g transform="translate(314, 107)">
+        
+                <rect x="3" y="4" width="14" height="12" rx="2.2" stroke="#2563EB" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M6.5 8.5l2.3 2-2.3 2M10.5 12.5h3" stroke="#2563EB" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="353" y="113" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Build Job</text>
+      <text x="353" y="130" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">Dockerfile / Railpack</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      
+      <rect x="564" y="80" width="174" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="576" y="99" width="36" height="36" rx="9" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1"/>
+      <g transform="translate(584, 107)">
+        
+                <path d="M10 3L3 6.7 10 10.4 17 6.7 10 3z" stroke="#4F46E5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M3 10.2L10 13.9 17 10.2" stroke="#4F46E5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M3 13.7L10 17.4 17 13.7" stroke="#4F46E5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="623" y="113" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">BuildKit</text>
+      <text x="623" y="130" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">In-cluster builder</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      
+      <rect x="810" y="80" width="188" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="822" y="99" width="36" height="36" rx="9" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1"/>
+      <g transform="translate(830, 107)">
+        
+                <ellipse cx="10" cy="5.5" rx="6.5" ry="2.5" stroke="#4F46E5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M3.5 5.5v9c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-9" stroke="#4F46E5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M3.5 10c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5" stroke="#4F46E5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="869" y="113" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Registry</text>
+      <text x="869" y="130" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">In-cluster OCI</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      
+      <rect x="294" y="238" width="196" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="306" y="257" width="36" height="36" rx="9" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
+      <g transform="translate(314, 265)">
+        
+                <path d="M10 2.8L16.5 5.4v4.4c0 3.8-2.7 6.7-6.5 7.7-3.8-1-6.5-3.9-6.5-7.7V5.4L10 2.8z" stroke="#0284C7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M7.4 10.2l1.8 1.8 3.6-3.7" stroke="#0284C7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="353" y="271" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Ingress</text>
+      <text x="353" y="288" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">Traefik · Let's Encrypt</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      
+      <rect x="564" y="238" width="174" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="576" y="257" width="36" height="36" rx="9" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
+      <g transform="translate(584, 265)">
+        
+                <circle cx="5" cy="10" r="2.1" stroke="#0284C7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <circle cx="15" cy="5.5" r="2.1" stroke="#0284C7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <circle cx="15" cy="14.5" r="2.1" stroke="#0284C7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M7.1 9.2l5.8-2.9M7.1 10.8l5.8 2.9" stroke="#0284C7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="623" y="271" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Service</text>
+      <text x="623" y="288" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">ClusterIP · Ports</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      <rect x="809" y="237" width="190" height="76" rx="13" fill="none" stroke="#2563EB" stroke-opacity="0.22" stroke-width="4"/>
+      <rect x="810" y="238" width="188" height="74" rx="12" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+      <rect x="822" y="257" width="36" height="36" rx="9" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+      <g transform="translate(830, 265)">
+        
+                <path d="M10 2.8l6.3 3.6v7.2L10 17.2l-6.3-3.6V6.4L10 2.8z" stroke="#059669" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M10 10v7.2M10 10L3.7 6.4M10 10l6.3-3.6" stroke="#059669" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="869" y="271" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Deployment</text>
+      <text x="869" y="288" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">Pods · RollingUpdate</text>
+    </g>
+</svg>

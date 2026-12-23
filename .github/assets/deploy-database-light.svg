@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 356" width="1040" height="356" role="img" aria-label="Shiplet database deployment and backup flow">
+  
+    <defs>
+      <pattern id="dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1" fill="#DFDFE6"/>
+      </pattern>
+      <filter id="card-shadow" x="-10%" y="-15%" width="120%" height="145%">
+        <feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="rgba(15, 23, 42, 0.06)" flood-opacity="1"/>
+      </filter>
+    </defs>
+  <rect x="0.5" y="0.5" width="1039" height="355" rx="16" fill="#FAFAFB" stroke="#E4E4E7" stroke-width="1"/>
+  <rect x="1" y="1" width="1038" height="354" rx="15" fill="url(#dot-grid)"/>
+
+  
+    <g>
+      <rect x="250" y="22" width="534" height="312" rx="16" fill="#F3F5F9" stroke="#CBD5E1" stroke-width="1.25" stroke-dasharray="6 4"/>
+      <rect x="266" y="36" width="158" height="24" rx="12" fill="#FFFFFF" stroke="#DBE3EE" stroke-width="1"/>
+      <circle cx="279" cy="48" r="3.5" fill="#2563EB"/>
+      <text x="290" y="51.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="600" letter-spacing="0.4" fill="#334155">KUBERNETES CLUSTER</text>
+    </g>
+
+  
+    <g>
+      <line x1="182" y1="117" x2="265.5" y2="117.0" stroke="#94A3B8" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="271.0,117.0 263.5,121.2 263.5,112.8" fill="#94A3B8"/>
+      <rect x="195" y="106" width="44" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="217" y="120.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">pull</text>
+    </g>
+
+    <g>
+      <line x1="466" y1="117" x2="531.5" y2="117.0" stroke="#2563EB" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="537.0,117.0 529.5,121.2 529.5,112.8" fill="#2563EB"/>
+      <rect x="473" y="106" width="52" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="499" y="120.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">deploy</text>
+    </g>
+
+    <g>
+      <line x1="370" y1="238" x2="370.0" y2="162.5" stroke="#2563EB" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="370.0,157.0 374.2,164.5 365.8,164.5" fill="#2563EB"/>
+      <rect x="345" y="188" width="50" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="370" y="202.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">apply</text>
+    </g>
+
+    <g>
+      <line x1="651" y1="154" x2="651.0" y2="229.5" stroke="#D97706" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="651.0,235.0 646.8,227.5 655.2,227.5" fill="#D97706"/>
+      <rect x="627" y="181" width="48" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="651" y="195.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">dump</text>
+    </g>
+
+    <g>
+      <line x1="762" y1="275" x2="849.5" y2="275.0" stroke="#D97706" stroke-width="1.7" stroke-linecap="round"/>
+      <polygon points="855.0,275.0 847.5,279.2 847.5,270.8" fill="#D97706"/>
+      <rect x="793" y="264" width="54" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="820" y="278.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500" fill="#475569">upload</text>
+    </g>
+  
+    <g filter="url(#card-shadow)">
+      
+      <rect x="18" y="80" width="164" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="30" y="99" width="36" height="36" rx="9" fill="#F4F4F5" stroke="#E4E4E7" stroke-width="1"/>
+      <g transform="translate(38, 107)">
+        
+                <path d="M10 2.8l6.3 3.4v7.6L10 17.2l-6.3-3.4V6.2L10 2.8z" stroke="#3F3F46" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M10 9.8v7.4M3.7 6.2L10 9.8l6.3-3.6M6.9 4.5l6.3 3.5" stroke="#3F3F46" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="77" y="113" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">OCI Charts</text>
+      <text x="77" y="130" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">HelmForge OCI</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      
+      <rect x="274" y="80" width="192" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="286" y="99" width="36" height="36" rx="9" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1"/>
+      <g transform="translate(294, 107)">
+        
+                <circle cx="10" cy="10" r="5" stroke="#4F46E5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <circle cx="10" cy="10" r="1.7" stroke="#4F46E5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M10 2.5v2.5M10 15v2.5M2.5 10H5M15 10h2.5M4.7 4.7l1.8 1.8M13.5 13.5l1.8 1.8M15.3 4.7l-1.8 1.8M6.5 13.5l-1.8 1.8" stroke="#4F46E5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="333" y="113" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Helm Controller</text>
+      <text x="333" y="130" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">helm.cattle.io/v1</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      <rect x="539" y="79" width="224" height="76" rx="13" fill="none" stroke="#2563EB" stroke-opacity="0.22" stroke-width="4"/>
+      <rect x="540" y="80" width="222" height="74" rx="12" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+      <rect x="552" y="99" width="36" height="36" rx="9" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+      <g transform="translate(560, 107)">
+        
+                <ellipse cx="10" cy="5.5" rx="6.5" ry="2.5" stroke="#059669" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M3.5 5.5v9c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-9" stroke="#059669" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M3.5 10c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5" stroke="#059669" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="599" y="113" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Database Pods</text>
+      <text x="599" y="130" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">PG · MySQL · Mongo · Redis</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      
+      <rect x="274" y="238" width="192" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="286" y="257" width="36" height="36" rx="9" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+      <g transform="translate(294, 265)">
+        
+                <rect x="5" y="3.5" width="10" height="4" rx="1.2" stroke="#2563EB" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M3.5 11.2L10 9l6.5 2.2-1.4 3.3H4.9l-1.4-3.3z" stroke="#2563EB" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M3 16.8c2-1.3 4-1.3 6 0s4 1.3 6 0 2-1.3 2-1.3" stroke="#2563EB" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="333" y="271" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Shiplet</text>
+      <text x="333" y="288" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">Secret · HelmChart</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      
+      <rect x="540" y="238" width="222" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="552" y="257" width="36" height="36" rx="9" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+      <g transform="translate(560, 265)">
+        
+                <path d="M4.3 10a5.7 5.7 0 1 0 1.6-4L4 7.8" stroke="#D97706" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M4 4.5v3.3h3.3" stroke="#D97706" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M10 7.2V10l2.2 1.4" stroke="#D97706" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="599" y="271" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Backup Job</text>
+      <text x="599" y="288" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">CronJob · Manual</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      
+      <rect x="858" y="238" width="164" height="74" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="870" y="257" width="36" height="36" rx="9" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+      <g transform="translate(878, 265)">
+        
+                <path d="M6.2 15.8h8.1a3.2 3.2 0 0 0 .4-6.4A4.6 4.6 0 0 0 5.9 8a3.4 3.4 0 0 0 .3 7.8z" stroke="#D97706" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M10 13.6V9.2M8.2 11L10 9.2l1.8 1.8" stroke="#D97706" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            
+      </g>
+      <text x="917" y="271" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">S3 Storage</text>
+      <text x="917" y="288" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" fill="#64748B">S3 · R2 · B2 · MinIO</text>
+    </g>
+</svg>
