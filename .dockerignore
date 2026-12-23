@@ -7,8 +7,7 @@
 .env.*
 server/public
 server/tests
-k8s
-docker-compose.yml
+shiplet
 cloudflared.yml
 setup-tunnel.ps1
 README.md

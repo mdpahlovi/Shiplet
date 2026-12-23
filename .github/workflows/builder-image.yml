@@ -5,7 +5,7 @@ on:
     branches: [main]
     tags: ["v*.*.*"]
     paths:
-      - "k8s/builder/**"
+      - "Dockerfile.builder"
       - ".github/workflows/builder-image.yml"
   workflow_dispatch:
 
@@ -43,7 +43,8 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
-          context: k8s/builder
+          context: .
+          file: Dockerfile.builder
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
