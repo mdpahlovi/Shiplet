@@ -35,12 +35,16 @@ RUN mkdir -p public && bun build \
     --outfile server \
     src/index.ts
 
+RUN bun build --compile --outfile migrate src/database/migrate.ts
+
 # Stage 3: Run server
 FROM gcr.io/distroless/base
 
 WORKDIR /app
 
 COPY --from=server-build /app/server/server ./
+COPY --from=server-build /app/server/migrate ./
+COPY --from=server-build /app/server/src/database/migration ./src/database/migration
 COPY --from=server-build /app/server/public ./public
 COPY --from=client-build /app/client/dist ./dist
 
