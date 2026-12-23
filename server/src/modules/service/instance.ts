@@ -195,6 +195,29 @@ export abstract class Instance {
         });
     }
 
+    static async restart(namespace: string, release: string, podName: string) {
+        const pod = await cluster(() =>
+            core.readNamespacedPod({
+                namespace,
+                name: podName,
+            }),
+        );
+
+        if (
+            pod.metadata?.labels?.["app.kubernetes.io/instance"] !== release ||
+            Boolean(pod.metadata?.labels?.["batch.kubernetes.io/job-name"])
+        ) {
+            throw new NotFound(`Pod "${podName}" not found`);
+        }
+
+        await cluster(() =>
+            core.deleteNamespacedPod({
+                namespace,
+                name: podName,
+            }),
+        );
+    }
+
     static async logs(
         namespace: string,
         release: string,

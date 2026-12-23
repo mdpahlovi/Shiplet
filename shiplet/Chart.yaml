@@ -5,6 +5,7 @@ type: application
 version: 0.1.0
 appVersion: "1.0.0"
 home: https://github.com/mdpahlovi/Shiplet
+icon: https://raw.githubusercontent.com/mdpahlovi/Shiplet/main/client/public/favicon.ico
 sources:
   - https://github.com/mdpahlovi/Shiplet
 keywords:

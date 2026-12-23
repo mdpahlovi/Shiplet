@@ -60,6 +60,16 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
             description: "Lists Kubernetes pods and containers running for a service.",
         },
     })
+    .post("/:id/pods/:podName/restart", (ctx) => Service.restartPod(getActor(ctx), ctx.params.id, ctx.params.podName), {
+        auth: true,
+        params: ServiceModel.podParams,
+        response: { 200: ServiceModel.deleteResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Restart a service pod",
+            description: "Deletes a Kubernetes pod belonging to the service so Kubernetes can recreate it.",
+        },
+    })
     .get(
         "/:id/logs",
         async function* (ctx) {

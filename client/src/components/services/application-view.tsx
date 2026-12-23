@@ -9,29 +9,25 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, GitProvider, Service } from '@/lib/api'
 import { applicationsApi, gitProvidersApi, servicesApi } from '@/lib/api'
-import { formatRelativeTime } from '@/lib/format'
 import { DIRECTORY_PATH_PATTERN, FILE_PATH_PATTERN } from '@/lib/patterns'
-import { cn, podStatusBadgeClass } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw, Server } from 'lucide-react'
 import { useState } from 'react'
 import { Box, Check, CpuBolt, Trash } from 'reicon-react'
 import { z } from 'zod'
 import { DeploymentsPanel } from './deployments-panel'
 import { DomainsPanel } from './domains-panel'
 import { EnvPanel } from './env-panel'
+import { InstancePanel } from './instance-panel'
 import { ServiceLogs } from './logs/service-logs'
 
 const BUILD_TOOL_OPTIONS = [
@@ -106,19 +102,6 @@ export function ApplicationView({
         queryFn: gitProvidersApi.list,
     })
     const readyProviders = (providersData?.data.data ?? []).filter(isProviderReady)
-
-    const {
-        data: resourceData,
-        isLoading: resourcesLoading,
-        isFetching: resourcesFetching,
-        isError: resourcesError,
-        refetch: refetchResources,
-    } = useQuery({
-        queryKey: ['service-resource', service.id],
-        queryFn: () => servicesApi.resource(service.id),
-        refetchInterval: tab === 'instance' ? 5000 : false,
-    })
-    const pods = resourceData?.data.data.pods ?? []
 
     const updateMutation = useMutation({
         mutationFn: async (values: z.infer<typeof updateApplicationSchema>) => {
@@ -410,88 +393,7 @@ export function ApplicationView({
                 </TabsContent>
 
                 <TabsContent value="instance">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Pods</CardTitle>
-                            <CardDescription>
-                                Active Kubernetes pods backing <code className="font-mono">{service.releaseName}</code>.
-                            </CardDescription>
-                            <CardAction>
-                                <Button
-                                    variant="ghost"
-                                    size="xs"
-                                    onClick={() => void refetchResources()}
-                                    disabled={resourcesFetching}
-                                    title="Refresh pods"
-                                >
-                                    <RefreshCw data-icon="inline-start" className={cn('size-3.5', resourcesFetching && 'animate-spin')} />
-                                    Refresh
-                                </Button>
-                            </CardAction>
-                        </CardHeader>
-                        <CardContent>
-                            {resourcesLoading ? (
-                                <div className="flex flex-col gap-2">
-                                    <Skeleton className="h-10 w-full rounded-lg" />
-                                    <Skeleton className="h-10 w-full rounded-lg" />
-                                </div>
-                            ) : resourcesError ? (
-                                <div className="bg-muted flex items-center justify-between rounded-xl px-4 py-3">
-                                    <p className="text-muted-foreground text-sm">Unable to load pods for this application.</p>
-                                    <Button variant="outline" size="xs" onClick={() => void refetchResources()}>
-                                        Retry
-                                    </Button>
-                                </div>
-                            ) : pods.length === 0 ? (
-                                <Empty>
-                                    <EmptyHeader>
-                                        <EmptyMedia variant="icon">
-                                            <Server />
-                                        </EmptyMedia>
-                                        <EmptyTitle>No pods found</EmptyTitle>
-                                        <EmptyDescription>
-                                            No running or pending pods were found. Trigger a deployment to roll out this application.
-                                        </EmptyDescription>
-                                    </EmptyHeader>
-                                </Empty>
-                            ) : (
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Name</TableHead>
-                                            <TableHead>Ready</TableHead>
-                                            <TableHead>Status</TableHead>
-                                            <TableHead>Restarts</TableHead>
-                                            <TableHead>IP</TableHead>
-                                            <TableHead>Node</TableHead>
-                                            <TableHead>Created</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {pods.map((pod) => (
-                                            <TableRow key={pod.name}>
-                                                <TableCell>{pod.name}</TableCell>
-                                                <TableCell>
-                                                    {pod.ready.ready}/{pod.ready.total}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Badge variant="outline" className={podStatusBadgeClass(pod.status)}>
-                                                        {pod.status}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell>
-                                                    {pod.restarts} {pod.lastRestartAt ? `(${formatRelativeTime(pod.lastRestartAt)})` : ''}
-                                                </TableCell>
-                                                <TableCell>{pod.ip ?? '—'}</TableCell>
-                                                <TableCell>{pod.node ?? '—'}</TableCell>
-                                                <TableCell>{pod.createdAt ? formatRelativeTime(pod.createdAt) : '—'}</TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            )}
-                        </CardContent>
-                    </Card>
+                    <InstancePanel service={service} />
                 </TabsContent>
 
                 <TabsContent value="logs">

@@ -239,11 +239,23 @@ export abstract class Service {
         };
     }
 
+    static async restartPod(actor: Actor, id: string, podName: string) {
+        const row = await Service.find(actor, id);
+        await assertCanManage(actor, row.userId);
+
+        await Instance.restart(row.namespace, row.releaseName, podName);
+
+        return {
+            success: true,
+            message: `Pod "${podName}" is restarting`,
+        };
+    }
+
     static async logs(actor: Actor, id: string, query: ServiceModel["logsQuery"], signal: AbortSignal) {
         const row = await Service.find(actor, id);
 
         return Instance.logs(row.namespace, row.releaseName, {
-            podName: query.pod,
+            podName: query.podName,
             container: query.container,
             tailLines: query.tail,
             sinceSeconds: query.sinceSeconds,

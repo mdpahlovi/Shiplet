@@ -44,6 +44,10 @@ export const ServiceModel = {
     description,
     service,
     params: t.Object({ id: t.String() }),
+    podParams: t.Object({
+        id: t.String(),
+        podName: t.String({ minLength: 1 }),
+    }),
     listQuery: t.Object({
         projectId: t.Optional(t.String({ minLength: 1 })),
         kind: t.Optional(kind),
@@ -52,7 +56,7 @@ export const ServiceModel = {
         limit: t.Numeric({ minimum: 1, maximum: 60, default: 6 }),
     }),
     logsQuery: t.Object({
-        pod: t.String({ minLength: 1 }),
+        podName: t.String({ minLength: 1 }),
         container: t.String({ minLength: 1 }),
         tail: t.Optional(t.Numeric({ minimum: 1, maximum: 10000, default: 100 })),
         sinceSeconds: t.Optional(t.Numeric({ minimum: 1 })),

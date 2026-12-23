@@ -29,7 +29,7 @@ export type ServiceListParams = {
 }
 
 export type ServiceLogsParams = {
-    pod: string
+    podName: string
     container: string
     tail?: number
     sinceSeconds?: number
@@ -67,8 +67,10 @@ export const servicesApi = {
     update: (id: string, payload: UpdateServicePayload) => axios.put<AxiosResponse<Service>>(`/services/${id}`, payload),
     remove: (id: string) => axios.delete<{ success: boolean; message: string }>(`/services/${id}`),
     resource: (id: string) => axios.get<AxiosResponse<ServiceResource>>(`/services/${id}/resource`),
+    restartPod: (id: string, podName: string) =>
+        axios.post<AxiosResponse<undefined>>(`/services/${encodeURIComponent(id)}/pods/${encodeURIComponent(podName)}/restart`),
     logsStreamUrl: (id: string, params: ServiceLogsParams) => {
-        const searchParams = new URLSearchParams({ pod: params.pod, container: params.container })
+        const searchParams = new URLSearchParams({ podName: params.podName, container: params.container })
         if (params.tail !== undefined) searchParams.set('tail', String(params.tail))
         if (params.sinceSeconds !== undefined) searchParams.set('sinceSeconds', String(params.sinceSeconds))
         return `${apiPrefix}/services/${encodeURIComponent(id)}/logs?${searchParams.toString()}`

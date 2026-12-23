@@ -71,7 +71,7 @@ export function PodLogs({ serviceId, releaseName, podName, container, podStatus 
         setRawLogs('')
 
         const streamUrl = servicesApi.logsStreamUrl(serviceId, {
-            pod: podName,
+            podName,
             container,
             tail: lines,
             sinceSeconds: sinceToSeconds(since),

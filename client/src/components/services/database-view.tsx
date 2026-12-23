@@ -22,12 +22,13 @@ import { toast } from '@/components/ui/toast'
 import type { DatabaseBackupSnapshot, DatabaseConfig, ErrorResponse, S3Backup, Service } from '@/lib/api'
 import { databasesApi, s3BackupsApi, servicesApi } from '@/lib/api'
 import { formatBytes, formatRelativeTime } from '@/lib/format'
-import { cn, podStatusBadgeClass } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw, Server } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { ArchiveAdd, Copy, Eye, EyeOff2, ShieldCheck, Trash } from 'reicon-react'
 import { z } from 'zod'
+import { InstancePanel } from './instance-panel'
 import { ServiceLogs } from './logs/service-logs'
 
 const backupScheduleSchema = z
@@ -221,19 +222,6 @@ export function DatabaseView({
     })
     const backups = backupsData?.data.data ?? []
 
-    const {
-        data: resourceData,
-        isLoading: resourcesLoading,
-        isFetching: resourcesFetching,
-        isError: resourcesError,
-        refetch: refetchResources,
-    } = useQuery({
-        queryKey: ['service-resource', service.id],
-        queryFn: () => servicesApi.resource(service.id),
-        refetchInterval: tab === 'instance' ? 5000 : false,
-    })
-    const pods = resourceData?.data.data.pods ?? []
-
     const triggerBackupMutation = useMutation({
         mutationFn: () => databasesApi.triggerBackup(service.id),
         onSuccess: async (res) => {
@@ -398,89 +386,7 @@ export function DatabaseView({
                 </TabsContent>
 
                 <TabsContent value="instance">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Pods</CardTitle>
-                            <CardDescription>
-                                Active Kubernetes pods backing <code className="font-mono">{service.releaseName}</code>.
-                            </CardDescription>
-                            <CardAction>
-                                <Button
-                                    variant="ghost"
-                                    size="xs"
-                                    onClick={() => void refetchResources()}
-                                    disabled={resourcesFetching}
-                                    title="Refresh pods"
-                                >
-                                    <RefreshCw data-icon="inline-start" className={cn('size-3.5', resourcesFetching && 'animate-spin')} />
-                                    Refresh
-                                </Button>
-                            </CardAction>
-                        </CardHeader>
-                        <CardContent>
-                            {resourcesLoading ? (
-                                <div className="flex flex-col gap-2">
-                                    <Skeleton className="h-10 w-full rounded-lg" />
-                                    <Skeleton className="h-10 w-full rounded-lg" />
-                                    <Skeleton className="h-10 w-full rounded-lg" />
-                                </div>
-                            ) : resourcesError ? (
-                                <div className="bg-muted flex items-center justify-between rounded-xl px-4 py-3">
-                                    <p className="text-muted-foreground text-sm">Unable to load pods for this database instance.</p>
-                                    <Button variant="outline" size="xs" onClick={() => void refetchResources()}>
-                                        Retry
-                                    </Button>
-                                </div>
-                            ) : pods.length === 0 ? (
-                                <Empty>
-                                    <EmptyHeader>
-                                        <EmptyMedia variant="icon">
-                                            <Server />
-                                        </EmptyMedia>
-                                        <EmptyTitle>No pods found</EmptyTitle>
-                                        <EmptyDescription>
-                                            No running or pending pods were found for this database instance.
-                                        </EmptyDescription>
-                                    </EmptyHeader>
-                                </Empty>
-                            ) : (
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Name</TableHead>
-                                            <TableHead>Ready</TableHead>
-                                            <TableHead>Status</TableHead>
-                                            <TableHead>Restarts</TableHead>
-                                            <TableHead>IP</TableHead>
-                                            <TableHead>Node</TableHead>
-                                            <TableHead>Created</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {pods.map((pod) => (
-                                            <TableRow key={pod.name}>
-                                                <TableCell>{pod.name}</TableCell>
-                                                <TableCell>
-                                                    {pod.ready.ready}/{pod.ready.total}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Badge variant="outline" className={podStatusBadgeClass(pod.status)}>
-                                                        {pod.status}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell>
-                                                    {pod.restarts} {pod.lastRestartAt ? `(${formatRelativeTime(pod.lastRestartAt)})` : ''}
-                                                </TableCell>
-                                                <TableCell>{pod.ip ?? '—'}</TableCell>
-                                                <TableCell>{pod.node ?? '—'}</TableCell>
-                                                <TableCell>{pod.createdAt ? formatRelativeTime(pod.createdAt) : '—'}</TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            )}
-                        </CardContent>
-                    </Card>
+                    <InstancePanel service={service} />
                 </TabsContent>
 
                 <TabsContent value="logs">
