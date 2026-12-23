@@ -74,6 +74,14 @@ function TerminalPage() {
     const activeContainer = resolveContainerSelection(selectedContainer, activePod)
     const totalContainers = (activePod?.containers.length ?? 0) + (activePod?.initContainers.length ?? 0)
 
+    const serviceOptions = services.reduce<Record<string, { label: string; value: string }[]>>((groups, service) => {
+        ;(groups[service.namespace] ??= []).push({
+            label: service.releaseName,
+            value: service.id,
+        })
+        return groups
+    }, {})
+
     return (
         <>
             <PageHeader title="Terminal" subtitle="Open an interactive shell inside Shiplet or service pods." />
@@ -83,6 +91,7 @@ function TerminalPage() {
                     <Field className="min-w-0 md:flex-1">
                         <FieldLabel>Service</FieldLabel>
                         <Select
+                            items={Object.values(serviceOptions).flat()}
                             value={selectedServiceId ?? null}
                             onValueChange={(value) => {
                                 setSelectedServiceId(value ?? undefined)
@@ -92,16 +101,19 @@ function TerminalPage() {
                             disabled={servicesLoading || services.length === 0}
                         >
                             <SelectTrigger size="sm" className="w-full">
-                                <SelectValue placeholder="Select service">
-                                    {(value) => services.find((svc) => svc.id === value)?.name ?? 'Default (shiplet)'}
-                                </SelectValue>
+                                <SelectValue placeholder="Default (shiplet)" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem>Default (shiplet)</SelectItem>
-                                {services.map((svc) => (
-                                    <SelectItem key={svc.id} value={svc.id}>
-                                        {svc.name}
-                                    </SelectItem>
+                                {Object.entries(serviceOptions).map(([namespace, options]) => (
+                                    <SelectGroup key={namespace}>
+                                        <SelectLabel>{namespace}</SelectLabel>
+                                        {options.map((option) => (
+                                            <SelectItem key={option.value} value={option.value}>
+                                                {option.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
                                 ))}
                             </SelectContent>
                         </Select>

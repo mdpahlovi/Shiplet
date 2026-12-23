@@ -65,8 +65,6 @@ function EditServiceDialog({
         },
         onSuccess: async (response) => {
             await queryClient.invalidateQueries({ queryKey: ['services', projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['project', projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['projects'] })
             onOpenChange(false)
             toast.add({ type: 'success', title: 'Service updated', description: response.data.message })
         },
@@ -266,8 +264,6 @@ function ProjectDetailPage() {
         mutationFn: (id: string) => servicesApi.remove(id),
         onSuccess: async (response) => {
             await queryClient.invalidateQueries({ queryKey: ['services', projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['project', projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['projects'] })
             setDeleting(null)
             toast.add({ type: 'info', title: 'Service deleted', description: response.data.message })
         },

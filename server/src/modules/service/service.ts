@@ -11,7 +11,7 @@ import { Chart } from "../database/chart";
 import { Instance } from "./instance";
 import type { ServiceModel } from "./model";
 
-export type ServiceRow = typeof service.$inferSelect;
+export type ServiceRow = typeof service.$inferSelect & { namespace: string };
 
 const RELEASE_NAME_PATTERN = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 
@@ -145,7 +145,7 @@ export abstract class Service {
 
         const [rows, isManager, count] = await Promise.all([
             db
-                .select(getTableColumns(service))
+                .select({ ...getTableColumns(service), namespace: project.namespace })
                 .from(service)
                 .innerJoin(project, eq(service.projectId, project.id))
                 .where(where)
@@ -171,7 +171,7 @@ export abstract class Service {
     }
 
     static async get(actor: Actor, id: string) {
-        const { namespace: _, ...row } = await Service.find(actor, id);
+        const row = await Service.find(actor, id);
         const isManager = await isOrganizationManager(actor);
 
         return {
@@ -185,19 +185,15 @@ export abstract class Service {
         const existing = await Service.find(actor, id);
         await assertCanManage(actor, existing.userId);
 
-        const [row] = await db
-            .update(service)
-            .set({
-                ...(body.name !== undefined && { name: body.name.trim() }),
-                ...(body.description !== undefined && { description: body.description.trim() }),
-            })
-            .where(eq(service.id, id))
-            .returning();
+        existing.name = body.name !== undefined ? body.name.trim() : existing.name;
+        existing.description = body.description !== undefined ? body.description.trim() : existing.description;
+
+        await db.update(service).set({ name: existing.name, description: existing.description }).where(eq(service.id, id));
 
         return {
             success: true,
             message: "Service updated successfully",
-            data: toPublicService(row, true),
+            data: toPublicService(existing, true),
         };
     }
 

@@ -66,6 +66,28 @@ export function PodTerminal({ serviceId, podName, container, shell }: PodTermina
         term.loadAddon(new WebLinksAddon())
         term.open(el)
 
+        term.attachCustomKeyEventHandler((event) => {
+            if (event.type !== 'keydown') return true
+
+            const key = event.key.toLowerCase()
+            const hasCtrl = event.ctrlKey && !event.altKey && !event.metaKey
+
+            if (hasCtrl && key === 'c' && (event.shiftKey || term.hasSelection())) {
+                event.preventDefault()
+                if (term.hasSelection()) {
+                    void navigator.clipboard?.writeText(term.getSelection()).catch(() => {})
+                    if (!event.shiftKey) term.clearSelection()
+                }
+                return false
+            }
+
+            if (hasCtrl && key === 'v') {
+                return false
+            }
+
+            return true
+        })
+
         try {
             fitAddon.fit()
         } catch {

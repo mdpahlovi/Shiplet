@@ -285,7 +285,6 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['service-deployments', serviceId] })
             await queryClient.invalidateQueries({ queryKey: ['service-deployment', serviceId, activeId] })
-            await queryClient.invalidateQueries({ queryKey: ['service-resource', serviceId] })
             toast.add({ type: 'info', title: 'Deployment cancelled' })
         },
         onError: (error: ErrorResponse) => {

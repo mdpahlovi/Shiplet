@@ -506,8 +506,8 @@ function DashboardPage() {
         queries: trackedApps.map((app) => ({
             queryKey: ['service-deployments', app.id],
             queryFn: () => applicationsApi.deployments(app.id),
-            staleTime: 10_000,
-            refetchInterval: 12_000,
+            staleTime: 15_000,
+            refetchInterval: 30_000,
         })),
     })
 

@@ -11,6 +11,7 @@ export type Service = {
     description: string
     kind: ServiceKind
     origin: ServiceOrigin
+    namespace: string
     releaseName: string
     chartSourceId: string | null
     projectId: string

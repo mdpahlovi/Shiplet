@@ -81,7 +81,6 @@ function BackupScheduleCard({ service, database, destinations }: { service: Serv
         },
         onSuccess: async (res) => {
             await queryClient.invalidateQueries({ queryKey: ['service-database', service.id] })
-            await queryClient.invalidateQueries({ queryKey: ['service-backups', service.id] })
             toast.add({ type: 'success', title: 'Backup schedule saved', description: res.data.message })
         },
         onError: (error: ErrorResponse) => {
@@ -248,9 +247,6 @@ export function DatabaseView({
     const deleteMutation = useMutation({
         mutationFn: () => servicesApi.remove(service.id),
         onSuccess: async (res) => {
-            await queryClient.invalidateQueries({ queryKey: ['services', service.projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['project', service.projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['projects'] })
             setDeleteOpen(false)
             toast.add({ type: 'info', title: 'Database deleted', description: res.data.message })
             onDeleted()

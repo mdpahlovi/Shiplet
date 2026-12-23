@@ -108,9 +108,7 @@ export function ApplicationView({
             return await applicationsApi.update(service.id, values)
         },
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['service', service.id] })
             await queryClient.invalidateQueries({ queryKey: ['service-application', service.id] })
-            await queryClient.invalidateQueries({ queryKey: ['services', service.projectId] })
             toast.add({ type: 'success', title: 'Application configuration saved' })
         },
         onError: (error: ErrorResponse) => {
@@ -121,9 +119,6 @@ export function ApplicationView({
     const deleteMutation = useMutation({
         mutationFn: () => servicesApi.remove(service.id),
         onSuccess: async (res) => {
-            await queryClient.invalidateQueries({ queryKey: ['services', service.projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['project', service.projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['projects'] })
             setDeleteOpen(false)
             toast.add({ type: 'info', title: 'Application deleted', description: res.data.message })
             onDeleted()

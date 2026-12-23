@@ -62,7 +62,6 @@ function ServiceDetailPage() {
         mutationFn: () => applicationsApi.deploy(serviceId),
         onSuccess: async (res) => {
             await queryClient.invalidateQueries({ queryKey: ['service-deployments', serviceId] })
-            await queryClient.invalidateQueries({ queryKey: ['service-resource', serviceId] })
             setTab('deployments')
             toast.add({
                 type: 'success',

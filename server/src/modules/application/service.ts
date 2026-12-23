@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
 import { application, deployment, gitProvider, project, service } from "../../database/schema";
@@ -63,7 +63,7 @@ export abstract class Application {
                     projectId: project.id,
                     userId: actor.userId,
                 })
-                .returning();
+                .returning({ ...getTableColumns(service), namespace: sql<string>`${project.namespace}` });
 
             const [createdApplication] = await tx
                 .insert(application)

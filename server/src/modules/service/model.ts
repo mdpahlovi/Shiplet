@@ -12,6 +12,7 @@ const service = t.Object({
     description: t.String(),
     kind,
     origin,
+    namespace: t.String(),
     releaseName: t.String(),
     chartSourceId: t.Nullable(t.String()),
     projectId: t.String(),

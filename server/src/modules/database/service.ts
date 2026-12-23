@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
 import { database, project, s3Backup, service } from "../../database/schema";
@@ -75,7 +75,7 @@ export abstract class Database {
                         projectId: project.id,
                         userId: actor.userId,
                     })
-                    .returning();
+                    .returning({ ...getTableColumns(service), namespace: sql<string>`${project.namespace}` });
                 await tx.insert(database).values({
                     serviceId: id,
                     engine: body.engine,
@@ -88,7 +88,7 @@ export abstract class Database {
                               rootPassword: encrypt(body.rootPassword),
                           }),
                 });
-                return created!;
+                return created;
             });
 
             return {

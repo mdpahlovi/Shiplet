@@ -6,7 +6,8 @@ import { toast } from '@/components/ui/toast'
 import type { CreateDatabasePayload, ErrorResponse } from '@/lib/api'
 import { databasesApi } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { Check } from 'reicon-react'
 import { z } from 'zod'
 
@@ -135,19 +136,21 @@ export function CreateDatabaseDialog({
     open: boolean
     onOpenChange: (open: boolean) => void
 }) {
-    const queryClient = useQueryClient()
+    const navigate = useNavigate()
 
     const createMutation = useMutation({
         mutationFn: databasesApi.create,
         onSuccess: async (response) => {
-            await queryClient.invalidateQueries({ queryKey: ['services', projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['project', projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['projects'] })
+            const created = response.data.data
             onOpenChange(false)
             toast.add({
                 type: 'success',
                 title: 'Database created',
                 description: response.data.message,
+            })
+            void navigate({
+                to: '/projects/$projectId/$serviceId',
+                params: { projectId, serviceId: created.id },
             })
         },
         onError: (error: ErrorResponse) => {

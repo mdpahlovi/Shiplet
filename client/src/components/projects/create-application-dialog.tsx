@@ -8,7 +8,7 @@ import { applicationsApi, gitProvidersApi } from '@/lib/api'
 import { DIRECTORY_PATH_PATTERN, FILE_PATH_PATTERN } from '@/lib/patterns'
 import { cn } from '@/lib/utils'
 import { useSelector } from '@tanstack/react-form'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Box, Check, CpuBolt } from 'reicon-react'
 import { z } from 'zod'
@@ -71,7 +71,6 @@ export function CreateApplicationDialog({
     open: boolean
     onOpenChange: (open: boolean) => void
 }) {
-    const queryClient = useQueryClient()
     const navigate = useNavigate()
 
     const { data: providersData, isLoading: providersLoading } = useQuery({
@@ -85,9 +84,6 @@ export function CreateApplicationDialog({
         mutationFn: applicationsApi.create,
         onSuccess: async (response) => {
             const created = response.data.data
-            await queryClient.invalidateQueries({ queryKey: ['services', projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['project', projectId] })
-            await queryClient.invalidateQueries({ queryKey: ['projects'] })
             onOpenChange(false)
             toast.add({
                 type: 'success',
@@ -97,6 +93,7 @@ export function CreateApplicationDialog({
             void navigate({
                 to: '/projects/$projectId/$serviceId',
                 params: { projectId, serviceId: created.id },
+                search: { tab: 'deployments' },
             })
         },
         onError: (error: ErrorResponse) => {
