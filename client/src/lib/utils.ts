@@ -1,4 +1,4 @@
-import type { ServicePod } from './api'
+import type { Server, ServicePod } from './api'
 
 export { cn } from 'cn'
 
@@ -66,4 +66,12 @@ export function workloadStatusBadgeClass(status: string): string {
     if (status === 'Terminating') return amber
     if (status === 'Failed' || status === 'Missing') return red
     return muted
+}
+
+export function resolveServerSelection(currentServer: string | undefined, servers: readonly Server[] | undefined): string | undefined {
+    if (!servers || servers.length === 0) return undefined
+    if (currentServer && servers.some((server) => server.id === currentServer)) {
+        return currentServer
+    }
+    return servers[0]?.id
 }

@@ -1,7 +1,9 @@
 import type { V1Status } from "@kubernetes/client-node";
 import { PassThrough, Writable } from "node:stream";
+import type { ClientChannel, PseudoTtyOptions } from "ssh2";
 import { HttpError } from "../../lib/errors";
 import { execInPod } from "../../lib/kubernetes";
+import { connectSsh, mapSshError, type SshConnectionConfig } from "../server/ssh";
 
 export type TerminalShell = "auto" | "/bin/bash" | "/bin/sh";
 
@@ -31,6 +33,15 @@ export type ExecSessionTarget = {
     rows: number;
 };
 
+export type SshSessionTarget = {
+    config: SshConnectionConfig;
+    shell: TerminalShell;
+    cols: number;
+    rows: number;
+};
+
+const SSH_KEEPALIVE_INTERVAL_MS = 15_000;
+
 export function buildShellCommand(shell: TerminalShell): string[] {
     if (shell === "auto") {
         return [
@@ -57,6 +68,16 @@ export function parseExitStatus(status: V1Status): string {
     }
 
     return status.message ?? "Command failed";
+}
+
+export function formatSshExitStatus(code: number | null | undefined, signal?: string | null): string {
+    if (typeof code === "number" && Number.isInteger(code)) {
+        return `Process exited with code ${code}`;
+    }
+    if (signal) {
+        return `Process terminated by signal ${signal}`;
+    }
+    return "Process exited";
 }
 
 class TerminalOutput extends Writable {
@@ -137,4 +158,137 @@ export async function openExecSession(target: ExecSessionTarget, sink: TerminalS
             socket.close();
         },
     };
+}
+
+export async function openSshSession(target: SshSessionTarget, sink: TerminalSink): Promise<TerminalSession> {
+    const client = await connectSsh({
+        ...target.config,
+        keepaliveIntervalMs: target.config.keepaliveIntervalMs ?? SSH_KEEPALIVE_INTERVAL_MS,
+    });
+
+    const pty: PseudoTtyOptions = {
+        cols: target.cols,
+        rows: target.rows,
+        term: "xterm-256color",
+    };
+
+    return new Promise<TerminalSession>((resolve, reject) => {
+        let settled = false;
+        let closed = false;
+        let ended = false;
+        let exitCode: number | null | undefined;
+        let exitSignal: string | null | undefined;
+        let channel: ClientChannel | null = null;
+
+        const teardown = () => {
+            if (closed) return;
+            closed = true;
+            try {
+                channel?.close();
+            } catch {}
+            try {
+                client.end();
+            } catch {}
+        };
+
+        const finishExit = (code?: number | null, signal?: string | null) => {
+            if (ended || closed) {
+                teardown();
+                return;
+            }
+            ended = true;
+            const resolvedCode = code !== undefined ? code : exitCode;
+            const resolvedSignal = signal !== undefined ? signal : exitSignal;
+            sink.control({ type: "exit", message: formatSshExitStatus(resolvedCode, resolvedSignal) });
+            teardown();
+            sink.close();
+        };
+
+        const finishError = (error: unknown) => {
+            if (ended || closed) {
+                teardown();
+                return;
+            }
+            ended = true;
+            sink.control({ type: "error", message: mapSshError(error, target.config.host, target.config.port).message });
+            teardown();
+            sink.close();
+        };
+
+        const onChannel = (error: Error | undefined, stream: ClientChannel) => {
+            if (settled) return;
+            settled = true;
+
+            if (error) {
+                client.end();
+                reject(mapSshError(error, target.config.host, target.config.port));
+                return;
+            }
+
+            channel = stream;
+
+            stream.on("data", (chunk: Buffer) => {
+                if (!closed) {
+                    sink.output(chunk);
+                }
+            });
+
+            stream.stderr.on("data", (chunk: Buffer) => {
+                if (!closed) {
+                    sink.output(chunk);
+                }
+            });
+
+            stream.on("exit", (code: number | null, signal?: string | null) => {
+                exitCode = code;
+                exitSignal = signal;
+            });
+
+            stream.on("error", (streamError: Error) => {
+                finishError(streamError);
+            });
+
+            client.on("error", (clientError: Error) => {
+                finishError(clientError);
+            });
+
+            stream.once("close", (code?: number | null, signal?: string | null) => {
+                finishExit(code, signal);
+            });
+
+            client.once("close", () => {
+                finishExit();
+            });
+
+            resolve({
+                write(data: string) {
+                    if (!closed && stream.writable && !stream.destroyed) {
+                        stream.write(data);
+                    }
+                },
+                resize(cols: number, rows: number) {
+                    if (!closed && stream.writable && !stream.destroyed) {
+                        stream.setWindow(rows, cols, 0, 0);
+                    }
+                },
+                close() {
+                    teardown();
+                },
+            });
+        };
+
+        try {
+            if (target.shell === "auto") {
+                client.shell(pty, onChannel);
+            } else {
+                client.exec(target.shell, { pty }, onChannel);
+            }
+        } catch (error) {
+            if (!settled) {
+                settled = true;
+                client.end();
+                reject(mapSshError(error, target.config.host, target.config.port));
+            }
+        }
+    });
 }

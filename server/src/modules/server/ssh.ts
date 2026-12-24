@@ -9,6 +9,7 @@ export type SshConnectionConfig = {
     privateKey?: string | null;
     password?: string | null;
     readyTimeoutMs?: number;
+    keepaliveIntervalMs?: number;
 };
 
 export type SshExecResult = {
@@ -96,6 +97,7 @@ export function connectSsh(config: SshConnectionConfig): Promise<Client> {
             port: config.port,
             username: config.username,
             readyTimeout: config.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS,
+            ...(config.keepaliveIntervalMs !== undefined ? { keepaliveInterval: config.keepaliveIntervalMs } : {}),
             ...(config.privateKey ? { privateKey: normalizePrivateKey(config.privateKey) } : {}),
             ...(config.password ? { password: config.password } : {}),
         };

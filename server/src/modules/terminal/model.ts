@@ -4,14 +4,23 @@ const shell = t.Union([t.Literal("auto"), t.Literal("/bin/bash"), t.Literal("/bi
     default: "auto",
 });
 
+const size = {
+    cols: t.Numeric({ minimum: 1, maximum: 1000, default: 80 }),
+    rows: t.Numeric({ minimum: 1, maximum: 1000, default: 24 }),
+};
+
 export const TerminalModel = {
-    query: t.Object({
+    podQuery: t.Object({
         serviceId: t.Optional(t.String({ minLength: 1 })),
         podName: t.String({ minLength: 1 }),
         container: t.String({ minLength: 1 }),
         shell,
-        cols: t.Numeric({ minimum: 1, maximum: 1000, default: 80 }),
-        rows: t.Numeric({ minimum: 1, maximum: 1000, default: 24 }),
+        ...size,
+    }),
+    serverQuery: t.Object({
+        serverId: t.String({ minLength: 1 }),
+        shell,
+        ...size,
     }),
     message: t.Union([
         t.Object({

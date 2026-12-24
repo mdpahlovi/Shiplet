@@ -1,11 +1,12 @@
-import { isOrganizationManager, type Actor } from "../../lib/access";
+import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/access";
 import { Forbidden, NotFound } from "../../lib/errors";
 import { cluster, core, namespace, release } from "../../lib/kubernetes";
+import { Server } from "../server/service";
 import { Service } from "../service/service";
 import type { TerminalModel } from "./model";
-import { openExecSession, type TerminalSink } from "./session";
+import { openExecSession, openSshSession, type TerminalSink } from "./session";
 
-async function resolveTarget(actor: Actor, serviceId?: string) {
+async function resolvePodTarget(actor: Actor, serviceId?: string) {
     if (serviceId) {
         const row = await Service.find(actor, serviceId);
         return { namespace: row.namespace, release: row.releaseName };
@@ -17,8 +18,8 @@ async function resolveTarget(actor: Actor, serviceId?: string) {
 }
 
 export abstract class Terminal {
-    static async open(actor: Actor, query: TerminalModel["query"], sink: TerminalSink) {
-        const target = await resolveTarget(actor, query.serviceId);
+    static async openPod(actor: Actor, query: TerminalModel["podQuery"], sink: TerminalSink) {
+        const target = await resolvePodTarget(actor, query.serviceId);
 
         const pod = await cluster(() =>
             core.readNamespacedPod({
@@ -44,6 +45,22 @@ export abstract class Terminal {
                 namespace: target.namespace,
                 podName: query.podName,
                 container: query.container,
+                shell: query.shell,
+                cols: query.cols,
+                rows: query.rows,
+            },
+            sink,
+        );
+    }
+
+    static async openServer(actor: Actor, query: TerminalModel["serverQuery"], sink: TerminalSink) {
+        const row = await Server.find(actor, query.serverId);
+        await assertCanManage(actor, row.userId);
+        const config = await Server.resolveConnectionConfig(actor, row);
+
+        return openSshSession(
+            {
+                config,
                 shell: query.shell,
                 cols: query.cols,
                 rows: query.rows,
