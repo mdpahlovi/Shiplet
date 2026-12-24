@@ -16,11 +16,23 @@ const pods = t.Object({
     initContainers: t.Array(t.String()),
 });
 
+const node = t.Object({
+    name: t.String(),
+    role: t.String(),
+    bootId: t.Nullable(t.String()),
+    machineId: t.Nullable(t.String()),
+});
+
 export const ShipletModel = {
     resourceResponse: t.Object({
         success: t.Boolean(),
         message: t.String(),
         data: t.Object({ pods: t.Array(pods) }),
+    }),
+    nodesResponse: t.Object({
+        success: t.Boolean(),
+        message: t.String(),
+        data: t.Array(node),
     }),
 } as const;
 

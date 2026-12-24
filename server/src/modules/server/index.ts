@@ -15,7 +15,8 @@ export const server = new Elysia({ name: "server", prefix: "api/servers" })
         detail: {
             tags: ["Servers"],
             summary: "List servers",
-            description: "Lists servers in the active organization that are shared or owned by the current user, with search and pagination.",
+            description:
+                "Lists servers in the active organization that are shared or owned by the current user, with search and pagination.",
         },
     })
     .post("/", (ctx) => Server.create(getActor(ctx), ctx.body), {
@@ -116,7 +117,7 @@ export const server = new Elysia({ name: "server", prefix: "api/servers" })
                 tags: ["Servers"],
                 summary: "Stream server metrics (SSE)",
                 description:
-                    "Streams live CPU usage percentage, RAM used/total, root storage used/total, and network input/output rates over Server-Sent Events.",
+                    "Streams live host identifiers, CPU usage percentage, RAM used/total, root storage used/total, and network input/output rates over Server-Sent Events.",
             },
         },
     );

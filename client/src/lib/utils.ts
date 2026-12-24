@@ -68,6 +68,14 @@ export function workloadStatusBadgeClass(status: string): string {
     return muted
 }
 
+export function nodeRoleBadgeClass(role: string): string {
+    const blue = 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/20'
+    const muted = 'bg-muted text-muted-foreground border-border'
+
+    if (role === 'Control Plane') return blue
+    return muted
+}
+
 export function resolveServerSelection(currentServer: string | undefined, servers: readonly Server[] | undefined): string | undefined {
     if (!servers || servers.length === 0) return undefined
     if (currentServer && servers.some((server) => server.id === currentServer)) {

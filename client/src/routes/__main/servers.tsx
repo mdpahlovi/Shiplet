@@ -11,6 +11,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -20,9 +21,10 @@ import { Progress } from '@/components/ui/progress'
 import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
-import type { ErrorResponse, Server, ServerMetrics, ServerTestResult, SshKey } from '@/lib/api'
-import { SERVER_AUTH_TYPE_OPTIONS, serversApi, sshKeysApi } from '@/lib/api'
+import type { ErrorResponse, Server, ServerMetrics, ServerTestResult, ShipletNode, SshKey } from '@/lib/api'
+import { SERVER_AUTH_TYPE_OPTIONS, serversApi, shipletApi, sshKeysApi } from '@/lib/api'
 import { formatBytes } from '@/lib/format'
+import { nodeRoleBadgeClass } from '@/lib/utils'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
@@ -86,6 +88,36 @@ type ServerDiagnostics = {
     server: string
     result: ServerTestResult | null
     error?: string
+}
+
+function normalizeHostId(value: string | null | undefined): string | null {
+    const trimmed = value?.trim().toLowerCase()
+    return trimmed || null
+}
+
+function findMatchingNode(nodes: readonly ShipletNode[], metrics: ServerMetrics | null): ShipletNode | null {
+    if (!metrics || nodes.length === 0) return null
+
+    const bootId = normalizeHostId(metrics.bootId)
+    const machineId = normalizeHostId(metrics.machineId)
+    if (!bootId && !machineId) return null
+
+    if (bootId && machineId) {
+        const exactMatch = nodes.find((node) => normalizeHostId(node.bootId) === bootId && normalizeHostId(node.machineId) === machineId)
+        if (exactMatch) return exactMatch
+    }
+
+    if (machineId) {
+        const machineMatches = nodes.filter((node) => normalizeHostId(node.machineId) === machineId)
+        if (machineMatches.length === 1) return machineMatches[0]
+    }
+
+    if (bootId) {
+        const bootMatches = nodes.filter((node) => normalizeHostId(node.bootId) === bootId)
+        if (bootMatches.length === 1) return bootMatches[0]
+    }
+
+    return null
 }
 
 function ServerFormDialog({
@@ -331,12 +363,14 @@ function ServerFormDialog({
 
 function ServerCard({
     server,
+    nodes,
     onEdit,
     onDelete,
     onTest,
     testingId,
 }: {
     server: Server
+    nodes: readonly ShipletNode[]
     onEdit: (server: Server) => void
     onDelete: (server: Server) => void
     onTest: (server: Server) => void
@@ -345,6 +379,8 @@ function ServerCard({
     const [metrics, setMetrics] = useState<ServerMetrics | null>(null)
     const [connectionState, setConnectionState] = useState<'connecting' | 'online' | 'offline'>('connecting')
     const [reconnectCount, setReconnectCount] = useState(0)
+
+    const node = useMemo(() => findMatchingNode(nodes, metrics), [nodes, metrics])
 
     useEffect(() => {
         let active = true
@@ -389,7 +425,14 @@ function ServerCard({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>{server.name}</CardTitle>
+                <CardTitle className="flex min-w-0 items-center gap-2">
+                    <span className="truncate">{server.name}</span>
+                    {node ? (
+                        <Badge variant="outline" className={nodeRoleBadgeClass(node.role)}>
+                            {node.role}
+                        </Badge>
+                    ) : null}
+                </CardTitle>
                 <CardDescription>
                     {server.username}@{server.host}:{server.port}
                 </CardDescription>
@@ -531,6 +574,12 @@ function ServersPage() {
     })
     const sshKeys = sshKeysData?.data.data ?? []
 
+    const { data: nodesData } = useQuery({
+        queryKey: ['shiplet-nodes'],
+        queryFn: shipletApi.nodes,
+    })
+    const nodes = nodesData?.data.data ?? []
+
     const deleteMutation = useMutation({
         mutationFn: (id: string) => serversApi.remove(id),
         onSuccess: async (response) => {
@@ -640,6 +689,7 @@ function ServersPage() {
                             <ServerCard
                                 key={srv.id}
                                 server={srv}
+                                nodes={nodes}
                                 onEdit={openEdit}
                                 onDelete={setDeleting}
                                 onTest={(s) => testMutation.mutate(s)}

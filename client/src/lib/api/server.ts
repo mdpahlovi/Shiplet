@@ -38,6 +38,8 @@ export type ServerExecResult = {
 
 export type ServerMetrics = {
     timestamp: string
+    bootId: string | null
+    machineId: string | null
     cpu: {
         usagePercent: number
     }

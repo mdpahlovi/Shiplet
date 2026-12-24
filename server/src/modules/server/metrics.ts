@@ -9,6 +9,8 @@ export const MIN_METRICS_INTERVAL_MS = 1000;
 export const MAX_METRICS_INTERVAL_MS = 10000;
 
 export type RawMetricsSample = {
+    bootId: string | null;
+    machineId: string | null;
     uptimeSec: number;
     cpu: {
         total: number;
@@ -30,6 +32,8 @@ export type RawMetricsSample = {
 
 export type ServerMetrics = {
     timestamp: string;
+    bootId: string | null;
+    machineId: string | null;
     cpu: {
         usagePercent: number;
     };
@@ -66,9 +70,16 @@ export function clampMetricsInterval(intervalMs?: number): number {
 export function buildMetricsCommand(intervalMs = DEFAULT_METRICS_INTERVAL_MS): string {
     const intervalSec = Math.max(1, Math.round(clampMetricsInterval(intervalMs) / 1000));
     return [
+        "BOOT_ID=$(head -n 1 /proc/sys/kernel/random/boot_id 2>/dev/null || true)",
+        "MACHINE_ID=$(head -n 1 /etc/machine-id 2>/dev/null || true)",
+        'if [ -z "$MACHINE_ID" ] || [ "$MACHINE_ID" = "uninitialized" ]; then',
+        "  MACHINE_ID=$(head -n 1 /var/lib/dbus/machine-id 2>/dev/null || true)",
+        "fi",
         "while true; do",
         `  echo '${METRICS_FRAME_BEGIN}'`,
         "  cat /proc/uptime",
+        "  echo '===ID==='",
+        `  printf 'boot_id=%s\\nmachine_id=%s\\n' "$BOOT_ID" "$MACHINE_ID"`,
         "  echo '===CPU==='",
         "  head -n 1 /proc/stat",
         "  echo '===MEM==='",
@@ -81,6 +92,30 @@ export function buildMetricsCommand(intervalMs = DEFAULT_METRICS_INTERVAL_MS): s
         `  sleep ${intervalSec}`,
         "done",
     ].join("\n");
+}
+
+function normalizeIdentityValue(raw: string | undefined): string | null {
+    const value = raw?.trim();
+    if (!value || value.toLowerCase() === "uninitialized") {
+        return null;
+    }
+    return value;
+}
+
+function parseIdentitySection(section: string): { bootId: string | null; machineId: string | null } {
+    let bootId: string | null = null;
+    let machineId: string | null = null;
+
+    for (const rawLine of section.split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (line.startsWith("boot_id=")) {
+            bootId = normalizeIdentityValue(line.slice("boot_id=".length));
+        } else if (line.startsWith("machine_id=")) {
+            machineId = normalizeIdentityValue(line.slice("machine_id=".length));
+        }
+    }
+
+    return { bootId, machineId };
 }
 
 function parseCpuLine(section: string): { total: number; idle: number } {
@@ -165,6 +200,7 @@ function parseNetworkSection(section: string): { rxBytes: number; txBytes: numbe
 }
 
 export function parseMetricsFrame(frame: string): RawMetricsSample | null {
+    const idIdx = frame.indexOf("===ID===");
     const cpuIdx = frame.indexOf("===CPU===");
     const memIdx = frame.indexOf("===MEM===");
     const dfIdx = frame.indexOf("===DF===");
@@ -174,8 +210,11 @@ export function parseMetricsFrame(frame: string): RawMetricsSample | null {
         return null;
     }
 
-    const uptimePart = frame.slice(0, cpuIdx).trim();
+    const hasIdSection = idIdx !== -1 && idIdx < cpuIdx;
+    const uptimePart = frame.slice(0, hasIdSection ? idIdx : cpuIdx).trim();
     const uptimeSec = Number.parseFloat(uptimePart.split(/\s+/)[0] ?? "0") || 0;
+    const idSection = hasIdSection ? frame.slice(idIdx + "===ID===".length, cpuIdx) : "";
+    const { bootId, machineId } = parseIdentitySection(idSection);
 
     const cpuSection = frame.slice(cpuIdx + "===CPU===".length, memIdx);
     const memSection = frame.slice(memIdx + "===MEM===".length, dfIdx);
@@ -183,6 +222,8 @@ export function parseMetricsFrame(frame: string): RawMetricsSample | null {
     const netSection = frame.slice(netIdx + "===NET===".length);
 
     return {
+        bootId,
+        machineId,
         uptimeSec,
         cpu: parseCpuLine(cpuSection),
         memory: parseMemorySection(memSection),
@@ -192,10 +233,12 @@ export function parseMetricsFrame(frame: string): RawMetricsSample | null {
 }
 
 export function computeServerMetrics(current: RawMetricsSample, previous: RawMetricsSample | null, timestamp = new Date()): ServerMetrics {
+    const baseline = previous && (!previous.bootId || !current.bootId || previous.bootId === current.bootId) ? previous : null;
+
     let cpuUsagePercent = 0;
-    if (previous) {
-        const totalDelta = current.cpu.total - previous.cpu.total;
-        const idleDelta = current.cpu.idle - previous.cpu.idle;
+    if (baseline) {
+        const totalDelta = current.cpu.total - baseline.cpu.total;
+        const idleDelta = current.cpu.idle - baseline.cpu.idle;
         if (totalDelta > 0) {
             cpuUsagePercent = round2(clampPercent(((totalDelta - idleDelta) / totalDelta) * 100));
         }
@@ -211,16 +254,18 @@ export function computeServerMetrics(current: RawMetricsSample, previous: RawMet
 
     let rxBytesPerSec = 0;
     let txBytesPerSec = 0;
-    if (previous) {
-        const dt = current.uptimeSec - previous.uptimeSec;
+    if (baseline) {
+        const dt = current.uptimeSec - baseline.uptimeSec;
         if (dt > 0) {
-            rxBytesPerSec = Math.max(0, Math.round((current.network.rxBytes - previous.network.rxBytes) / dt));
-            txBytesPerSec = Math.max(0, Math.round((current.network.txBytes - previous.network.txBytes) / dt));
+            rxBytesPerSec = Math.max(0, Math.round((current.network.rxBytes - baseline.network.rxBytes) / dt));
+            txBytesPerSec = Math.max(0, Math.round((current.network.txBytes - baseline.network.txBytes) / dt));
         }
     }
 
     return {
         timestamp: timestamp.toISOString(),
+        bootId: current.bootId,
+        machineId: current.machineId,
         cpu: {
             usagePercent: cpuUsagePercent,
         },

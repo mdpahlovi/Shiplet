@@ -6,7 +6,13 @@ import { Server as SshServer, utils as sshUtils } from "ssh2";
 import { app } from "../src/app";
 import { db } from "../src/database";
 import { server } from "../src/database/schema";
-import { computeServerMetrics, METRICS_FRAME_BEGIN, METRICS_FRAME_END, parseMetricsFrame } from "../src/modules/server/metrics";
+import {
+    buildMetricsCommand,
+    computeServerMetrics,
+    METRICS_FRAME_BEGIN,
+    METRICS_FRAME_END,
+    parseMetricsFrame,
+} from "../src/modules/server/metrics";
 import { createTestUser, request, type TestUser } from "./helpers";
 
 function createTestSshServer(options: { acceptedPublicKeys: Set<string>; password: string; username: string }) {
@@ -25,7 +31,11 @@ function createTestSshServer(options: { acceptedPublicKeys: Set<string>; passwor
                     const parsed = sshUtils.parseKey(rawPub);
                     if (parsed instanceof Error) continue;
                     const pubBlob = parsed.getPublicSSH();
-                    if (ctx.key.algo === parsed.type && ctx.key.data.length === pubBlob.length && crypto.timingSafeEqual(ctx.key.data, pubBlob)) {
+                    if (
+                        ctx.key.algo === parsed.type &&
+                        ctx.key.data.length === pubBlob.length &&
+                        crypto.timingSafeEqual(ctx.key.data, pubBlob)
+                    ) {
                         if (!ctx.signature || (ctx.blob && parsed.verify(ctx.blob, ctx.signature, ctx.hashAlgo) === true)) {
                             return ctx.accept();
                         }
@@ -53,6 +63,9 @@ function createTestSshServer(options: { acceptedPublicKeys: Set<string>; passwor
                         const frame1 = [
                             METRICS_FRAME_BEGIN,
                             "1000.00 3900.00",
+                            "===ID===",
+                            "boot_id=6f1c2e3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a",
+                            "machine_id=0123456789abcdef0123456789abcdef",
                             "===CPU===",
                             "cpu  1000 0 500 8500 0 0 0 0 0 0",
                             "===MEM===",
@@ -68,6 +81,9 @@ function createTestSshServer(options: { acceptedPublicKeys: Set<string>; passwor
                         const frame2 = [
                             METRICS_FRAME_BEGIN,
                             "1002.00 3901.50",
+                            "===ID===",
+                            "boot_id=6f1c2e3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a",
+                            "machine_id=0123456789abcdef0123456789abcdef",
                             "===CPU===",
                             "cpu  1200 0 550 8750 0 0 0 0 0 0",
                             "===MEM===",
@@ -106,6 +122,9 @@ describe("server SSH helpers", () => {
     it("parses metrics frames and computes CPU, RAM, storage, and network deltas", () => {
         const raw1 = [
             "100.00 300.00",
+            "===ID===",
+            "boot_id=11111111-2222-3333-4444-555555555555",
+            "machine_id=abcdef0123456789abcdef0123456789",
             "===CPU===",
             "cpu  1000 0 500 8500 0 0 0 0 0 0",
             "===MEM===",
@@ -120,6 +139,9 @@ describe("server SSH helpers", () => {
         ].join("\n");
         const raw2 = [
             "102.00 301.00",
+            "===ID===",
+            "boot_id=11111111-2222-3333-4444-555555555555",
+            "machine_id=abcdef0123456789abcdef0123456789",
             "===CPU===",
             "cpu  1200 0 550 8750 0 0 0 0 0 0",
             "===MEM===",
@@ -139,6 +161,8 @@ describe("server SSH helpers", () => {
         expect(sample2).not.toBeNull();
 
         const m1 = computeServerMetrics(sample1!, null);
+        expect(m1.bootId).toBe("11111111-2222-3333-4444-555555555555");
+        expect(m1.machineId).toBe("abcdef0123456789abcdef0123456789");
         expect(m1.cpu.usagePercent).toBe(0);
         expect(m1.memory).toEqual({
             usedBytes: 2097152 * 1024,
@@ -158,6 +182,8 @@ describe("server SSH helpers", () => {
         });
 
         const m2 = computeServerMetrics(sample2!, sample1!);
+        expect(m2.bootId).toBe("11111111-2222-3333-4444-555555555555");
+        expect(m2.machineId).toBe("abcdef0123456789abcdef0123456789");
         expect(m2.cpu.usagePercent).toBe(50);
         expect(m2.network).toEqual({
             rxBytesPerSec: 10000,
@@ -165,6 +191,60 @@ describe("server SSH helpers", () => {
             rxTotalBytes: 30000,
             txTotalBytes: 10000,
         });
+
+        const rebooted = computeServerMetrics({ ...sample2!, bootId: "99999999-2222-3333-4444-555555555555" }, sample1!);
+        expect(rebooted.bootId).toBe("99999999-2222-3333-4444-555555555555");
+        expect(rebooted.cpu.usagePercent).toBe(0);
+        expect(rebooted.network.rxBytesPerSec).toBe(0);
+        expect(rebooted.network.txBytesPerSec).toBe(0);
+    });
+
+    it("normalizes missing or uninitialized bootId and machineId to null", () => {
+        const uninitialized = parseMetricsFrame(
+            [
+                "100.00 300.00",
+                "===ID===",
+                "boot_id=",
+                "machine_id=uninitialized",
+                "===CPU===",
+                "cpu  1000 0 500 8500 0 0 0 0 0 0",
+                "===MEM===",
+                "MemTotal:        8388608 kB",
+                "MemAvailable:    6291456 kB",
+                "===DF===",
+                "/dev/sda1 1000000000 250000000 750000000 25% /",
+                "===NET===",
+                "  eth0:10000 10 0 0 0 0 0 0 4000 5 0 0 0 0 0 0",
+            ].join("\n"),
+        );
+        expect(uninitialized).not.toBeNull();
+        expect(uninitialized!.bootId).toBeNull();
+        expect(uninitialized!.machineId).toBeNull();
+
+        const withoutIdSection = parseMetricsFrame(
+            [
+                "100.00 300.00",
+                "===CPU===",
+                "cpu  1000 0 500 8500 0 0 0 0 0 0",
+                "===MEM===",
+                "MemTotal:        8388608 kB",
+                "MemAvailable:    6291456 kB",
+                "===DF===",
+                "/dev/sda1 1000000000 250000000 750000000 25% /",
+                "===NET===",
+                "  eth0:10000 10 0 0 0 0 0 0 4000 5 0 0 0 0 0 0",
+            ].join("\n"),
+        );
+        expect(withoutIdSection).not.toBeNull();
+        expect(withoutIdSection!.bootId).toBeNull();
+        expect(withoutIdSection!.machineId).toBeNull();
+        expect(withoutIdSection!.uptimeSec).toBe(100);
+
+        const command = buildMetricsCommand(2000);
+        expect(command).toContain("/proc/sys/kernel/random/boot_id");
+        expect(command).toContain("/etc/machine-id");
+        expect(command).toContain("/var/lib/dbus/machine-id");
+        expect(command).toContain("===ID===");
     });
 });
 
@@ -563,8 +643,12 @@ describe("servers API", () => {
                 .map((line) => JSON.parse(line.slice("data:".length).trim()));
 
             expect(dataLines.length).toBe(2);
+            expect(dataLines[0].bootId).toBe("6f1c2e3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a");
+            expect(dataLines[0].machineId).toBe("0123456789abcdef0123456789abcdef");
             expect(dataLines[0].memory.usagePercent).toBe(25);
             expect(dataLines[0].storage.usagePercent).toBe(25);
+            expect(dataLines[1].bootId).toBe("6f1c2e3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a");
+            expect(dataLines[1].machineId).toBe("0123456789abcdef0123456789abcdef");
             expect(dataLines[1].cpu.usagePercent).toBe(50);
             expect(dataLines[1].network.rxBytesPerSec).toBe(10000);
             expect(dataLines[1].network.txBytesPerSec).toBe(5000);

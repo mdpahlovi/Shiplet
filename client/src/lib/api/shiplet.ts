@@ -21,6 +21,14 @@ export type ShipletResource = {
     pods: ShipletPod[]
 }
 
+export type ShipletNode = {
+    name: string
+    role: string
+    bootId: string | null
+    machineId: string | null
+}
+
 export const shipletApi = {
     resource: () => axios.get<AxiosResponse<ShipletResource>>(`/shiplet/resources`),
+    nodes: () => axios.get<AxiosResponse<ShipletNode[]>>(`/shiplet/nodes`),
 }

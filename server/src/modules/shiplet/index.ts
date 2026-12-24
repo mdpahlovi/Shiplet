@@ -16,4 +16,13 @@ export const shiplet = new Elysia({ name: "shiplet", prefix: "api/shiplet" })
             summary: "Get shiplet runtime resources",
             description: "Lists Kubernetes pods and containers running for shiplet.",
         },
+    })
+    .get("/nodes", (ctx) => Shiplet.getNodes(getActor(ctx)), {
+        auth: true,
+        response: { 200: ShipletModel.nodesResponse, 403: errorResponse, 502: errorResponse },
+        detail: {
+            tags: ["Shiplet"],
+            summary: "List cluster nodes",
+            description: "Lists Kubernetes cluster nodes with their name, role, boot ID, and machine ID.",
+        },
     });
