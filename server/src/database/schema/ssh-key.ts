@@ -14,7 +14,7 @@ export const sshKey = pgTable(
         name: text("name").notNull(),
         description: text("description"),
         publicKey: text("public_key").notNull(),
-        privateKey: text("private_key"),
+        privateKey: text("private_key").notNull(),
         fingerprint: text("fingerprint").notNull(),
         shared: boolean("shared").notNull().default(false),
         organizationId: text("organization_id")

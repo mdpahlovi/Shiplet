@@ -174,7 +174,6 @@ describe("servers API", () => {
     let outsider: TestUser;
     let sshKeyId: string;
     let sshPublicKey: string;
-    let pubOnlyKeyId: string;
 
     const acceptedKeys = new Set<string>();
     let sshTestServer: SshServer;
@@ -193,13 +192,6 @@ describe("servers API", () => {
         sshKeyId = generated.body.data.id;
         sshPublicKey = generated.body.data.publicKey;
         acceptedKeys.add(sshPublicKey);
-
-        const pubOnly = await request("POST", "/api/ssh-keys", {
-            cookie: owner.cookie,
-            body: { name: "Public Only Key", publicKey: sshPublicKey },
-        });
-        expect(pubOnly.status).toBe(200);
-        pubOnlyKeyId = pubOnly.body.data.id;
 
         const started = await createTestSshServer({
             acceptedPublicKeys: acceptedKeys,
@@ -224,18 +216,26 @@ describe("servers API", () => {
         expect(res.status).toBe(422);
     });
 
-    it("rejects creating an ssh_key server without a key or with a public-only key", async () => {
+    it("rejects creating or updating a public-only SSH key", async () => {
+        const pubOnlyCreate = await request("POST", "/api/ssh-keys", {
+            cookie: owner.cookie,
+            body: { name: "Public Only Key", publicKey: sshPublicKey },
+        });
+        expect(pubOnlyCreate.status).toBe(400);
+
+        const pubOnlyUpdate = await request("PUT", `/api/ssh-keys/${sshKeyId}`, {
+            cookie: owner.cookie,
+            body: { publicKey: sshPublicKey },
+        });
+        expect(pubOnlyUpdate.status).toBe(400);
+    });
+
+    it("rejects creating an ssh_key server without a key", async () => {
         const missingKey = await request("POST", "/api/servers", {
             cookie: owner.cookie,
             body: { name: "Missing Key VPS", host: "127.0.0.1", authType: "ssh_key" },
         });
         expect(missingKey.status).toBe(400);
-
-        const publicOnly = await request("POST", "/api/servers", {
-            cookie: owner.cookie,
-            body: { name: "PubOnly VPS", host: "127.0.0.1", authType: "ssh_key", sshKeyId: pubOnlyKeyId },
-        });
-        expect(publicOnly.status).toBe(400);
     });
 
     it("creates a server with an SSH key and never exposes sensitive fields", async () => {

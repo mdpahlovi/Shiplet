@@ -20,7 +20,7 @@ import { Progress } from '@/components/ui/progress'
 import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
-import type { ErrorResponse, Server, ServerAuthType, ServerMetrics, ServerTestResult, SshKey } from '@/lib/api'
+import type { ErrorResponse, Server, ServerMetrics, ServerTestResult, SshKey } from '@/lib/api'
 import { SERVER_AUTH_TYPE_OPTIONS, serversApi, sshKeysApi } from '@/lib/api'
 import { formatBytes } from '@/lib/format'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -100,7 +100,6 @@ function ServerFormDialog({
     sshKeys: SshKey[]
 }) {
     const queryClient = useQueryClient()
-    const usableKeys = useMemo(() => sshKeys.filter((k) => k.hasPrivateKey), [sshKeys])
     const schema = useMemo(() => buildServerFormSchema(editing), [editing])
 
     const saveMutation = useMutation({
@@ -207,7 +206,7 @@ function ServerFormDialog({
             host: editing?.host ?? '',
             port: String(editing?.port ?? 22),
             username: editing?.username ?? 'root',
-            authType: 'ssh_key' as ServerAuthType,
+            authType: editing?.authType ?? 'ssh_key',
             sshKeyId: editing?.sshKeyId ?? '',
             password: '',
             description: editing?.description ?? '',
@@ -267,15 +266,15 @@ function ServerFormDialog({
                                         {(field) => (
                                             <field.FormSelect
                                                 label="SSH Key"
-                                                options={usableKeys.map((k) => ({ label: k.name, value: k.id }))}
-                                                placeholder={usableKeys.length > 0 ? 'Select an SSH key' : 'No keypairs available'}
-                                                disabled={usableKeys.length === 0}
+                                                options={sshKeys.map((k) => ({ label: k.name, value: k.id }))}
+                                                placeholder={sshKeys.length > 0 ? 'Select an SSH key' : 'No SSH keys available'}
+                                                disabled={sshKeys.length === 0}
                                             />
                                         )}
                                     </form.AppField>
-                                    {usableKeys.length === 0 ? (
+                                    {sshKeys.length === 0 ? (
                                         <p className="text-muted-foreground text-xs">
-                                            No SSH keys with a private key found.{' '}
+                                            No SSH keys found.{' '}
                                             <Link
                                                 to="/settings"
                                                 search={{ tab: 'ssh' }}

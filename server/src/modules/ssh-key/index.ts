@@ -25,7 +25,7 @@ export const sshKey = new Elysia({ name: "ssh-key", prefix: "api/ssh-keys" })
             tags: ["SSH Keys"],
             summary: "Create or generate an SSH key",
             description:
-                "Imports an existing SSH key or auto-generates an Ed25519/RSA keypair when key material is omitted. Private keys are encrypted at rest and never returned.",
+                "Imports an existing SSH keypair or auto-generates an Ed25519/RSA keypair when key material is omitted. Private keys are encrypted at rest and never returned.",
         },
     })
     .get("/:id", (ctx) => SshKey.get(getActor(ctx), ctx.params.id), {

@@ -2,7 +2,7 @@ import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "../../database";
 import { server, sshKey } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, visibleTo, type Actor } from "../../lib/access";
-import { decryptNullable, encryptNullable } from "../../lib/crypto";
+import { decrypt, decryptNullable, encryptNullable } from "../../lib/crypto";
 import { BadRequest, NotFound } from "../../lib/errors";
 import { SshKey } from "../ssh-key/service";
 import { openServerMetricsStream } from "./metrics";
@@ -48,16 +48,11 @@ export abstract class Server {
                 throw new BadRequest("Attached SSH key no longer exists");
             }
 
-            const privateKey = decryptNullable(key.privateKey);
-            if (!privateKey) {
-                throw new BadRequest("Attached SSH key has no private key");
-            }
-
             return {
                 host: row.host,
                 port: row.port,
                 username: row.username,
-                privateKey,
+                privateKey: decrypt(key.privateKey),
             };
         }
 
@@ -71,14 +66,6 @@ export abstract class Server {
             username: row.username,
             password: row.password,
         };
-    }
-
-    private static async assertUsableSshKey(actor: Actor, sshKeyId: string) {
-        const key = await SshKey.find(actor, sshKeyId);
-        if (!key.privateKey) {
-            throw new BadRequest("Selected SSH key has no private key");
-        }
-        return key;
     }
 
     static async list(actor: Actor, query: ServerModel["listQuery"]) {
@@ -145,7 +132,7 @@ export abstract class Server {
         if (authType === "ssh_key") {
             const keyId = emptyToNull(body.sshKeyId);
             if (!keyId) throw new BadRequest("An SSH key is required when authType is 'ssh_key'");
-            await Server.assertUsableSshKey(actor, keyId);
+            await SshKey.find(actor, keyId);
             sshKeyId = keyId;
         } else {
             if (!body.password) throw new BadRequest("A password is required when authType is 'password'");
@@ -182,7 +169,7 @@ export abstract class Server {
 
         const nextAuthType = body.authType ?? existing.authType;
         let nextSshKeyId: string | null = existing.sshKeyId;
-        let passwordUpdate: { password?: string | null } = {};
+        let nextPassword: string | null | undefined; // undefined = keep existing
 
         if (nextAuthType === "ssh_key") {
             const requestedKeyId = body.sshKeyId !== undefined ? emptyToNull(body.sshKeyId) : existing.sshKeyId;
@@ -190,16 +177,16 @@ export abstract class Server {
                 throw new BadRequest("An SSH key is required when authType is 'ssh_key'");
             }
             if (requestedKeyId !== existing.sshKeyId) {
-                await Server.assertUsableSshKey(actor, requestedKeyId);
+                await SshKey.find(actor, requestedKeyId);
             }
             nextSshKeyId = requestedKeyId;
             if (existing.authType !== "ssh_key") {
-                passwordUpdate = { password: null };
+                nextPassword = null;
             }
         } else {
             nextSshKeyId = null;
             if (body.password) {
-                passwordUpdate = { password: encryptNullable(body.password) };
+                nextPassword = encryptNullable(body.password);
             } else if (!existing.password) {
                 throw new BadRequest("A password is required when authType is 'password'");
             }
@@ -215,7 +202,7 @@ export abstract class Server {
                 ...(body.username !== undefined && { username: body.username.trim() }),
                 authType: nextAuthType,
                 sshKeyId: nextSshKeyId,
-                ...passwordUpdate,
+                password: nextPassword,
                 ...(body.shared !== undefined && { shared: body.shared }),
             })
             .where(eq(server.id, id))
@@ -247,7 +234,7 @@ export abstract class Server {
         if (authType === "ssh_key") {
             const keyId = emptyToNull(body.sshKeyId);
             if (!keyId) throw new BadRequest("An SSH key is required when authType is 'ssh_key'");
-            const key = await Server.assertUsableSshKey(actor, keyId);
+            const key = await SshKey.find(actor, keyId);
             config = { host, port, username, privateKey: key.privateKey };
         } else {
             if (!body.password) throw new BadRequest("A password is required when authType is 'password'");

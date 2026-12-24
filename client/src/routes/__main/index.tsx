@@ -588,7 +588,6 @@ function DashboardPage() {
     const projectsWithServices = projects.filter((p) => p.services.length > 0).length
     const readyGitProviders = gitProviders.filter(isGitProviderReady).length
     const attentionGitProviders = gitProviders.length - readyGitProviders
-    const usableSshKeys = sshKeys.filter((k) => k.hasPrivateKey).length
 
     const visibleProjects = sortedProjects.slice(0, MAX_DASHBOARD_PROJECTS)
     const visibleServers = servers.slice(0, MAX_DASHBOARD_SERVERS)
@@ -857,19 +856,19 @@ function DashboardPage() {
                             ) : visibleServers.length === 0 ? (
                                 <Empty>
                                     <EmptyHeader>
-                                        <EmptyMedia variant="icon">{usableSshKeys === 0 ? <Key /> : <ServerIcon />}</EmptyMedia>
+                                        <EmptyMedia variant="icon">{sshKeys.length === 0 ? <Key /> : <ServerIcon />}</EmptyMedia>
                                         <EmptyTitle>
-                                            {usableSshKeys === 0 ? 'No servers or SSH keys yet' : 'No remote servers connected'}
+                                            {sshKeys.length === 0 ? 'No servers or SSH keys yet' : 'No remote servers connected'}
                                         </EmptyTitle>
                                         <EmptyDescription>
-                                            {usableSshKeys === 0
+                                            {sshKeys.length === 0
                                                 ? 'Generate an SSH keypair first for passwordless access, or connect a remote server directly.'
                                                 : 'Connect a remote Linux server over SSH to stream live CPU, RAM, and storage utilization.'}
                                         </EmptyDescription>
                                     </EmptyHeader>
                                     <EmptyContent>
                                         <div className="flex flex-wrap items-center justify-center gap-2">
-                                            {usableSshKeys === 0 ? (
+                                            {sshKeys.length === 0 ? (
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
@@ -1087,7 +1086,7 @@ function DashboardPage() {
                             >
                                 <div className="flex items-center justify-between">
                                     <Key size={16} className="text-primary" />
-                                    {usableSshKeys > 0 ? <span className="bg-success size-2 rounded-full" /> : null}
+                                    {sshKeys.length > 0 ? <span className="bg-success size-2 rounded-full" /> : null}
                                 </div>
                                 <div className="flex flex-col gap-1">
                                     <p className="text-foreground text-sm font-medium">SSH Keys</p>

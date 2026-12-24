@@ -8,7 +8,6 @@ const sshKey = t.Object({
     description: t.Nullable(t.String()),
     publicKey: t.String(),
     fingerprint: t.String(),
-    hasPrivateKey: t.Boolean(),
     shared: t.Boolean(),
     userId: t.String(),
     canManage: t.Boolean(),

@@ -9,7 +9,6 @@ export type SshKey = {
     description: string | null
     publicKey: string
     fingerprint: string
-    hasPrivateKey: boolean
     shared: boolean
     userId: string
     canManage: boolean

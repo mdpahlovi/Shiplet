@@ -2,16 +2,15 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "../../database";
 import { sshKey } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, visibleTo, type Actor } from "../../lib/access";
-import { decryptNullable, encryptNullable } from "../../lib/crypto";
-import { NotFound } from "../../lib/errors";
-import { generateSshKeyPair, parseOpenSshPublicKey, resolveImportedKeyPair } from "./keys";
+import { decrypt, encrypt } from "../../lib/crypto";
+import { BadRequest, NotFound } from "../../lib/errors";
+import { generateSshKeyPair, resolveImportedKeyPair } from "./keys";
 import type { SshKeyModel } from "./model";
 
 type SshKeyRow = typeof sshKey.$inferSelect;
 
-const toPublic = ({ privateKey, organizationId: _organizationId, ...rest }: SshKeyRow, canManage: boolean) => ({
+const toPublic = ({ privateKey: _privateKey, organizationId: _organizationId, ...rest }: SshKeyRow, canManage: boolean) => ({
     ...rest,
-    hasPrivateKey: Boolean(privateKey),
     canManage,
 });
 
@@ -27,7 +26,7 @@ export abstract class SshKey {
             .limit(1);
 
         if (!row) throw new NotFound("SSH key not found");
-        return { ...row, privateKey: decryptNullable(row.privateKey) };
+        return { ...row, privateKey: decrypt(row.privateKey) };
     }
 
     static async list(actor: Actor) {
@@ -60,7 +59,7 @@ export abstract class SshKey {
         const rawPublic = body.publicKey?.trim() || "";
 
         let publicKey: string;
-        let privateKey: string | null = null;
+        let privateKey: string;
         let fingerprint: string;
 
         if (rawPrivate) {
@@ -69,9 +68,9 @@ export abstract class SshKey {
             privateKey = resolved.privateKey;
             fingerprint = resolved.fingerprint;
         } else if (rawPublic) {
-            const parsed = parseOpenSshPublicKey(rawPublic);
-            publicKey = parsed.publicKey;
-            fingerprint = parsed.fingerprint;
+            throw new BadRequest(
+                "A private key is required when providing a public key. Leave both key fields blank to auto-generate a keypair.",
+            );
         } else {
             const generated = generateSshKeyPair(body.type ?? "ed25519", name);
             publicKey = generated.publicKey;
@@ -85,7 +84,7 @@ export abstract class SshKey {
                 name,
                 description: emptyToNull(body.description),
                 publicKey,
-                privateKey: encryptNullable(privateKey),
+                privateKey: encrypt(privateKey),
                 fingerprint,
                 shared: body.shared ?? false,
                 organizationId: actor.organizationId,
@@ -114,15 +113,11 @@ export abstract class SshKey {
             const resolved = resolveImportedKeyPair(rawPrivate, rawPublic || undefined, nextName);
             keyUpdates = {
                 publicKey: resolved.publicKey,
-                privateKey: encryptNullable(resolved.privateKey),
+                privateKey: encrypt(resolved.privateKey),
                 fingerprint: resolved.fingerprint,
             };
         } else if (rawPublic) {
-            const parsed = parseOpenSshPublicKey(rawPublic);
-            keyUpdates = {
-                publicKey: parsed.publicKey,
-                fingerprint: parsed.fingerprint,
-            };
+            throw new BadRequest("A private key is required when updating the public key.");
         }
 
         const [row] = await db

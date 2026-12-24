@@ -1037,14 +1037,24 @@ export function RegistriesSettings() {
 /* SSH Keys                                                            */
 /* ------------------------------------------------------------------ */
 
-const sshKeyFormSchema = z.object({
-    name: z.string().trim().min(1, 'Key name is required').max(100),
-    description: z.string().trim().max(500),
-    type: z.enum(['ed25519', 'rsa']),
-    publicKey: z.string().trim(),
-    privateKey: z.string().trim(),
-    shared: z.boolean(),
-})
+const sshKeyFormSchema = z
+    .object({
+        name: z.string().trim().min(1, 'Key name is required').max(100),
+        description: z.string().trim().max(500),
+        type: z.enum(['ed25519', 'rsa']),
+        publicKey: z.string().trim(),
+        privateKey: z.string().trim(),
+        shared: z.boolean(),
+    })
+    .superRefine((values, ctx) => {
+        if (values.publicKey && !values.privateKey) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['privateKey'],
+                message: 'Private key is required when providing a public key',
+            })
+        }
+    })
 
 function SshKeyFormDialog({
     open,
@@ -1115,8 +1125,8 @@ function SshKeyFormDialog({
                     <DialogTitle>{isEditing ? 'Edit SSH Key' : 'Add or Generate SSH Key'}</DialogTitle>
                     <DialogDescription>
                         {isEditing
-                            ? 'Update the SSH key metadata, sharing settings, or provide new key material to rotate it.'
-                            : 'Leave key fields blank to auto-generate a keypair, or paste an existing key.'}
+                            ? 'Update the SSH key metadata, sharing settings, or provide a new private key to rotate it.'
+                            : 'Leave key fields blank to auto-generate a keypair, or paste an existing private key.'}
                     </DialogDescription>
                 </DialogHeader>
                 <form
@@ -1151,7 +1161,7 @@ function SshKeyFormDialog({
                                 placeholder={
                                     isEditing
                                         ? 'Leave blank to keep existing private key'
-                                        : '-----BEGIN PRIVATE KEY-----\n... (leave blank to auto-generate)'
+                                        : '-----BEGIN PRIVATE KEY-----\n(leave blank to auto-generate)'
                                 }
                             />
                         )}
@@ -1164,8 +1174,8 @@ function SshKeyFormDialog({
                                 rows={3}
                                 placeholder={
                                     isEditing
-                                        ? 'Leave blank to keep existing public key'
-                                        : 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... (derived or generated automatically)'
+                                        ? 'Leave blank to derive from new private key or keep existing'
+                                        : 'Optional — derived automatically from the private key'
                                 }
                             />
                         )}
@@ -1266,7 +1276,6 @@ export function SshKeysSettings() {
                                 <div className="flex min-w-0 flex-col gap-1">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <p className="text-sm font-semibold">{k.name}</p>
-                                        <Badge variant="outline">{k.hasPrivateKey ? 'Keypair' : 'Public Only'}</Badge>
                                         {k.shared ? <Badge variant="secondary">Shared</Badge> : null}
                                     </div>
                                     <p className="text-muted-foreground truncate text-xs">
