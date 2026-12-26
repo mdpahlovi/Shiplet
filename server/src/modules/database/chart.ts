@@ -17,6 +17,15 @@ type EngineSpec<E extends DatabaseEngine> = {
     values: (body: BodyOf<E>, secretName: string) => Record<string, unknown>;
 };
 
+// HelmForge postgresql pre-creates auth.database owned by `postgres`, causing migration permission errors.
+// Transfers database ownership to APP_USERNAME after 01-init-users.sh.
+const PG_GRANT_OWNER_SQL = [
+    "\\getenv app_db APP_DATABASE",
+    "\\getenv app_user APP_USERNAME",
+    "SELECT format('ALTER DATABASE %I OWNER TO %I', :'app_db', :'app_user')",
+    "WHERE :'app_db' <> '' AND :'app_user' <> '' \\gexec",
+].join("\n");
+
 const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
     postgresql: {
         chart: "postgresql",
@@ -35,6 +44,11 @@ const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
                 username: body.username,
                 database: body.database,
                 existingSecret: secretName,
+            },
+            initdb: {
+                scripts: {
+                    "02-grant-owner.sql": PG_GRANT_OWNER_SQL,
+                },
             },
         }),
     },
@@ -77,7 +91,14 @@ const ENGINES: { [E in DatabaseEngine]: EngineSpec<E> } = {
                 enabled: true,
                 existingSecret: secretName,
                 ...(body.replica > 0 && { existingKeySecret: secretName }),
-                users: [{ username: body.username, password: body.password, database: body.database }],
+                users: [
+                    {
+                        username: body.username,
+                        password: body.password,
+                        database: body.database,
+                        roles: [{ role: "dbOwner", db: body.database }],
+                    },
+                ],
             },
         }),
     },
