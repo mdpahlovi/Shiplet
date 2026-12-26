@@ -71,7 +71,7 @@ function CreateProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 title: 'Project created',
                 description: `${created.name} is ready for services.`,
             })
-            await navigate({ to: '/projects/$projectId', params: { projectId: created.id } })
+            await navigate({ to: '/projects/$namespace', params: { namespace: created.namespace } })
         },
         onError: (error: ErrorResponse) => {
             toast.add({ type: 'error', title: 'Failed to create project', description: error.message })
@@ -149,7 +149,7 @@ function ImportNamespaceDialog({
                 title: 'Project imported',
                 description: `${imported.name} now uses namespace ${imported.namespace}.`,
             })
-            await navigate({ to: '/projects/$projectId', params: { projectId: imported.id } })
+            await navigate({ to: '/projects/$namespace', params: { namespace: imported.namespace } })
         },
         onError: (error: ErrorResponse) => {
             toast.add({ type: 'error', title: 'Failed to import namespace', description: error.message })
@@ -403,8 +403,8 @@ function ProjectsPage() {
                                 <CardHeader>
                                     <CardTitle className="flex min-w-0 items-center justify-between gap-2">
                                         <Link
-                                            to="/projects/$projectId"
-                                            params={{ projectId: project.id }}
+                                            to="/projects/$namespace"
+                                            params={{ namespace: project.namespace }}
                                             title={project.name}
                                             className="hover:text-primary min-w-0 flex-1 truncate transition-colors"
                                         >
@@ -429,8 +429,8 @@ function ProjectsPage() {
                                                 {project.services.slice(0, 3).map((svc) => (
                                                     <Link
                                                         key={svc.id}
-                                                        to="/projects/$projectId/$serviceId"
-                                                        params={{ projectId: project.id, serviceId: svc.id }}
+                                                        to="/projects/$namespace/$release"
+                                                        params={{ namespace: project.namespace, release: svc.releaseName }}
                                                         className="flex items-center justify-between gap-2 rounded-lg px-1.5 py-0.5"
                                                     >
                                                         <span className="flex min-w-0 items-center gap-1.5">
@@ -481,7 +481,7 @@ function ProjectsPage() {
                                             variant="outline"
                                             size="xs"
                                             nativeButton={false}
-                                            render={<Link to="/projects/$projectId" params={{ projectId: project.id }} />}
+                                            render={<Link to="/projects/$namespace" params={{ namespace: project.namespace }} />}
                                         >
                                             Manage
                                         </Button>

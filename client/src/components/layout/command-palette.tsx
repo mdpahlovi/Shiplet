@@ -77,7 +77,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                 <button
                                     key={prj.id}
                                     type="button"
-                                    onClick={() => go(() => void navigate({ to: '/projects/$projectId', params: { projectId: prj.id } }))}
+                                    onClick={() =>
+                                        go(() => void navigate({ to: '/projects/$namespace', params: { namespace: prj.namespace } }))
+                                    }
                                     className="hover:bg-muted flex items-center justify-between gap-2 rounded-xl px-3 py-2 transition-colors"
                                 >
                                     <div className="flex items-center gap-2">
@@ -101,8 +103,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                         go(
                                             () =>
                                                 void navigate({
-                                                    to: '/projects/$projectId/$serviceId',
-                                                    params: { projectId: svc.projectId, serviceId: svc.id },
+                                                    to: '/projects/$namespace/$release',
+                                                    params: { namespace: svc.namespace, release: svc.releaseName },
                                                 }),
                                         )
                                     }

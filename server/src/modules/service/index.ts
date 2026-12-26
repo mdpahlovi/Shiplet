@@ -19,16 +19,6 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
             description: "Lists services in the organization or a specific project with filtering, search, and pagination.",
         },
     })
-    .get("/:id", (ctx) => Service.get(getActor(ctx), ctx.params.id), {
-        auth: true,
-        params: ServiceModel.params,
-        response: { 200: ServiceModel.serviceResponse, 404: errorResponse },
-        detail: {
-            tags: ["Service"],
-            summary: "Get a service",
-            description: "Retrieves a service by ID.",
-        },
-    })
     .put("/:id", (ctx) => Service.update(getActor(ctx), ctx.params.id, ctx.body), {
         auth: true,
         params: ServiceModel.params,

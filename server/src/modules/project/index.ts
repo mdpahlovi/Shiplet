@@ -1,6 +1,8 @@
 import { Elysia, t } from "elysia";
 import { getActor } from "../../lib/access";
 import { auth } from "../auth";
+import { ServiceModel } from "../service/model";
+import { Service } from "../service/service";
 import { ProjectModel } from "./model";
 import { Project } from "./service";
 
@@ -54,11 +56,21 @@ export const project = new Elysia({ name: "project", prefix: "api/projects" })
             description: "Adopts an existing namespace as a project.",
         },
     })
-    .get("/:id", (ctx) => Project.get(getActor(ctx), ctx.params.id), {
+    .get("/:namespace", (ctx) => Project.get(getActor(ctx), ctx.params.namespace), {
         auth: true,
-        params: ProjectModel.params,
+        params: ProjectModel.namespaceParams,
         response: { 200: ProjectModel.projectResponse, 404: errorResponse },
         detail: { tags: ["Project"], summary: "Get a project" },
+    })
+    .get("/:namespace/services/:release", (ctx) => Service.get(getActor(ctx), ctx.params.namespace, ctx.params.release), {
+        auth: true,
+        params: ServiceModel.releaseParams,
+        response: { 200: ServiceModel.serviceResponse, 404: errorResponse },
+        detail: {
+            tags: ["Service"],
+            summary: "Get a service",
+            description: "Retrieves a service by project namespace and release name.",
+        },
     })
     .put("/:id", (ctx) => Project.update(getActor(ctx), ctx.params.id, ctx.body), {
         auth: true,

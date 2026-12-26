@@ -6,6 +6,7 @@ export type ProjectService = {
     id: string
     name: string
     kind: ServiceKind
+    releaseName: string
 }
 
 export type ProjectOrigin = 'created' | 'imported'
@@ -55,7 +56,7 @@ export type UpdateProjectPayload = {
 
 export const projectsApi = {
     list: (params?: ProjectListParams) => axios.get<AxiosResponse<Project[], 'meta'>>('/projects', { params }),
-    get: (id: string) => axios.get<AxiosResponse<Project>>(`/projects/${id}`),
+    get: (namespace: string) => axios.get<AxiosResponse<Project>>(`/projects/${encodeURIComponent(namespace)}`),
     create: (payload: CreateProjectPayload) => axios.post<AxiosResponse<Project>>('/projects', payload),
     update: (id: string, payload: UpdateProjectPayload) => axios.put<AxiosResponse<Project>>(`/projects/${id}`, payload),
     remove: (id: string) => axios.delete<{ success: boolean; message: string }>(`/projects/${id}`),

@@ -130,6 +130,24 @@ export abstract class Service {
         return row;
     }
 
+    static async findByRelease(actor: Actor, namespace: string, release: string) {
+        const [row] = await db
+            .select({ ...getTableColumns(service), namespace: project.namespace })
+            .from(service)
+            .innerJoin(project, eq(service.projectId, project.id))
+            .where(
+                and(
+                    eq(project.namespace, namespace),
+                    eq(service.releaseName, release),
+                    eq(project.organizationId, actor.organizationId),
+                ),
+            )
+            .limit(1);
+
+        if (!row) throw new NotFound("Service not found");
+        return row;
+    }
+
     static async list(actor: Actor, query: ServiceModel["listQuery"]) {
         const { projectId, kind, search, page, limit } = query;
         const pattern = search ? `%${search.trim()}%` : undefined;
@@ -170,8 +188,8 @@ export abstract class Service {
         };
     }
 
-    static async get(actor: Actor, id: string) {
-        const row = await Service.find(actor, id);
+    static async get(actor: Actor, namespace: string, release: string) {
+        const row = await Service.findByRelease(actor, namespace, release);
         const isManager = await isOrganizationManager(actor);
 
         return {

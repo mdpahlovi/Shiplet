@@ -39,8 +39,10 @@ describe("service API", () => {
     let otherMember: TestUser;
     let outsider: TestUser;
     let projectId: string;
+    let projectNamespace: string;
     let secondProjectId: string;
     let foreignProjectId: string;
+    let foreignProjectNamespace: string;
 
     beforeAll(async () => {
         manager = await createTestUser();
@@ -48,9 +50,13 @@ describe("service API", () => {
         otherMember = await createTestUser({ organizationId: manager.organizationId, role: "member" });
         outsider = await createTestUser();
 
-        projectId = (await seedProject(manager, "Primary Project")).id;
+        const primary = await seedProject(manager, "Primary Project");
+        projectId = primary.id;
+        projectNamespace = primary.namespace;
         secondProjectId = (await seedProject(manager, "Secondary Project")).id;
-        foreignProjectId = (await seedProject(outsider, "Foreign Project")).id;
+        const foreign = await seedProject(outsider, "Foreign Project");
+        foreignProjectId = foreign.id;
+        foreignProjectNamespace = foreign.namespace;
     });
 
     describe("authentication & validation", () => {
@@ -58,7 +64,7 @@ describe("service API", () => {
             const cases: Array<[string, string, unknown?]> = [
                 ["GET", `/api/services/?projectId=${projectId}`],
                 ["POST", "/api/services/", { projectId, name: "Unauth" }],
-                ["GET", "/api/services/anything"],
+                ["GET", "/api/projects/anything/services/anything"],
                 ["PUT", "/api/services/anything", {}],
                 ["DELETE", "/api/services/anything"],
             ];
@@ -259,34 +265,38 @@ describe("service API", () => {
         });
     });
 
-    describe("GET /api/services/:id (get)", () => {
-        it("retrieves a service by id", async () => {
+    describe("GET /api/projects/:namespace/services/:release (get)", () => {
+        it("retrieves a service by namespace and release", async () => {
             const created = await request("POST", "/api/services/", {
                 cookie: member.cookie,
                 body: { projectId, name: "Get Service", releaseName: "get-service" },
             });
             const id = created.body.data.id;
 
-            const ownerView = await request("GET", `/api/services/${id}`, { cookie: member.cookie });
+            const ownerView = await request("GET", `/api/projects/${projectNamespace}/services/get-service`, { cookie: member.cookie });
             expect(ownerView.status).toBe(200);
             expect(ownerView.body.message).toBe("Service retrieved successfully");
             expect(ownerView.body.data).toMatchObject({ id, name: "Get Service", releaseName: "get-service", canManage: true });
 
-            const peerView = await request("GET", `/api/services/${id}`, { cookie: otherMember.cookie });
+            const peerView = await request("GET", `/api/projects/${projectNamespace}/services/get-service`, {
+                cookie: otherMember.cookie,
+            });
             expect(peerView.status).toBe(200);
             expect(peerView.body.data.canManage).toBe(false);
         });
 
-        it("returns 404 for unknown ids and hides other organizations' services", async () => {
-            const missing = await request("GET", "/api/services/does-not-exist", { cookie: manager.cookie });
+        it("returns 404 for unknown releases and hides other organizations' services", async () => {
+            const missing = await request("GET", `/api/projects/${projectNamespace}/services/does-not-exist`, {
+                cookie: manager.cookie,
+            });
             expect(missing.status).toBe(404);
             expect(missing.body.code).toBe("RESOURCE_NOT_FOUND");
 
-            const foreign = await request("POST", "/api/services/", {
+            await request("POST", "/api/services/", {
                 cookie: outsider.cookie,
                 body: { projectId: foreignProjectId, name: "Secret", releaseName: "secret" },
             });
-            const hidden = await request("GET", `/api/services/${foreign.body.data.id}`, { cookie: manager.cookie });
+            const hidden = await request("GET", `/api/projects/${foreignProjectNamespace}/services/secret`, { cookie: manager.cookie });
             expect(hidden.status).toBe(404);
         });
     });
@@ -362,7 +372,7 @@ describe("service API", () => {
             const [row] = await db.select().from(service).where(eq(service.id, id));
             expect(row).toBeUndefined();
 
-            const get = await request("GET", `/api/services/${id}`, { cookie: manager.cookie });
+            const get = await request("GET", `/api/projects/${projectNamespace}/services/delete-me`, { cookie: manager.cookie });
             expect(get.status).toBe(404);
         });
 

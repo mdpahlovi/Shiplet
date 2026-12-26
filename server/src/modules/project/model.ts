@@ -16,6 +16,7 @@ const project = t.Object({
             id: t.String(),
             name: t.String(),
             kind: serviceKind,
+            releaseName: t.String(),
         }),
     ),
     canManage: t.Boolean(),
@@ -37,6 +38,7 @@ export const ProjectModel = {
     origin,
     project,
     params: t.Object({ id: t.String() }),
+    namespaceParams: t.Object({ namespace: t.String() }),
     listQuery: t.Object({
         search: t.Optional(t.String()),
         page: t.Numeric({ minimum: 1, default: 1 }),

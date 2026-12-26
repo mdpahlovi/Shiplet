@@ -45,6 +45,10 @@ export const ServiceModel = {
     description,
     service,
     params: t.Object({ id: t.String() }),
+    releaseParams: t.Object({
+        namespace: t.String(),
+        release: t.String(),
+    }),
     podParams: t.Object({
         id: t.String(),
         podName: t.String({ minLength: 1 }),

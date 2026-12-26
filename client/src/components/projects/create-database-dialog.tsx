@@ -149,8 +149,8 @@ export function CreateDatabaseDialog({
                 description: response.data.message,
             })
             void navigate({
-                to: '/projects/$projectId/$serviceId',
-                params: { projectId, serviceId: created.id },
+                to: '/projects/$namespace/$release',
+                params: { namespace: created.namespace, release: created.releaseName },
             })
         },
         onError: (error: ErrorResponse) => {

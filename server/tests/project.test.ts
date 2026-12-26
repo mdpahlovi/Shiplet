@@ -188,8 +188,8 @@ describe("project API", () => {
         });
     });
 
-    describe("GET /api/projects/:id (get)", () => {
-        it("returns a project by id", async () => {
+    describe("GET /api/projects/:namespace (get)", () => {
+        it("returns a project by namespace", async () => {
             const namespace = randomNs("get");
             createdNamespaces.push(namespace);
             const created = await request("POST", "/api/projects/", {
@@ -198,25 +198,25 @@ describe("project API", () => {
             });
             const id = created.body.data.id;
 
-            const res = await request("GET", `/api/projects/${id}`, { cookie: manager.cookie });
+            const res = await request("GET", `/api/projects/${namespace}`, { cookie: manager.cookie });
             expect(res.status).toBe(200);
             expect(res.body.message).toBe("Project retrieved successfully");
             expect(res.body.data).toMatchObject({ id, name: "Get Me", namespace, origin: "created", status: "Active" });
         });
 
-        it("returns 404 for unknown ids and hides other organizations' projects", async () => {
+        it("returns 404 for unknown namespaces and hides other organizations' projects", async () => {
             const missing = await request("GET", "/api/projects/does-not-exist", { cookie: manager.cookie });
             expect(missing.status).toBe(404);
             expect(missing.body.code).toBe("RESOURCE_NOT_FOUND");
 
             const namespace = randomNs("private");
             createdNamespaces.push(namespace);
-            const created = await request("POST", "/api/projects/", {
+            await request("POST", "/api/projects/", {
                 cookie: manager.cookie,
                 body: { name: "Private", namespace },
             });
 
-            const foreign = await request("GET", `/api/projects/${created.body.data.id}`, { cookie: outsider.cookie });
+            const foreign = await request("GET", `/api/projects/${namespace}`, { cookie: outsider.cookie });
             expect(foreign.status).toBe(404);
         });
     });
@@ -391,7 +391,7 @@ describe("project API", () => {
             expect(res.status).toBe(200);
             expect(res.body).toMatchObject({ success: true, message: "Project deleted successfully" });
 
-            const get = await request("GET", `/api/projects/${id}`, { cookie: manager.cookie });
+            const get = await request("GET", `/api/projects/${namespace}`, { cookie: manager.cookie });
             expect(get.status).toBe(404);
 
             await waitForNamespaceGone(namespace);

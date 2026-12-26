@@ -52,15 +52,15 @@ type DashboardServiceItem = {
     id: string
     name: string
     kind: ServiceKind
-    projectId: string
+    releaseName: string
     projectName: string
     namespace: string
 }
 
 type EnrichedDeployment = ServiceDeployment & {
-    serviceId: string
     serviceName: string
-    projectId: string
+    releaseName: string
+    namespace: string
     projectName: string
 }
 
@@ -141,7 +141,7 @@ function QuickCreateProjectDialog({ open, onOpenChange }: { open: boolean; onOpe
                 title: 'Project created',
                 description: `${created.name} is ready for applications and databases.`,
             })
-            await navigate({ to: '/projects/$projectId', params: { projectId: created.id } })
+            await navigate({ to: '/projects/$namespace', params: { namespace: created.namespace } })
         },
         onError: (error: ErrorResponse) => {
             toast.add({ type: 'error', title: 'Failed to create project', description: error.message })
@@ -455,7 +455,7 @@ function DashboardPage() {
                     id: svc.id,
                     name: svc.name,
                     kind: svc.kind,
-                    projectId: project.id,
+                    releaseName: svc.releaseName,
                     projectName: project.name,
                     namespace: project.namespace,
                 })),
@@ -525,9 +525,9 @@ function DashboardPage() {
             for (const dep of list) {
                 merged.push({
                     ...dep,
-                    serviceId: app.id,
                     serviceName: app.name,
-                    projectId: app.projectId,
+                    releaseName: app.releaseName,
+                    namespace: app.namespace,
                     projectName: app.projectName,
                 })
             }
@@ -770,8 +770,8 @@ function DashboardPage() {
                                                 <div className="flex items-start justify-between gap-2">
                                                     <div className="flex min-w-0 flex-col gap-1">
                                                         <Link
-                                                            to="/projects/$projectId"
-                                                            params={{ projectId: project.id }}
+                                                            to="/projects/$namespace"
+                                                            params={{ namespace: project.namespace }}
                                                             className="text-foreground hover:text-primary block truncate text-sm font-medium transition-colors"
                                                         >
                                                             {project.name}
@@ -787,8 +787,8 @@ function DashboardPage() {
 
                                                 {project.services.length === 0 ? (
                                                     <Link
-                                                        to="/projects/$projectId"
-                                                        params={{ projectId: project.id }}
+                                                        to="/projects/$namespace"
+                                                        params={{ namespace: project.namespace }}
                                                         className="text-muted-foreground hover:text-primary inline-flex w-fit items-center gap-1 text-xs transition-colors"
                                                     >
                                                         No services yet · Add workload
@@ -799,8 +799,8 @@ function DashboardPage() {
                                                         {project.services.slice(0, 3).map((svc) => (
                                                             <Link
                                                                 key={svc.id}
-                                                                to="/projects/$projectId/$serviceId"
-                                                                params={{ projectId: project.id, serviceId: svc.id }}
+                                                                to="/projects/$namespace/$release"
+                                                                params={{ namespace: project.namespace, release: svc.releaseName }}
                                                                 className="bg-card hover:border-primary/50 inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-xs transition-colors"
                                                             >
                                                                 <ServiceKindGlyph kind={svc.kind} size={12} />
@@ -811,8 +811,8 @@ function DashboardPage() {
                                                         ))}
                                                         {project.services.length > 3 ? (
                                                             <Link
-                                                                to="/projects/$projectId"
-                                                                params={{ projectId: project.id }}
+                                                                to="/projects/$namespace"
+                                                                params={{ namespace: project.namespace }}
                                                                 className="text-muted-foreground hover:text-foreground px-1 text-xs"
                                                             >
                                                                 +{project.services.length - 3} more
@@ -938,8 +938,8 @@ function DashboardPage() {
                                                 {activeDeployments.map((dep) => (
                                                     <Link
                                                         key={dep.id}
-                                                        to="/projects/$projectId/$serviceId"
-                                                        params={{ projectId: dep.projectId, serviceId: dep.serviceId }}
+                                                        to="/projects/$namespace/$release"
+                                                        params={{ namespace: dep.namespace, release: dep.releaseName }}
                                                         search={{ tab: 'deployments' }}
                                                         className="hover:bg-primary/10 flex flex-col gap-1 px-3 py-2 transition-colors"
                                                     >
@@ -969,8 +969,8 @@ function DashboardPage() {
                                                     className="hover:bg-muted/50 flex items-center justify-between gap-2 px-3 py-2 transition-colors"
                                                 >
                                                     <Link
-                                                        to="/projects/$projectId/$serviceId"
-                                                        params={{ projectId: dep.projectId, serviceId: dep.serviceId }}
+                                                        to="/projects/$namespace/$release"
+                                                        params={{ namespace: dep.namespace, release: dep.releaseName }}
                                                         search={{ tab: 'deployments' }}
                                                         className="flex min-w-0 flex-1 flex-col gap-1"
                                                     >
@@ -1011,8 +1011,8 @@ function DashboardPage() {
                                                         </div>
                                                     </Link>
                                                     <Link
-                                                        to="/projects/$projectId/$serviceId"
-                                                        params={{ projectId: dep.projectId, serviceId: dep.serviceId }}
+                                                        to="/projects/$namespace/$release"
+                                                        params={{ namespace: dep.namespace, release: dep.releaseName }}
                                                         search={{ tab: 'logs' }}
                                                         title={`Runtime logs for ${dep.serviceName}`}
                                                         aria-label={`Runtime logs for ${dep.serviceName}`}

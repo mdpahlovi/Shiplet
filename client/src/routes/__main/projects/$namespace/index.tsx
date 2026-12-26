@@ -13,7 +13,6 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -34,7 +33,7 @@ import { useEffect, useState } from 'react'
 import { CpuBolt, Database, Edit2, Grid2, Trash } from 'reicon-react'
 import { z } from 'zod'
 
-export const Route = createFileRoute('/__main/projects/$projectId/')({
+export const Route = createFileRoute('/__main/projects/$namespace/')({
     component: ProjectDetailPage,
 })
 
@@ -133,8 +132,8 @@ function ServiceCard({
             <CardHeader>
                 <CardTitle className="flex min-w-0 items-center justify-between gap-2">
                     <Link
-                        to="/projects/$projectId/$serviceId"
-                        params={{ projectId: service.projectId, serviceId: service.id }}
+                        to="/projects/$namespace/$release"
+                        params={{ namespace: service.namespace, release: service.releaseName }}
                         title={service.name}
                         className="hover:text-primary min-w-0 flex-1 truncate transition-colors"
                     >
@@ -203,7 +202,10 @@ function ServiceCard({
                         size="xs"
                         nativeButton={false}
                         render={
-                            <Link to="/projects/$projectId/$serviceId" params={{ projectId: service.projectId, serviceId: service.id }}>
+                            <Link
+                                to="/projects/$namespace/$release"
+                                params={{ namespace: service.namespace, release: service.releaseName }}
+                            >
                                 Manage
                             </Link>
                         }
@@ -215,7 +217,7 @@ function ServiceCard({
 }
 
 function ProjectDetailPage() {
-    const { projectId } = Route.useParams()
+    const { namespace } = Route.useParams()
     const queryClient = useQueryClient()
 
     const [search, setSearch] = useState('')
@@ -226,8 +228,8 @@ function ProjectDetailPage() {
     const [deleting, setDeleting] = useState<Service | null>(null)
 
     const { data: projectData, isLoading: projectLoading } = useQuery({
-        queryKey: ['project', projectId],
-        queryFn: () => projectsApi.get(projectId),
+        queryKey: ['project', namespace],
+        queryFn: () => projectsApi.get(namespace),
     })
     const project = projectData?.data.data
 
@@ -236,13 +238,14 @@ function ProjectDetailPage() {
         isLoading: servicesLoading,
         isPlaceholderData,
     } = useQuery({
-        queryKey: ['services', projectId, search, page],
+        queryKey: ['services', project?.id, search, page],
         queryFn: () =>
             servicesApi.list({
-                projectId,
+                projectId: project!.id,
                 search: search.trim() || undefined,
                 page,
             }),
+        enabled: Boolean(project?.id),
         placeholderData: keepPreviousData,
     })
     const services = servicesData?.data.data ?? []
@@ -263,7 +266,7 @@ function ProjectDetailPage() {
     const deleteMutation = useMutation({
         mutationFn: (id: string) => servicesApi.remove(id),
         onSuccess: async (response) => {
-            await queryClient.invalidateQueries({ queryKey: ['services', projectId] })
+            await queryClient.invalidateQueries({ queryKey: ['services', project?.id] })
             setDeleting(null)
             toast.add({ type: 'info', title: 'Service deleted', description: response.data.message })
         },
@@ -275,11 +278,13 @@ function ProjectDetailPage() {
     if (projectLoading || !project) {
         return (
             <>
-                <Skeleton className="h-5 w-48" />
                 <div className="flex h-12 flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-                    <div className="flex flex-col gap-2">
-                        <Skeleton className="h-5 w-32" />
-                        <Skeleton className="h-3.5 w-64" />
+                    <div className="flex items-center gap-4">
+                        <Skeleton className="size-10 rounded-full" />
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-5 w-32" />
+                            <Skeleton className="h-3.5 w-64" />
+                        </div>
                     </div>
                     <Skeleton className="h-10 w-38 rounded-full" />
                 </div>
@@ -295,19 +300,8 @@ function ProjectDetailPage() {
 
     return (
         <>
-            <Breadcrumb>
-                <BreadcrumbList>
-                    <BreadcrumbItem>
-                        <BreadcrumbLink render={<Link to="/projects" />}>Projects</BreadcrumbLink>
-                    </BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem>
-                        <BreadcrumbPage>{project.name}</BreadcrumbPage>
-                    </BreadcrumbItem>
-                </BreadcrumbList>
-            </Breadcrumb>
-
             <PageHeader
+                back={{ to: '/projects' }}
                 title={project.name}
                 subtitle={project.description || 'Manage applications and databases in this project.'}
                 actions={
@@ -397,21 +391,21 @@ function ProjectDetailPage() {
 
             <CreateApplicationDialog
                 key={createApplicationOpen ? 'create-app-open' : 'create-app-closed'}
-                projectId={projectId}
+                projectId={project.id}
                 open={createApplicationOpen}
                 onOpenChange={setCreateApplicationOpen}
             />
 
             <CreateDatabaseDialog
                 key={createDatabaseOpen ? 'create-db-open' : 'create-db-closed'}
-                projectId={projectId}
+                projectId={project.id}
                 open={createDatabaseOpen}
                 onOpenChange={setCreateDatabaseOpen}
             />
 
             <EditServiceDialog
                 key={editing?.id ? `edit-${editing.id}` : 'edit-closed'}
-                projectId={projectId}
+                projectId={project.id}
                 service={editing}
                 open={Boolean(editing)}
                 onOpenChange={(open) => !open && setEditing(null)}

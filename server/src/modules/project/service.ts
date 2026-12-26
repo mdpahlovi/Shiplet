@@ -10,7 +10,7 @@ import { assertValidNamespace, Namespace, slugify } from "./namespace";
 
 const withServices = {
     services: {
-        columns: { id: true, name: true, kind: true },
+        columns: { id: true, name: true, kind: true, releaseName: true },
     },
 } as const;
 
@@ -35,6 +35,16 @@ export abstract class Project {
         const row = await db.query.project.findFirst({
             with: withServices,
             where: and(eq(project.id, id), eq(project.organizationId, actor.organizationId)),
+        });
+
+        if (!row) throw new NotFound("Project not found");
+        return row;
+    }
+
+    static async findByNamespace(actor: Actor, namespace: string) {
+        const row = await db.query.project.findFirst({
+            with: withServices,
+            where: and(eq(project.namespace, namespace), eq(project.organizationId, actor.organizationId)),
         });
 
         if (!row) throw new NotFound("Project not found");
@@ -76,8 +86,8 @@ export abstract class Project {
         };
     }
 
-    static async get(actor: Actor, id: string) {
-        const row = await Project.find(actor, id);
+    static async get(actor: Actor, namespace: string) {
+        const row = await Project.findByNamespace(actor, namespace);
         const isManager = await isOrganizationManager(actor);
 
         return {

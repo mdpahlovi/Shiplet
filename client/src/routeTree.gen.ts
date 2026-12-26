@@ -21,8 +21,8 @@ import { Route as _mainServersRouteImport } from './routes/__main/servers'
 import { Route as _mainSettingsRouteImport } from './routes/__main/settings'
 import { Route as _mainTerminalRouteImport } from './routes/__main/terminal'
 import { Route as _mainProjectsIndexRouteImport } from './routes/__main/projects/index'
-import { Route as _mainProjectsProjectIdIndexRouteImport } from './routes/__main/projects/$projectId/index'
-import { Route as _mainProjectsProjectIdServiceIdRouteImport } from './routes/__main/projects/$projectId/$serviceId'
+import { Route as _mainProjectsNamespaceIndexRouteImport } from './routes/__main/projects/$namespace/index'
+import { Route as _mainProjectsNamespaceReleaseRouteImport } from './routes/__main/projects/$namespace/$release'
 
 const _mainRouteRoute = _mainRouteRouteImport.update({
   id: '/__main',
@@ -83,16 +83,16 @@ const _mainProjectsIndexRoute = _mainProjectsIndexRouteImport.update({
   path: '/projects/',
   getParentRoute: () => _mainRouteRoute,
 } as any)
-const _mainProjectsProjectIdIndexRoute =
-  _mainProjectsProjectIdIndexRouteImport.update({
-    id: '/projects/$projectId/',
-    path: '/projects/$projectId/',
+const _mainProjectsNamespaceIndexRoute =
+  _mainProjectsNamespaceIndexRouteImport.update({
+    id: '/projects/$namespace/',
+    path: '/projects/$namespace/',
     getParentRoute: () => _mainRouteRoute,
   } as any)
-const _mainProjectsProjectIdServiceIdRoute =
-  _mainProjectsProjectIdServiceIdRouteImport.update({
-    id: '/projects/$projectId/$serviceId',
-    path: '/projects/$projectId/$serviceId',
+const _mainProjectsNamespaceReleaseRoute =
+  _mainProjectsNamespaceReleaseRouteImport.update({
+    id: '/projects/$namespace/$release',
+    path: '/projects/$namespace/$release',
     getParentRoute: () => _mainRouteRoute,
   } as any)
 
@@ -108,8 +108,8 @@ export interface FileRoutesByFullPath {
   '/settings': typeof _mainSettingsRoute
   '/terminal': typeof _mainTerminalRoute
   '/projects/': typeof _mainProjectsIndexRoute
-  '/projects/$projectId/$serviceId': typeof _mainProjectsProjectIdServiceIdRoute
-  '/projects/$projectId/': typeof _mainProjectsProjectIdIndexRoute
+  '/projects/$namespace/$release': typeof _mainProjectsNamespaceReleaseRoute
+  '/projects/$namespace/': typeof _mainProjectsNamespaceIndexRoute
 }
 export interface FileRoutesByTo {
   '/create-organization': typeof _authCreateOrganizationRoute
@@ -123,8 +123,8 @@ export interface FileRoutesByTo {
   '/terminal': typeof _mainTerminalRoute
   '/': typeof _mainIndexRoute
   '/projects': typeof _mainProjectsIndexRoute
-  '/projects/$projectId/$serviceId': typeof _mainProjectsProjectIdServiceIdRoute
-  '/projects/$projectId': typeof _mainProjectsProjectIdIndexRoute
+  '/projects/$namespace/$release': typeof _mainProjectsNamespaceReleaseRoute
+  '/projects/$namespace': typeof _mainProjectsNamespaceIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -140,8 +140,8 @@ export interface FileRoutesById {
   '/__main/terminal': typeof _mainTerminalRoute
   '/__main/': typeof _mainIndexRoute
   '/__main/projects/': typeof _mainProjectsIndexRoute
-  '/__main/projects/$projectId/$serviceId': typeof _mainProjectsProjectIdServiceIdRoute
-  '/__main/projects/$projectId/': typeof _mainProjectsProjectIdIndexRoute
+  '/__main/projects/$namespace/$release': typeof _mainProjectsNamespaceReleaseRoute
+  '/__main/projects/$namespace/': typeof _mainProjectsNamespaceIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -157,8 +157,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/terminal'
     | '/projects/'
-    | '/projects/$projectId/$serviceId'
-    | '/projects/$projectId/'
+    | '/projects/$namespace/$release'
+    | '/projects/$namespace/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/create-organization'
@@ -172,8 +172,8 @@ export interface FileRouteTypes {
     | '/terminal'
     | '/'
     | '/projects'
-    | '/projects/$projectId/$serviceId'
-    | '/projects/$projectId'
+    | '/projects/$namespace/$release'
+    | '/projects/$namespace'
   id:
     | '__root__'
     | '/__main'
@@ -188,8 +188,8 @@ export interface FileRouteTypes {
     | '/__main/terminal'
     | '/__main/'
     | '/__main/projects/'
-    | '/__main/projects/$projectId/$serviceId'
-    | '/__main/projects/$projectId/'
+    | '/__main/projects/$namespace/$release'
+    | '/__main/projects/$namespace/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -288,18 +288,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainProjectsIndexRouteImport
       parentRoute: typeof _mainRouteRoute
     }
-    '/__main/projects/$projectId/': {
-      id: '/__main/projects/$projectId/'
-      path: '/projects/$projectId'
-      fullPath: '/projects/$projectId/'
-      preLoaderRoute: typeof _mainProjectsProjectIdIndexRouteImport
+    '/__main/projects/$namespace/': {
+      id: '/__main/projects/$namespace/'
+      path: '/projects/$namespace'
+      fullPath: '/projects/$namespace/'
+      preLoaderRoute: typeof _mainProjectsNamespaceIndexRouteImport
       parentRoute: typeof _mainRouteRoute
     }
-    '/__main/projects/$projectId/$serviceId': {
-      id: '/__main/projects/$projectId/$serviceId'
-      path: '/projects/$projectId/$serviceId'
-      fullPath: '/projects/$projectId/$serviceId'
-      preLoaderRoute: typeof _mainProjectsProjectIdServiceIdRouteImport
+    '/__main/projects/$namespace/$release': {
+      id: '/__main/projects/$namespace/$release'
+      path: '/projects/$namespace/$release'
+      fullPath: '/projects/$namespace/$release'
+      preLoaderRoute: typeof _mainProjectsNamespaceReleaseRouteImport
       parentRoute: typeof _mainRouteRoute
     }
   }
@@ -311,8 +311,8 @@ interface _mainRouteRouteChildren {
   _mainTerminalRoute: typeof _mainTerminalRoute
   _mainIndexRoute: typeof _mainIndexRoute
   _mainProjectsIndexRoute: typeof _mainProjectsIndexRoute
-  _mainProjectsProjectIdServiceIdRoute: typeof _mainProjectsProjectIdServiceIdRoute
-  _mainProjectsProjectIdIndexRoute: typeof _mainProjectsProjectIdIndexRoute
+  _mainProjectsNamespaceReleaseRoute: typeof _mainProjectsNamespaceReleaseRoute
+  _mainProjectsNamespaceIndexRoute: typeof _mainProjectsNamespaceIndexRoute
 }
 
 const _mainRouteRouteChildren: _mainRouteRouteChildren = {
@@ -321,8 +321,8 @@ const _mainRouteRouteChildren: _mainRouteRouteChildren = {
   _mainTerminalRoute: _mainTerminalRoute,
   _mainIndexRoute: _mainIndexRoute,
   _mainProjectsIndexRoute: _mainProjectsIndexRoute,
-  _mainProjectsProjectIdServiceIdRoute: _mainProjectsProjectIdServiceIdRoute,
-  _mainProjectsProjectIdIndexRoute: _mainProjectsProjectIdIndexRoute,
+  _mainProjectsNamespaceReleaseRoute: _mainProjectsNamespaceReleaseRoute,
+  _mainProjectsNamespaceIndexRoute: _mainProjectsNamespaceIndexRoute,
 }
 
 const _mainRouteRouteWithChildren = _mainRouteRoute._addFileChildren(
