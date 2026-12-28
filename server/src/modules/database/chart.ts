@@ -187,34 +187,45 @@ export abstract class Chart {
         const undo: (() => Promise<unknown>)[] = [];
 
         try {
-            await cluster(() =>
-                core.createNamespacedSecret({
-                    namespace,
-                    body: { metadata: { name: secretName, namespace }, type: "Opaque", stringData: spec.secret(body) },
-                }),
+            const existingSecret = await ignore(
+                cluster(() => core.readNamespacedSecret({ namespace, name: secretName })),
+                NotFound,
             );
-            undo.push(() => cluster(() => core.deleteNamespacedSecret({ namespace, name: secretName })));
 
-            await cluster(() =>
-                custom.createNamespacedCustomObject({
-                    ...HELM_CHART,
-                    namespace,
-                    body: {
-                        apiVersion: "helm.cattle.io/v1",
-                        kind: "HelmChart",
-                        metadata: { name: release, namespace },
-                        spec: {
-                            chart: `${REPOSITORY}/${spec.chart}`,
-                            version: spec.version,
-                            timeout: "10m",
-                            backOffLimit: 3,
-                            failurePolicy: "retry",
-                            values: spec.values(body, secretName),
+            if (!existingSecret) {
+                await cluster(() =>
+                    core.createNamespacedSecret({
+                        namespace,
+                        body: { metadata: { name: secretName, namespace }, type: "Opaque", stringData: spec.secret(body) },
+                    }),
+                );
+                undo.push(() => cluster(() => core.deleteNamespacedSecret({ namespace, name: secretName })));
+            }
+
+            const existingChart = await Chart.find(namespace, release);
+
+            if (!existingChart) {
+                await cluster(() =>
+                    custom.createNamespacedCustomObject({
+                        ...HELM_CHART,
+                        namespace,
+                        body: {
+                            apiVersion: "helm.cattle.io/v1",
+                            kind: "HelmChart",
+                            metadata: { name: release, namespace },
+                            spec: {
+                                chart: `${REPOSITORY}/${spec.chart}`,
+                                version: spec.version,
+                                timeout: "10m",
+                                backOffLimit: 3,
+                                failurePolicy: "retry",
+                                values: spec.values(body, secretName),
+                            },
                         },
-                    },
-                }),
-            );
-            undo.push(() => cluster(() => custom.deleteNamespacedCustomObject({ ...HELM_CHART, namespace, name: release })));
+                    }),
+                );
+                undo.push(() => cluster(() => custom.deleteNamespacedCustomObject({ ...HELM_CHART, namespace, name: release })));
+            }
         } catch (error) {
             for (const step of undo.reverse()) await step().catch(() => {});
             throw error;

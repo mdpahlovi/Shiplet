@@ -69,6 +69,7 @@ export const DatabaseModel = {
         message: t.String(),
         data: t.Object({ ...connection, ...backup }),
     }),
+    deployResponse: t.Object({ success: t.Boolean(), message: t.String() }),
     backupSnapshotResponse: t.Object({
         success: t.Boolean(),
         message: t.String(),

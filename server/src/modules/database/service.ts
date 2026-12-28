@@ -17,8 +17,10 @@ export abstract class Database {
         const [row] = await db
             .select({
                 namespace: project.namespace,
+                name: service.name,
                 kind: service.kind,
                 release: service.releaseName,
+                projectId: service.projectId,
                 userId: service.userId,
                 database,
                 s3Backup,
@@ -36,7 +38,9 @@ export abstract class Database {
 
         return {
             namespace: row.namespace,
+            name: row.name,
             release: row.release,
+            projectId: row.projectId,
             userId: row.userId,
             database: row.database,
             s3: row.s3Backup ? toS3Config(row.s3Backup) : null,
@@ -122,6 +126,47 @@ export abstract class Database {
                 backupRetention: row.database.backupRetention,
                 s3BackupId: row.database.s3BackupId,
             },
+        };
+    }
+
+    static async deploy(actor: Actor, id: string) {
+        const row = await Database.find(actor, id);
+        await assertCanManage(actor, row.userId);
+
+        let body: DatabaseModel["createBody"];
+        if (row.database.engine === "redis") {
+            body = {
+                projectId: row.projectId,
+                name: row.name,
+                engine: "redis",
+                replica: 0,
+                password: decrypt(row.database.password),
+            };
+        } else {
+            if (!row.database.database || !row.database.username || !row.database.rootPassword) {
+                throw new BadRequest("Database credentials are incomplete");
+            }
+            body = {
+                projectId: row.projectId,
+                name: row.name,
+                engine: row.database.engine,
+                replica: 0,
+                database: row.database.database,
+                username: row.database.username,
+                password: decrypt(row.database.password),
+                rootPassword: decrypt(row.database.rootPassword),
+            };
+        }
+
+        await Chart.deploy({
+            namespace: row.namespace,
+            release: row.release,
+            body,
+        });
+
+        return {
+            success: true,
+            message: "Database deployment started",
         };
     }
 

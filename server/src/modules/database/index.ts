@@ -28,6 +28,16 @@ export const database = new Elysia({ name: "database", prefix: "api/databases" }
             description: "Retrieves connection details, credentials, and backup configuration for a database service.",
         },
     })
+    .post("/:id/deploy", (ctx) => Database.deploy(getActor(ctx), ctx.params.id), {
+        auth: true,
+        params: DatabaseModel.params,
+        response: { 200: DatabaseModel.deployResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+        detail: {
+            tags: ["Database"],
+            summary: "Deploy a database service",
+            description: "Creates the database Secret and HelmChart if they do not already exist.",
+        },
+    })
     .put("/:id/backup", (ctx) => Database.updateBackup(getActor(ctx), ctx.params.id, ctx.body), {
         auth: true,
         params: DatabaseModel.params,
