@@ -180,8 +180,12 @@ export abstract class Deployment {
         })();
     }
 
-    static async cancel(namespace: string, deploymentId: string) {
-        const [row] = await db.select().from(deployment).where(eq(deployment.id, deploymentId)).limit(1);
+    static async cancel(namespace: string, applicationId: string, deploymentId: string) {
+        const [row] = await db
+            .select({ status: deployment.status, jobName: deployment.jobName })
+            .from(deployment)
+            .where(and(eq(deployment.id, deploymentId), eq(deployment.applicationId, applicationId)))
+            .limit(1);
         if (!row) throw new NotFound("Deployment not found");
         if (row.status !== "running") {
             throw new BadRequest("Only running deployments can be cancelled");
@@ -195,7 +199,7 @@ export abstract class Deployment {
 
         const logs = row.jobName ? await Builder.captureLogs(namespace, row.jobName).catch(() => "") : "";
         if (row.jobName) {
-            await Builder.cancelJob(namespace, row.jobName).catch(() => {});
+            await Builder.deleteJob(namespace, row.jobName).catch(() => {});
         }
 
         const [updated] = await db
@@ -209,6 +213,24 @@ export abstract class Deployment {
             .returning();
 
         return updated;
+    }
+
+    static async remove(namespace: string, applicationId: string, deploymentId: string) {
+        const [row] = await db
+            .select({ status: deployment.status, jobName: deployment.jobName })
+            .from(deployment)
+            .where(and(eq(deployment.id, deploymentId), eq(deployment.applicationId, applicationId)))
+            .limit(1);
+        if (!row) throw new NotFound("Deployment not found");
+        if (row.status === "running") {
+            throw new BadRequest("Running deployments cannot be deleted");
+        }
+
+        await db.delete(deployment).where(eq(deployment.id, deploymentId));
+
+        if (row.jobName) {
+            await Builder.deleteJob(namespace, row.jobName).catch(() => {});
+        }
     }
 
     static async reconcileRunning() {

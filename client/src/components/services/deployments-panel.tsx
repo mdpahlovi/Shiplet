@@ -4,6 +4,16 @@ import type { LogType } from '@/components/services/logs/utils'
 import { getLogType, parseLogs } from '@/components/services/logs/utils'
 import { VirtualLogList } from '@/components/services/logs/virtual-log-list'
 import { DeploymentStatusBadge } from '@/components/shared/status-badge'
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,6 +28,7 @@ import { cn } from '@/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Download, GitBranch, RefreshCw, Rocket, Search, Terminal, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Trash } from 'reicon-react'
 
 function appendLogChunk(previous: string, chunk: string, limit: number) {
     const updated = previous + chunk
@@ -247,6 +258,7 @@ function BuildLogsViewer({ serviceId, deployment }: { serviceId: string; deploym
 export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; canManage: boolean }) {
     const queryClient = useQueryClient()
     const [selectedId, setSelectedId] = useState<string | null>(null)
+    const [deleteTarget, setDeleteTarget] = useState<ServiceDeployment | null>(null)
     const prevStatusRef = useRef<string | undefined>(undefined)
 
     const { data: deploymentsData } = useQuery({
@@ -257,12 +269,16 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
     const deployments = deploymentsData?.data.data ?? []
 
     useEffect(() => {
-        if (!selectedId && deployments.length > 0) {
+        if (deployments.length === 0) {
+            if (selectedId !== null) setSelectedId(null)
+            return
+        }
+        if (!selectedId || !deployments.some((d) => d.id === selectedId)) {
             setSelectedId(deployments[0].id)
         }
     }, [deployments, selectedId])
 
-    const activeId = selectedId ?? deployments.at(0)?.id ?? null
+    const activeId = selectedId && deployments.some((d) => d.id === selectedId) ? selectedId : (deployments.at(0)?.id ?? null)
 
     const { data: detailData } = useQuery({
         queryKey: ['service-deployment', serviceId, activeId],
@@ -292,130 +308,184 @@ export function DeploymentsPanel({ serviceId, canManage }: { serviceId: string; 
         },
     })
 
+    const deleteMutation = useMutation({
+        mutationFn: (deploymentId: string) => applicationsApi.deleteDeployment(serviceId, deploymentId),
+        onSuccess: async (response, deletedId) => {
+            await queryClient.invalidateQueries({ queryKey: ['service-deployments', serviceId] })
+            queryClient.removeQueries({ queryKey: ['service-deployment', serviceId, deletedId] })
+            setDeleteTarget(null)
+            toast.add({ type: 'info', title: 'Deployment deleted', description: response.data.message })
+        },
+        onError: (error: ErrorResponse) => {
+            toast.add({ type: 'error', title: 'Failed to delete deployment', description: error.message })
+        },
+    })
+
     return (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <Card className="lg:col-span-5">
-                <CardHeader>
-                    <CardTitle>Deployments</CardTitle>
-                    <CardDescription>{deployments.length} total builds</CardDescription>
-                </CardHeader>
+        <>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <Card className="lg:col-span-5">
+                    <CardHeader>
+                        <CardTitle>Deployments</CardTitle>
+                        <CardDescription>{deployments.length} total builds</CardDescription>
+                    </CardHeader>
 
-                <CardContent className="max-h-128 overflow-y-auto">
-                    {deployments.length === 0 ? (
-                        <Empty>
-                            <EmptyHeader>
-                                <EmptyMedia variant="icon">
-                                    <Rocket />
-                                </EmptyMedia>
-                                <EmptyTitle>No deployments yet</EmptyTitle>
-                                <EmptyDescription>Trigger your first deployment to build and roll out the application.</EmptyDescription>
-                            </EmptyHeader>
-                        </Empty>
-                    ) : (
-                        deployments.map((dep) => {
-                            const selected = dep.id === activeId
-                            return (
-                                <button
-                                    key={dep.id}
-                                    type="button"
-                                    onClick={() => setSelectedId(dep.id)}
-                                    className={cn(
-                                        'flex flex-col gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors',
-                                        selected
-                                            ? 'border-primary bg-primary/5 ring-primary/30 ring-1'
-                                            : 'border-border bg-card hover:bg-muted/50',
-                                    )}
-                                >
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="text-sm font-medium">{dep.title}</span>
-                                        <DeploymentStatusBadge status={dep.status} />
-                                    </div>
-
-                                    <div className="flex items-center justify-between gap-2">
-                                        <div className="flex items-center gap-1.5 overflow-hidden">
-                                            <Badge variant="secondary" className="font-mono">
-                                                {dep.commit.slice(0, 7)}
-                                            </Badge>
-                                            <Badge variant="outline">
-                                                <GitBranch className="size-3" />
-                                                {dep.branch}
-                                            </Badge>
-                                            <Badge variant="outline">{dep.trigger}</Badge>
-                                        </div>
-                                        <span className="text-muted-foreground text-xs whitespace-nowrap">
-                                            {formatRelativeTime(dep.createdAt)} · {formatDuration(dep.startedAt, dep.finishedAt)}
-                                        </span>
-                                    </div>
-                                </button>
-                            )
-                        })
-                    )}
-                </CardContent>
-            </Card>
-
-            <div className="flex flex-col gap-4 lg:col-span-7">
-                {detail ? (
-                    <>
-                        <Card size="sm">
-                            <div className="flex flex-col gap-2 px-4">
-                                <div className="flex items-center justify-between gap-2">
-                                    <CardTitle>{detail.title}</CardTitle>
-                                    <div className="flex items-center gap-2">
-                                        <DeploymentStatusBadge status={detail.status} />
-                                        {detail.status === 'running' && canManage ? (
-                                            <Button
-                                                variant="destructive"
-                                                size="xs"
-                                                onClick={() => cancelMutation.mutate(detail.id)}
-                                                disabled={cancelMutation.isPending}
-                                            >
-                                                <XCircle data-icon="inline-start" />
-                                                Cancel
-                                            </Button>
-                                        ) : null}
-                                    </div>
-                                </div>
-                                <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-1.5 overflow-hidden">
-                                        <Badge variant="secondary" className="font-mono">
-                                            {detail.commit.slice(0, 7)}
-                                        </Badge>
-                                        <Badge variant="outline">
-                                            <GitBranch className="size-3" />
-                                            {detail.branch}
-                                        </Badge>
-                                        <Badge variant="outline">{detail.trigger}</Badge>
-                                        {detail.jobName ? (
-                                            <Badge variant="outline" className="font-mono">
-                                                {detail.jobName}
-                                            </Badge>
-                                        ) : null}
-                                    </div>
-                                    <span className="text-muted-foreground text-xs whitespace-nowrap">
-                                        {formatRelativeTime(detail.createdAt)} · {formatDuration(detail.startedAt, detail.finishedAt)}
-                                    </span>
-                                </div>
-                            </div>
-                        </Card>
-
-                        <BuildLogsViewer serviceId={serviceId} deployment={detail} />
-                    </>
-                ) : (
-                    <Card>
-                        <CardContent>
+                    <CardContent className="max-h-128 overflow-y-auto">
+                        {deployments.length === 0 ? (
                             <Empty>
                                 <EmptyHeader>
                                     <EmptyMedia variant="icon">
-                                        <Terminal />
+                                        <Rocket />
                                     </EmptyMedia>
-                                    <EmptyTitle>No deployment selected</EmptyTitle>
-                                    <EmptyDescription>Select a deployment from the history to inspect its build output.</EmptyDescription>
+                                    <EmptyTitle>No deployments yet</EmptyTitle>
+                                    <EmptyDescription>
+                                        Trigger your first deployment to build and roll out the application.
+                                    </EmptyDescription>
                                 </EmptyHeader>
                             </Empty>
-                        </CardContent>
-                    </Card>
-                )}
+                        ) : (
+                            deployments.map((dep) => {
+                                const selected = dep.id === activeId
+                                return (
+                                    <button
+                                        key={dep.id}
+                                        type="button"
+                                        onClick={() => setSelectedId(dep.id)}
+                                        className={cn(
+                                            'flex flex-col gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors',
+                                            selected
+                                                ? 'border-primary bg-primary/5 ring-primary/30 ring-1'
+                                                : 'border-border bg-card hover:bg-muted/50',
+                                        )}
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-sm font-medium">{dep.title}</span>
+                                            <DeploymentStatusBadge status={dep.status} />
+                                        </div>
+
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-1.5 overflow-hidden">
+                                                <Badge variant="secondary" className="font-mono">
+                                                    {dep.commit.slice(0, 7)}
+                                                </Badge>
+                                                <Badge variant="outline">
+                                                    <GitBranch className="size-3" />
+                                                    {dep.branch}
+                                                </Badge>
+                                                <Badge variant="outline">{dep.trigger}</Badge>
+                                            </div>
+                                            <span className="text-muted-foreground text-xs whitespace-nowrap">
+                                                {formatRelativeTime(dep.createdAt)} · {formatDuration(dep.startedAt, dep.finishedAt)}
+                                            </span>
+                                        </div>
+                                    </button>
+                                )
+                            })
+                        )}
+                    </CardContent>
+                </Card>
+
+                <div className="flex flex-col gap-4 lg:col-span-7">
+                    {detail ? (
+                        <>
+                            <Card size="sm">
+                                <div className="flex flex-col gap-2 px-4">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <CardTitle>{detail.title}</CardTitle>
+                                        <div className="flex items-center gap-2">
+                                            <DeploymentStatusBadge status={detail.status} />
+                                            {canManage ? (
+                                                detail.status === 'running' ? (
+                                                    <Button
+                                                        variant="destructive"
+                                                        size="xs"
+                                                        onClick={() => cancelMutation.mutate(detail.id)}
+                                                        disabled={cancelMutation.isPending}
+                                                    >
+                                                        <XCircle data-icon="inline-start" />
+                                                        Cancel
+                                                    </Button>
+                                                ) : (
+                                                    <Button
+                                                        variant="destructive"
+                                                        size="icon-xs"
+                                                        title="Delete deployment"
+                                                        aria-label={`Delete deployment ${detail.title}`}
+                                                        onClick={() => setDeleteTarget(detail)}
+                                                        disabled={deleteMutation.isPending}
+                                                    >
+                                                        <Trash />
+                                                    </Button>
+                                                )
+                                            ) : null}
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5 overflow-hidden">
+                                            <Badge variant="secondary" className="font-mono">
+                                                {detail.commit.slice(0, 7)}
+                                            </Badge>
+                                            <Badge variant="outline">
+                                                <GitBranch className="size-3" />
+                                                {detail.branch}
+                                            </Badge>
+                                            <Badge variant="outline">{detail.trigger}</Badge>
+                                            {detail.jobName ? (
+                                                <Badge variant="outline" className="font-mono">
+                                                    {detail.jobName}
+                                                </Badge>
+                                            ) : null}
+                                        </div>
+                                        <span className="text-muted-foreground text-xs whitespace-nowrap">
+                                            {formatRelativeTime(detail.createdAt)} · {formatDuration(detail.startedAt, detail.finishedAt)}
+                                        </span>
+                                    </div>
+                                </div>
+                            </Card>
+
+                            <BuildLogsViewer serviceId={serviceId} deployment={detail} />
+                        </>
+                    ) : (
+                        <Card>
+                            <CardContent>
+                                <Empty>
+                                    <EmptyHeader>
+                                        <EmptyMedia variant="icon">
+                                            <Terminal />
+                                        </EmptyMedia>
+                                        <EmptyTitle>No deployment selected</EmptyTitle>
+                                        <EmptyDescription>
+                                            Select a deployment from the history to inspect its build output.
+                                        </EmptyDescription>
+                                    </EmptyHeader>
+                                </Empty>
+                            </CardContent>
+                        </Card>
+                    )}
+                </div>
             </div>
-        </div>
+
+            <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+                <AlertDialogContent className="bg-card">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete deployment?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently remove deployment <code className="font-mono">{deleteTarget?.commit.slice(0, 7)}</code>{' '}
+                            and its build logs from history.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            disabled={deleteMutation.isPending || !deleteTarget}
+                            onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+                        >
+                            {deleteMutation.isPending ? 'Deleting...' : 'Delete Deployment'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
     )
 }

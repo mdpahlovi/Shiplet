@@ -286,18 +286,24 @@ export abstract class Application {
         const existing = await Application.find(actor, id);
         await assertCanManage(actor, existing.userId);
 
-        const [row] = await db
-            .select({ id: deployment.id })
-            .from(deployment)
-            .where(and(eq(deployment.id, deploymentId), eq(deployment.applicationId, existing.application.id)))
-            .limit(1);
-        if (!row) throw new NotFound("Deployment not found");
+        const cancelled = await Deployment.cancel(existing.namespace, existing.application.id, deploymentId);
 
-        const cancelled = await Deployment.cancel(existing.namespace, deploymentId);
         return {
             success: true,
             message: "Deployment cancelled",
             data: cancelled,
+        };
+    }
+
+    static async deleteDeployment(actor: Actor, id: string, deploymentId: string) {
+        const existing = await Application.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        await Deployment.remove(existing.namespace, existing.application.id, deploymentId);
+
+        return {
+            success: true,
+            message: "Deployment deleted successfully",
         };
     }
 

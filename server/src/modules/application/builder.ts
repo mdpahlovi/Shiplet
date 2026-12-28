@@ -216,7 +216,7 @@ export abstract class Builder {
         });
     }
 
-    static async cancelJob(namespace: string, jobName: string) {
+    static async deleteJob(namespace: string, jobName: string) {
         await ignore(
             cluster(() =>
                 batch.deleteNamespacedJob({

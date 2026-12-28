@@ -147,6 +147,20 @@ export const application = new Elysia({ name: "application", prefix: "api/applic
             },
         },
     )
+    .delete(
+        "/:id/deployments/:deploymentId",
+        (ctx) => Application.deleteDeployment(getActor(ctx), ctx.params.id, ctx.params.deploymentId),
+        {
+            auth: true,
+            params: ApplicationModel.deploymentParams,
+            response: { 200: ApplicationModel.deleteResponse, 400: errorResponse, 403: errorResponse, 404: errorResponse },
+            detail: {
+                tags: ["Application"],
+                summary: "Delete a deployment",
+                description: "Deletes a finished deployment record and its build Job.",
+            },
+        },
+    )
     .get(
         "/:id/deployments/:deploymentId/logs",
         async function* (ctx) {

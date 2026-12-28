@@ -108,6 +108,8 @@ export const applicationsApi = {
         axios.get<AxiosResponse<ServiceDeployment>>(`/applications/${id}/deployments/${deploymentId}`),
     cancelDeployment: (id: string, deploymentId: string) =>
         axios.post<AxiosResponse<ServiceDeployment>>(`/applications/${id}/deployments/${deploymentId}/cancel`),
+    deleteDeployment: (id: string, deploymentId: string) =>
+        axios.delete<AxiosResponse<void>>(`/applications/${id}/deployments/${deploymentId}`),
     deploymentLogsStreamUrl: (id: string, deploymentId: string, params?: DeploymentLogsParams) => {
         const searchParams = new URLSearchParams()
         if (params?.tail !== undefined) searchParams.set('tail', String(params.tail))
