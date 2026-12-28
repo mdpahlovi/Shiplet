@@ -95,7 +95,6 @@ spec:
       containers:
         - name: shiplet
           image: ghcr.io/mdpahlovi/shiplet:{{ .Chart.AppVersion }}
-          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}

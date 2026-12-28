@@ -9,6 +9,7 @@ import { GitProvider } from "../git-provider/service";
 import { assertProjectExists, assertReleaseNameAvailable, assertValidReleaseName, slugify, toPublicService } from "../service/service";
 import { Builder } from "./builder";
 import { Deployment } from "./deployment";
+import { Domain } from "./domain";
 import type { ApplicationModel } from "./model";
 import { Workload } from "./workload";
 
@@ -175,7 +176,7 @@ export abstract class Application {
 
     static async listDomains(actor: Actor, id: string) {
         const existing = await Application.find(actor, id);
-        const domains = await Workload.listDomains(existing.namespace, existing.release);
+        const domains = await Domain.list(existing.namespace, existing.release);
 
         return {
             success: true,
@@ -188,7 +189,7 @@ export abstract class Application {
         const existing = await Application.find(actor, id);
         await assertCanManage(actor, existing.userId);
 
-        const created = await Workload.createDomain(existing.namespace, existing.release, body);
+        const created = await Domain.create(existing.namespace, existing.release, body);
 
         return {
             success: true,
@@ -201,7 +202,7 @@ export abstract class Application {
         const existing = await Application.find(actor, id);
         await assertCanManage(actor, existing.userId);
 
-        const updated = await Workload.updateDomain(existing.namespace, existing.release, domainId, body);
+        const updated = await Domain.update(existing.namespace, existing.release, domainId, body);
 
         return {
             success: true,
@@ -214,7 +215,7 @@ export abstract class Application {
         const existing = await Application.find(actor, id);
         await assertCanManage(actor, existing.userId);
 
-        await Workload.deleteDomain(existing.namespace, existing.release, domainId);
+        await Domain.remove(existing.namespace, existing.release, domainId);
 
         return {
             success: true,

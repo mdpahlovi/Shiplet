@@ -5,6 +5,7 @@ import { project, service } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/access";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors";
 import { batch, cluster, ignore } from "../../lib/kubernetes";
+import { Domain } from "../application/domain";
 import { Workload } from "../application/workload";
 import { Backup } from "../database/backup";
 import { Chart } from "../database/chart";
@@ -136,11 +137,7 @@ export abstract class Service {
             .from(service)
             .innerJoin(project, eq(service.projectId, project.id))
             .where(
-                and(
-                    eq(project.namespace, namespace),
-                    eq(service.releaseName, release),
-                    eq(project.organizationId, actor.organizationId),
-                ),
+                and(eq(project.namespace, namespace), eq(service.releaseName, release), eq(project.organizationId, actor.organizationId)),
             )
             .limit(1);
 
@@ -221,6 +218,7 @@ export abstract class Service {
 
         if (existing.kind === "application") {
             await Workload.remove(existing.namespace, existing.releaseName);
+            await Domain.cleanup(existing.namespace, existing.releaseName);
         } else if (existing.kind === "database") {
             await Chart.remove(existing.namespace, existing.releaseName);
             await Backup.cleanup(existing.namespace, existing.releaseName);
