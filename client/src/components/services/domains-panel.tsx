@@ -400,7 +400,8 @@ export function DomainsPanel({ serviceId, canManage }: { serviceId: string; canM
                 <CardHeader>
                     <CardTitle>DNS Configuration</CardTitle>
                     <CardDescription>
-                        Point your domain&apos;s DNS records to your server IP so Let&apos;s Encrypt can verify ownership.
+                        Point your domain&apos;s DNS records to your server IP so Traefik can route traffic and Let&apos;s Encrypt can
+                        verify ownership.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

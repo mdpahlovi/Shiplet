@@ -1,11 +1,13 @@
 import { useAppForm } from '@/components/form/form-context'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { FieldError } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, ServiceEnvVar } from '@/lib/api'
 import { applicationsApi } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Plus, Trash } from 'reicon-react'
@@ -124,7 +126,8 @@ function EnvForm({ serviceId, canManage, initialValues }: { serviceId: string; c
         defaultValues: {
             values: initialValues.length ? initialValues : [{ key: '', value: '' }],
         },
-        validators: { onSubmit: environmentSchema },
+        validationLogic: revalidateLogic(),
+        validators: { onDynamic: environmentSchema },
         onSubmit: async ({ value }) => {
             await saveMutation.mutateAsync(environmentSchema.parse(value))
         },
@@ -149,7 +152,16 @@ function EnvForm({ serviceId, canManage, initialValues }: { serviceId: string; c
                                     key={m}
                                     type="button"
                                     onClick={() => {
-                                        if (m === 'raw' && mode !== 'raw') setRawText(serializeEnv(form.state.values.values))
+                                        if (m === 'raw' && mode !== 'raw') {
+                                            setRawText(serializeEnv(form.state.values.values))
+                                        } else if (m === 'table' && mode !== 'table' && form.state.submissionAttempts > 0) {
+                                            void form.validate('change')
+                                            form.state.values.values.forEach((_, index) => {
+                                                if (form.getFieldMeta(`values[${index}].key`)) {
+                                                    form.setFieldMeta(`values[${index}].key`, (prev) => ({ ...prev, isTouched: true }))
+                                                }
+                                            })
+                                        }
                                         setMode(m)
                                     }}
                                     className={cn(
@@ -202,14 +214,29 @@ function EnvForm({ serviceId, canManage, initialValues }: { serviceId: string; c
                                     </div>
                                 </>
                             ) : (
-                                <field.FormTextarea
-                                    value={rawText}
-                                    onChange={(e) => {
-                                        setRawText(e.target.value)
-                                        field.handleChange(parseEnv(e.target.value))
-                                    }}
-                                    placeholder={'NODE_ENV=production\nPORT=3000'}
-                                />
+                                <>
+                                    <field.FormTextarea
+                                        value={rawText}
+                                        onChange={(e) => {
+                                            setRawText(e.target.value)
+                                            field.handleChange(parseEnv(e.target.value))
+                                        }}
+                                        placeholder={'NODE_ENV=production\nPORT=3000'}
+                                    />
+                                    <form.Subscribe selector={(state) => state.errorMap.onDynamic}>
+                                        {(errors) => (
+                                            <FieldError
+                                                errors={Object.values(errors ?? {})
+                                                    .flat()
+                                                    .map((issue) => ({
+                                                        message: [field.state.value[Number(issue.path?.[1])]?.key, issue.message]
+                                                            .filter(Boolean)
+                                                            .join(': '),
+                                                    }))}
+                                            />
+                                        )}
+                                    </form.Subscribe>
+                                </>
                             )
                         }}
                     </form.AppField>

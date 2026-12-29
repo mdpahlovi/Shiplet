@@ -1,4 +1,5 @@
 import { PageHeader } from '@/components/layout/page-header'
+import { DomainSettings } from '@/components/settings/domain-settings'
 import { DestinationsSettings, GitProvidersSettings, RegistriesSettings, SshKeysSettings } from '@/components/settings/platform-settings'
 import { ProfileForm } from '@/components/settings/profile-form'
 import { SecurityForm } from '@/components/settings/security-form'
@@ -8,7 +9,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { z } from 'zod'
 
-const VALID_TABS = ['profile', 'security', 'git', 'registries', 'ssh', 'destinations'] as const
+const VALID_TABS = ['profile', 'security', 'domain', 'git', 'registries', 'ssh', 'destinations'] as const
 
 type SettingsTab = (typeof VALID_TABS)[number]
 
@@ -26,6 +27,7 @@ export const Route = createFileRoute('/__main/settings')({
 const TABS: { value: SettingsTab; label: string }[] = [
     { value: 'profile', label: 'My Profile' },
     { value: 'security', label: 'Security' },
+    { value: 'domain', label: 'Domain' },
     { value: 'git', label: 'Git Providers' },
     { value: 'registries', label: 'Registries' },
     { value: 'ssh', label: 'SSH Keys' },
@@ -70,7 +72,7 @@ function RouteComponent() {
 
     return (
         <>
-            <PageHeader title="Settings" subtitle="Manage your account, Git providers, registries, SSH keys and S3 backups." />
+            <PageHeader title="Settings" subtitle="Manage your account, domain, Git providers, registries, SSH keys and S3 backups." />
 
             <div className="bg-card flex max-w-max flex-wrap items-center gap-1 rounded-2xl p-1">
                 {TABS.map((item) => (
@@ -92,6 +94,7 @@ function RouteComponent() {
 
             {tab === 'profile' ? <ProfileForm /> : null}
             {tab === 'security' ? <SecurityForm /> : null}
+            {tab === 'domain' ? <DomainSettings /> : null}
             {tab === 'git' ? <GitProvidersSettings /> : null}
             {tab === 'registries' ? <RegistriesSettings /> : null}
             {tab === 'ssh' ? <SshKeysSettings /> : null}

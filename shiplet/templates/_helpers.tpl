@@ -71,15 +71,6 @@ Secret name for Shiplet application environment secrets.
 {{- end }}
 
 {{/*
-ClusterIssuer labels.
-*/}}
-{{- define "shiplet.clusterIssuer.labels" -}}
-{{ include "shiplet.commonLabels" . }}
-{{ include "shiplet.instanceLabels" . }}
-app.kubernetes.io/component: cluster-issuer
-{{- end }}
-
-{{/*
 PostgreSQL helpers.
 */}}
 {{- define "shiplet.postgresql.fullname" -}}

@@ -25,16 +25,12 @@ service:
   type: "ClusterIP"
   port: 3000
 
-ingress:
-  enabled: false
-  host: ""
-
 # ------------------------------------------------------------------------------
 # Cert-Manager ClusterIssuer
 # ------------------------------------------------------------------------------
 clusterIssuer:
-  # Required contact email for Let's Encrypt ACME registration.
-  email: ""
+  # Name of the cert-manager ClusterIssuer used for HTTPS domains (auto-created if missing).
+  name: "letsencrypt-prod"
 
 # ------------------------------------------------------------------------------
 # Bundled PostgreSQL

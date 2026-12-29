@@ -2,7 +2,7 @@ import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
 import { application, deployment, gitProvider, project, service } from "../../database/schema";
-import { assertCanManage, type Actor } from "../../lib/access";
+import { assertCanManage, getOrganizationOwnerEmail, type Actor } from "../../lib/access";
 import { BadRequest, NotFound } from "../../lib/errors";
 import { getGitClient } from "../git-provider/client";
 import { GitProvider } from "../git-provider/service";
@@ -189,7 +189,8 @@ export abstract class Application {
         const existing = await Application.find(actor, id);
         await assertCanManage(actor, existing.userId);
 
-        const created = await Domain.create(existing.namespace, existing.release, body);
+        const ownerEmail = await getOrganizationOwnerEmail(actor.organizationId);
+        const created = await Domain.create(existing.namespace, existing.release, body, ownerEmail);
 
         return {
             success: true,
@@ -202,7 +203,8 @@ export abstract class Application {
         const existing = await Application.find(actor, id);
         await assertCanManage(actor, existing.userId);
 
-        const updated = await Domain.update(existing.namespace, existing.release, domainId, body);
+        const ownerEmail = await getOrganizationOwnerEmail(actor.organizationId);
+        const updated = await Domain.update(existing.namespace, existing.release, domainId, body, ownerEmail);
 
         return {
             success: true,

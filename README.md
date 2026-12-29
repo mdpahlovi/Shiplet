@@ -43,7 +43,7 @@
 | :---------------------- | :---------------------------------------------------------------------------------------------------------- |
 | [`client/`](./client)   | Bun, React, Rsbuild, TanStack Router, Query & Form, Tailwind CSS, Base UI / shadcn, Better Auth, `xterm.js` |
 | [`server/`](./server)   | Bun, Elysia, Drizzle ORM, PostgreSQL, Better Auth, `@kubernetes/client-node`, `ssh2`, Nodemailer            |
-| [`shiplet/`](./shiplet) | Helm chart for Shiplet, PostgreSQL, Cert-Manager ClusterIssuer, in-cluster BuildKit, and Registry + proxy   |
+| [`shiplet/`](./shiplet) | Helm chart for Shiplet, PostgreSQL, in-cluster BuildKit, and Registry + proxy                               |
 
 ## Getting Started
 
@@ -74,11 +74,6 @@ spec:
       emailFrom: "Shiplet <you@gmail.com>"
       emailUser: you@gmail.com
       emailPass: your-gmail-app-password
-    clusterIssuer:
-      email: you@gmail.com
-    ingress:
-      enabled: true
-      host: shiplet.example.com
 ```
 
 ```bash
@@ -94,7 +89,7 @@ kubectl exec -n shiplet deploy/shiplet -- ./migrate
 
 Secrets (`BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, PostgreSQL password, and registry credentials) are auto-generated on install and preserved across upgrades.
 
-If you skip Ingress (`ingress.enabled: false`), forward the service locally instead:
+Forward the service locally to complete initial setup, then configure a custom domain with HTTPS under **Settings → Domain**:
 
 ```bash
 kubectl -n shiplet port-forward svc/shiplet 3000:3000

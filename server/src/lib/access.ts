@@ -1,8 +1,8 @@
-import { and, eq, or, type Column } from "drizzle-orm";
+import { and, asc, eq, or, type Column } from "drizzle-orm";
 import { db } from "../database";
-import { member } from "../database/schema";
+import { member, user } from "../database/schema";
 import { Session } from "./auth";
-import { Forbidden } from "./errors";
+import { Forbidden, NotFound } from "./errors";
 
 /** The authenticated user acting within their active organization. */
 export type Actor = {
@@ -44,4 +44,17 @@ export async function assertCanManage(actor: Actor, ownerUserId: string) {
     if (ownerUserId === actor.userId) return;
     if (await isOrganizationManager(actor)) return;
     throw new Forbidden("You do not have permission to modify this resource");
+}
+
+export async function getOrganizationOwnerEmail(organizationId: string): Promise<string> {
+    const rows = await db
+        .select({ role: member.role, email: user.email })
+        .from(member)
+        .innerJoin(user, eq(member.userId, user.id))
+        .where(eq(member.organizationId, organizationId))
+        .orderBy(asc(member.createdAt));
+
+    const owner = rows.find((row) => row.role.split(",").some((role) => role.trim() === "owner"));
+    if (!owner) throw new NotFound("Organization owner not found");
+    return owner.email;
 }

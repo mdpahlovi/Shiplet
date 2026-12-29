@@ -1,4 +1,5 @@
 import { t, type UnwrapSchema } from "elysia";
+import { DOMAIN_PATTERN } from "../../lib/patterns";
 
 const pods = t.Object({
     name: t.String(),
@@ -23,7 +24,23 @@ const node = t.Object({
     machineId: t.Nullable(t.String()),
 });
 
+const domain = t.Object({
+    host: t.String(),
+    https: t.Boolean(),
+    createdAt: t.Date(),
+});
+
 export const ShipletModel = {
+    domain,
+    updateDomainBody: t.Object({
+        host: t.String({
+            minLength: 1,
+            maxLength: 253,
+            pattern: DOMAIN_PATTERN.source,
+            error: "Invalid domain, e.g. shiplet.example.com",
+        }),
+        https: t.Boolean({ default: true }),
+    }),
     resourceResponse: t.Object({
         success: t.Boolean(),
         message: t.String(),
@@ -33,6 +50,20 @@ export const ShipletModel = {
         success: t.Boolean(),
         message: t.String(),
         data: t.Array(node),
+    }),
+    domainResponse: t.Object({
+        success: t.Boolean(),
+        message: t.String(),
+        data: t.Nullable(domain),
+    }),
+    updateDomainResponse: t.Object({
+        success: t.Boolean(),
+        message: t.String(),
+        data: domain,
+    }),
+    deleteResponse: t.Object({
+        success: t.Boolean(),
+        message: t.String(),
     }),
 } as const;
 

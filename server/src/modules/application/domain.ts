@@ -2,6 +2,7 @@ import type { V1Deployment, V1Ingress, V1OwnerReference, V1Service } from "@kube
 import { randomBytes } from "node:crypto";
 import { Conflict, NotFound } from "../../lib/errors";
 import { cluster, core, custom, ignore, networking } from "../../lib/kubernetes";
+import { CERT_ISSUER_ANNOTATION, INGRESS_CLASS_NAME, resolveClusterIssuer } from "../shiplet/domain";
 import type { ApplicationModel } from "./model";
 import { Workload } from "./workload";
 
@@ -14,11 +15,7 @@ const stripMiddlewareNameOf = (ingress: string) => `${ingress}-strip`;
 const stripMiddlewareRefOf = (namespace: string, ingress: string) => `${namespace}-${stripMiddlewareNameOf(ingress)}@kubernetescrd`;
 const tlsSecretNameOf = (ingress: string) => `${ingress}-tls`;
 
-const CERT_ISSUER_ANNOTATION = "cert-manager.io/cluster-issuer";
 const TRAEFIK_MIDDLEWARES_ANNOTATION = "traefik.ingress.kubernetes.io/router.middlewares";
-const CLUSTER_ISSUER_NAME = "letsencrypt-prod";
-const INGRESS_CLASS_NAME = "traefik";
-
 const TRAEFIK_MIDDLEWARE = { group: "traefik.io", version: "v1alpha1", plural: "middlewares" } as const;
 
 function deploymentOwnerRef(deployment?: V1Deployment): V1OwnerReference[] | undefined {
@@ -173,13 +170,14 @@ export abstract class Domain {
         release: string,
         ingress: string,
         body: DomainBody,
+        clusterIssuer?: string,
         ownerReferences?: V1OwnerReference[],
         resourceVersion?: string,
     ): V1Ingress {
         const labels = { "app.kubernetes.io/instance": release };
         const annotations: Record<string, string> = {};
-        if (body.https) {
-            annotations[CERT_ISSUER_ANNOTATION] = CLUSTER_ISSUER_NAME;
+        if (body.https && clusterIssuer) {
+            annotations[CERT_ISSUER_ANNOTATION] = clusterIssuer;
         }
         if (body.stripPath && body.path !== "/") {
             annotations[TRAEFIK_MIDDLEWARES_ANNOTATION] = stripMiddlewareRefOf(namespace, ingress);
@@ -243,7 +241,7 @@ export abstract class Domain {
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     }
 
-    static async create(namespace: string, release: string, body: DomainBody): Promise<DomainItem> {
+    static async create(namespace: string, release: string, body: DomainBody, ownerEmail: string): Promise<DomainItem> {
         const existing = await Domain.list(namespace, release);
         if (existing.some((d) => d.host === body.host && d.path === body.path)) {
             throw new Conflict(`Domain "${body.host}${body.path}" is already configured`);
@@ -251,9 +249,17 @@ export abstract class Domain {
 
         const ingressName = ingressNameOf(release);
         const stripPath = body.path !== "/" && body.stripPath;
+        const clusterIssuer = body.https ? await resolveClusterIssuer(ownerEmail) : undefined;
         const ownerReferences = deploymentOwnerRef(await Workload.find(namespace, release));
 
-        const ingressBody = Domain.buildIngressBody(namespace, release, ingressName, { ...body, stripPath }, ownerReferences);
+        const ingressBody = Domain.buildIngressBody(
+            namespace,
+            release,
+            ingressName,
+            { ...body, stripPath },
+            clusterIssuer,
+            ownerReferences,
+        );
         const created = await cluster(() => networking.createNamespacedIngress({ namespace, body: ingressBody }));
         await Domain.syncStripMiddleware(namespace, created, body.path, stripPath);
         await Domain.syncService(namespace, release, ownerReferences);
@@ -268,7 +274,7 @@ export abstract class Domain {
         );
     }
 
-    static async update(namespace: string, release: string, domainId: string, body: DomainBody): Promise<DomainItem> {
+    static async update(namespace: string, release: string, domainId: string, body: DomainBody, ownerEmail: string): Promise<DomainItem> {
         const current = await cluster(() => networking.readNamespacedIngress({ namespace, name: domainId }));
         if (current.metadata?.labels?.["app.kubernetes.io/instance"] !== release) {
             throw new NotFound("Domain not found");
@@ -280,6 +286,7 @@ export abstract class Domain {
         }
 
         const stripPath = body.path !== "/" && body.stripPath;
+        const clusterIssuer = body.https ? await resolveClusterIssuer(ownerEmail) : undefined;
         const ownerReferences = deploymentOwnerRef(await Workload.find(namespace, release));
 
         const ingressBody = Domain.buildIngressBody(
@@ -287,6 +294,7 @@ export abstract class Domain {
             release,
             domainId,
             { ...body, stripPath },
+            clusterIssuer,
             ownerReferences,
             current.metadata?.resourceVersion,
         );

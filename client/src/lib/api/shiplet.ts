@@ -28,7 +28,21 @@ export type ShipletNode = {
     machineId: string | null
 }
 
+export type ShipletDomain = {
+    host: string
+    https: boolean
+    createdAt: string
+}
+
+export type UpdateShipletDomainPayload = {
+    host: string
+    https: boolean
+}
+
 export const shipletApi = {
     resource: () => axios.get<AxiosResponse<ShipletResource>>(`/shiplet/resources`),
     nodes: () => axios.get<AxiosResponse<ShipletNode[]>>(`/shiplet/nodes`),
+    domain: () => axios.get<AxiosResponse<ShipletDomain | null>>(`/shiplet/domain`),
+    updateDomain: (payload: UpdateShipletDomainPayload) => axios.put<AxiosResponse<ShipletDomain>>(`/shiplet/domain`, payload),
+    deleteDomain: () => axios.delete<AxiosResponse<void>>(`/shiplet/domain`),
 }
