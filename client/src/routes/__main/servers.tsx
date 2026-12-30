@@ -252,7 +252,7 @@ function ServerFormDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent>
                 <DialogHeader>
                     <DialogTitle>{editing ? 'Edit Server' : 'Add Remote Server'}</DialogTitle>
                     <DialogDescription>

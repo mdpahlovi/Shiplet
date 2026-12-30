@@ -18,6 +18,7 @@ import { server } from "./modules/server";
 import { service } from "./modules/service";
 import { shiplet } from "./modules/shiplet";
 import { sshKey } from "./modules/ssh-key";
+import { template } from "./modules/template";
 import { terminal } from "./modules/terminal";
 import { upload } from "./modules/upload";
 import { errors } from "./plugins/errors";
@@ -83,6 +84,7 @@ export const app = new Elysia()
     .use(terminal)
     .use(application)
     .use(database)
+    .use(template)
     .use(sshKey)
     .use(server)
     .use(s3Backup);

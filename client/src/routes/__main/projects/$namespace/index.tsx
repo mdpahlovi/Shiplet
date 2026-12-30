@@ -2,6 +2,7 @@ import { useAppForm } from '@/components/form/form-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { CreateApplicationDialog } from '@/components/projects/create-application-dialog'
 import { CreateDatabaseDialog } from '@/components/projects/create-database-dialog'
+import { CreateTemplateDialog } from '@/components/projects/create-template-dialog'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -224,6 +225,7 @@ function ProjectDetailPage() {
     const [page, setPage] = useState(1)
     const [createApplicationOpen, setCreateApplicationOpen] = useState(false)
     const [createDatabaseOpen, setCreateDatabaseOpen] = useState(false)
+    const [createTemplateOpen, setCreateTemplateOpen] = useState(false)
     const [editing, setEditing] = useState<Service | null>(null)
     const [deleting, setDeleting] = useState<Service | null>(null)
 
@@ -303,7 +305,7 @@ function ProjectDetailPage() {
             <PageHeader
                 back={{ to: '/projects' }}
                 title={project.name}
-                subtitle={project.description || 'Manage applications and databases in this project.'}
+                subtitle={project.description || 'Manage applications, databases, and templates in this project.'}
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         <DropdownMenu>
@@ -320,7 +322,7 @@ function ProjectDetailPage() {
                                     <Database />
                                     Database
                                 </DropdownMenuItem>
-                                <DropdownMenuItem disabled>
+                                <DropdownMenuItem onClick={() => setCreateTemplateOpen(true)}>
                                     <Grid2 />
                                     Template
                                 </DropdownMenuItem>
@@ -360,7 +362,7 @@ function ProjectDetailPage() {
                                 <EmptyDescription>
                                     {search
                                         ? 'Try clearing your search filter or create a new service.'
-                                        : 'Deploy a Git repository or spin up a managed Postgres/Redis database.'}
+                                        : 'Deploy a Git repository, spin up a managed database, or install a Helm chart template.'}
                                 </EmptyDescription>
                             </EmptyHeader>
                             <EmptyContent>
@@ -372,6 +374,10 @@ function ProjectDetailPage() {
                                     <Button size="sm" variant="outline" onClick={() => setCreateDatabaseOpen(true)}>
                                         <Database data-icon="inline-start" />
                                         Create Database
+                                    </Button>
+                                    <Button size="sm" variant="outline" onClick={() => setCreateTemplateOpen(true)}>
+                                        <Grid2 data-icon="inline-start" />
+                                        Create Template
                                     </Button>
                                 </div>
                             </EmptyContent>
@@ -390,17 +396,24 @@ function ProjectDetailPage() {
             )}
 
             <CreateApplicationDialog
-                key={createApplicationOpen ? 'create-app-open' : 'create-app-closed'}
+                key={createApplicationOpen ? 'application-open' : 'application-closed'}
                 projectId={project.id}
                 open={createApplicationOpen}
                 onOpenChange={setCreateApplicationOpen}
             />
 
             <CreateDatabaseDialog
-                key={createDatabaseOpen ? 'create-db-open' : 'create-db-closed'}
+                key={createDatabaseOpen ? 'database-open' : 'database-closed'}
                 projectId={project.id}
                 open={createDatabaseOpen}
                 onOpenChange={setCreateDatabaseOpen}
+            />
+
+            <CreateTemplateDialog
+                key={createTemplateOpen ? 'template-open' : 'template-closed'}
+                projectId={project.id}
+                open={createTemplateOpen}
+                onOpenChange={setCreateTemplateOpen}
             />
 
             <EditServiceDialog

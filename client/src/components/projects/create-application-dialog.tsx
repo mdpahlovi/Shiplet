@@ -169,7 +169,7 @@ export function CreateApplicationDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+            <DialogContent className="max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Deploy Application</DialogTitle>
                     <DialogDescription>Build and deploy an application from Git into this project.</DialogDescription>
@@ -201,7 +201,7 @@ export function CreateApplicationDialog({
                 >
                     <div className="grid gap-4 sm:grid-cols-2">
                         <form.AppField name="name">
-                            {(field) => <field.FormInput label="Service Name" placeholder="e.g. web-api" />}
+                            {(field) => <field.FormInput label="Service Name" placeholder="e.g. Frontend" />}
                         </form.AppField>
 
                         <form.AppField
