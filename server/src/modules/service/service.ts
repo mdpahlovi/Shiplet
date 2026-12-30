@@ -15,6 +15,7 @@ import type { ServiceModel } from "./model";
 export type ServiceRow = typeof service.$inferSelect & { namespace: string };
 
 const RELEASE_NAME_PATTERN = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
+const RESERVED_RELEASE_NAMES = new Set(["create"]);
 
 export function slugify(value: string) {
     return value
@@ -30,6 +31,9 @@ export function assertValidReleaseName(releaseName: string) {
         throw new BadRequest(
             "Release name must be lowercase letters, numbers or '-', start and end with an alphanumeric, max 63 characters",
         );
+    }
+    if (RESERVED_RELEASE_NAMES.has(releaseName)) {
+        throw new BadRequest(`Release name "${releaseName}" is reserved`);
     }
 }
 

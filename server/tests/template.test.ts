@@ -127,6 +127,13 @@ describe("template API", () => {
             expect(invalidName.status).toBe(400);
             expect(invalidName.body.code).toBe("BAD_REQUEST");
 
+            const reservedName = await request("POST", "/api/templates/", {
+                cookie: manager.cookie,
+                body: { projectId, name: "Create", chart: "oci://ghcr.io/org/charts/app", values: "" },
+            });
+            expect(reservedName.status).toBe(400);
+            expect(reservedName.body.code).toBe("BAD_REQUEST");
+
             const invalidUrls = [
                 "http://charts.example.com/app-1.0.0.tgz",
                 "ftp://charts.example.com/app.tgz",

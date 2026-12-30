@@ -23,6 +23,7 @@ import { Route as _mainTerminalRouteImport } from './routes/__main/terminal'
 import { Route as _mainProjectsIndexRouteImport } from './routes/__main/projects/index'
 import { Route as _mainProjectsNamespaceIndexRouteImport } from './routes/__main/projects/$namespace/index'
 import { Route as _mainProjectsNamespaceReleaseRouteImport } from './routes/__main/projects/$namespace/$release'
+import { Route as _mainProjectsNamespaceCreateRouteImport } from './routes/__main/projects/$namespace/create'
 
 const _mainRouteRoute = _mainRouteRouteImport.update({
   id: '/__main',
@@ -95,6 +96,12 @@ const _mainProjectsNamespaceReleaseRoute =
     path: '/projects/$namespace/$release',
     getParentRoute: () => _mainRouteRoute,
   } as any)
+const _mainProjectsNamespaceCreateRoute =
+  _mainProjectsNamespaceCreateRouteImport.update({
+    id: '/projects/$namespace/create',
+    path: '/projects/$namespace/create',
+    getParentRoute: () => _mainRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof _mainIndexRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/terminal': typeof _mainTerminalRoute
   '/projects/': typeof _mainProjectsIndexRoute
   '/projects/$namespace/$release': typeof _mainProjectsNamespaceReleaseRoute
+  '/projects/$namespace/create': typeof _mainProjectsNamespaceCreateRoute
   '/projects/$namespace/': typeof _mainProjectsNamespaceIndexRoute
 }
 export interface FileRoutesByTo {
@@ -124,6 +132,7 @@ export interface FileRoutesByTo {
   '/': typeof _mainIndexRoute
   '/projects': typeof _mainProjectsIndexRoute
   '/projects/$namespace/$release': typeof _mainProjectsNamespaceReleaseRoute
+  '/projects/$namespace/create': typeof _mainProjectsNamespaceCreateRoute
   '/projects/$namespace': typeof _mainProjectsNamespaceIndexRoute
 }
 export interface FileRoutesById {
@@ -141,6 +150,7 @@ export interface FileRoutesById {
   '/__main/': typeof _mainIndexRoute
   '/__main/projects/': typeof _mainProjectsIndexRoute
   '/__main/projects/$namespace/$release': typeof _mainProjectsNamespaceReleaseRoute
+  '/__main/projects/$namespace/create': typeof _mainProjectsNamespaceCreateRoute
   '/__main/projects/$namespace/': typeof _mainProjectsNamespaceIndexRoute
 }
 export interface FileRouteTypes {
@@ -158,6 +168,7 @@ export interface FileRouteTypes {
     | '/terminal'
     | '/projects/'
     | '/projects/$namespace/$release'
+    | '/projects/$namespace/create'
     | '/projects/$namespace/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -173,6 +184,7 @@ export interface FileRouteTypes {
     | '/'
     | '/projects'
     | '/projects/$namespace/$release'
+    | '/projects/$namespace/create'
     | '/projects/$namespace'
   id:
     | '__root__'
@@ -189,6 +201,7 @@ export interface FileRouteTypes {
     | '/__main/'
     | '/__main/projects/'
     | '/__main/projects/$namespace/$release'
+    | '/__main/projects/$namespace/create'
     | '/__main/projects/$namespace/'
   fileRoutesById: FileRoutesById
 }
@@ -302,6 +315,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainProjectsNamespaceReleaseRouteImport
       parentRoute: typeof _mainRouteRoute
     }
+    '/__main/projects/$namespace/create': {
+      id: '/__main/projects/$namespace/create'
+      path: '/projects/$namespace/create'
+      fullPath: '/projects/$namespace/create'
+      preLoaderRoute: typeof _mainProjectsNamespaceCreateRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
   }
 }
 
@@ -312,6 +332,7 @@ interface _mainRouteRouteChildren {
   _mainIndexRoute: typeof _mainIndexRoute
   _mainProjectsIndexRoute: typeof _mainProjectsIndexRoute
   _mainProjectsNamespaceReleaseRoute: typeof _mainProjectsNamespaceReleaseRoute
+  _mainProjectsNamespaceCreateRoute: typeof _mainProjectsNamespaceCreateRoute
   _mainProjectsNamespaceIndexRoute: typeof _mainProjectsNamespaceIndexRoute
 }
 
@@ -322,6 +343,7 @@ const _mainRouteRouteChildren: _mainRouteRouteChildren = {
   _mainIndexRoute: _mainIndexRoute,
   _mainProjectsIndexRoute: _mainProjectsIndexRoute,
   _mainProjectsNamespaceReleaseRoute: _mainProjectsNamespaceReleaseRoute,
+  _mainProjectsNamespaceCreateRoute: _mainProjectsNamespaceCreateRoute,
   _mainProjectsNamespaceIndexRoute: _mainProjectsNamespaceIndexRoute,
 }
 

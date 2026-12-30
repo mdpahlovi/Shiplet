@@ -1,13 +1,13 @@
 import { useAppForm } from '@/components/form/form-context'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { toast } from '@/components/ui/toast'
 import type { CreateDatabasePayload, ErrorResponse } from '@/lib/api'
 import { databasesApi } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useMutation } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Check } from 'reicon-react'
 import { z } from 'zod'
 
@@ -127,22 +127,13 @@ function toPayload(projectId: string, parsed: z.output<typeof createDatabaseSche
     }
 }
 
-export function CreateDatabaseDialog({
-    projectId,
-    open,
-    onOpenChange,
-}: {
-    projectId: string
-    open: boolean
-    onOpenChange: (open: boolean) => void
-}) {
+export function CreateDatabaseForm({ projectId, namespace }: { projectId: string; namespace: string }) {
     const navigate = useNavigate()
 
     const createMutation = useMutation({
         mutationFn: databasesApi.create,
-        onSuccess: async (response) => {
+        onSuccess: (response) => {
             const created = response.data.data
-            onOpenChange(false)
             toast.add({
                 type: 'success',
                 title: 'Database created',
@@ -181,27 +172,27 @@ export function CreateDatabaseDialog({
     })
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle>Create Database</DialogTitle>
-                    <DialogDescription>Deploy a managed database service into this project.</DialogDescription>
-                </DialogHeader>
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        void form.handleSubmit()
-                    }}
-                    className="flex flex-col gap-4"
-                >
+        <form
+            onSubmit={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                void form.handleSubmit()
+            }}
+        >
+            <Card>
+                <CardHeader>
+                    <CardTitle>Create Database</CardTitle>
+                    <CardDescription>Deploy a managed database service into this project.</CardDescription>
+                </CardHeader>
+
+                <CardContent className="gap-4">
                     <form.AppField name="engine">
                         {(field) => {
                             const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid
                             return (
                                 <Field data-invalid={isInvalid}>
                                     <FieldLabel>Engine</FieldLabel>
-                                    <div role="radiogroup" aria-label="Engine" className="grid grid-cols-2 gap-2">
+                                    <div role="radiogroup" aria-label="Engine" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                                         {ENGINE_OPTIONS.map((option) => {
                                             const selected = field.state.value === option.value
                                             return (
@@ -293,17 +284,23 @@ export function CreateDatabaseDialog({
                     <form.AppField name="description">
                         {(field) => <field.FormTextarea label="Description" placeholder="Optional notes about this database" />}
                     </form.AppField>
+                </CardContent>
 
-                    <DialogFooter>
-                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
-                            Cancel
-                        </Button>
-                        <form.AppForm>
-                            <form.FormSubmit label="Create Database" />
-                        </form.AppForm>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+                <CardFooter className="border-border justify-end gap-2 border-t">
+                    <Button
+                        variant="muted"
+                        nativeButton={false}
+                        render={
+                            <Link to="/projects/$namespace" params={{ namespace }}>
+                                Cancel
+                            </Link>
+                        }
+                    />
+                    <form.AppForm>
+                        <form.FormSubmit label="Create Database" />
+                    </form.AppForm>
+                </CardFooter>
+            </Card>
+        </form>
     )
 }

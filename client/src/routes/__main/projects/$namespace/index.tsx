@@ -1,8 +1,5 @@
 import { useAppForm } from '@/components/form/form-context'
 import { PageHeader } from '@/components/layout/page-header'
-import { CreateApplicationDialog } from '@/components/projects/create-application-dialog'
-import { CreateDatabaseDialog } from '@/components/projects/create-database-dialog'
-import { CreateTemplateDialog } from '@/components/projects/create-template-dialog'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -223,9 +220,6 @@ function ProjectDetailPage() {
 
     const [search, setSearch] = useState('')
     const [page, setPage] = useState(1)
-    const [createApplicationOpen, setCreateApplicationOpen] = useState(false)
-    const [createDatabaseOpen, setCreateDatabaseOpen] = useState(false)
-    const [createTemplateOpen, setCreateTemplateOpen] = useState(false)
     const [editing, setEditing] = useState<Service | null>(null)
     const [deleting, setDeleting] = useState<Service | null>(null)
 
@@ -314,15 +308,23 @@ function ProjectDetailPage() {
                                 <ChevronDownIcon data-icon="inline-end" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => setCreateApplicationOpen(true)}>
+                                <DropdownMenuItem
+                                    render={
+                                        <Link to="/projects/$namespace/create" params={{ namespace }} search={{ kind: 'application' }} />
+                                    }
+                                >
                                     <CpuBolt />
                                     Application
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => setCreateDatabaseOpen(true)}>
+                                <DropdownMenuItem
+                                    render={<Link to="/projects/$namespace/create" params={{ namespace }} search={{ kind: 'database' }} />}
+                                >
                                     <Database />
                                     Database
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => setCreateTemplateOpen(true)}>
+                                <DropdownMenuItem
+                                    render={<Link to="/projects/$namespace/create" params={{ namespace }} search={{ kind: 'template' }} />}
+                                >
                                     <Grid2 />
                                     Template
                                 </DropdownMenuItem>
@@ -367,18 +369,38 @@ function ProjectDetailPage() {
                             </EmptyHeader>
                             <EmptyContent>
                                 <div className="flex flex-wrap justify-center gap-2">
-                                    <Button size="sm" onClick={() => setCreateApplicationOpen(true)}>
-                                        <CpuBolt data-icon="inline-start" />
-                                        Create Application
-                                    </Button>
-                                    <Button size="sm" variant="outline" onClick={() => setCreateDatabaseOpen(true)}>
-                                        <Database data-icon="inline-start" />
-                                        Create Database
-                                    </Button>
-                                    <Button size="sm" variant="outline" onClick={() => setCreateTemplateOpen(true)}>
-                                        <Grid2 data-icon="inline-start" />
-                                        Create Template
-                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        nativeButton={false}
+                                        render={
+                                            <Link to="/projects/$namespace/create" params={{ namespace }} search={{ kind: 'application' }}>
+                                                <CpuBolt data-icon="inline-start" />
+                                                Create Application
+                                            </Link>
+                                        }
+                                    />
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        nativeButton={false}
+                                        render={
+                                            <Link to="/projects/$namespace/create" params={{ namespace }} search={{ kind: 'database' }}>
+                                                <Database data-icon="inline-start" />
+                                                Create Database
+                                            </Link>
+                                        }
+                                    />
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        nativeButton={false}
+                                        render={
+                                            <Link to="/projects/$namespace/create" params={{ namespace }} search={{ kind: 'template' }}>
+                                                <Grid2 data-icon="inline-start" />
+                                                Create Template
+                                            </Link>
+                                        }
+                                    />
                                 </div>
                             </EmptyContent>
                         </Empty>
@@ -394,27 +416,6 @@ function ProjectDetailPage() {
                     <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
                 </>
             )}
-
-            <CreateApplicationDialog
-                key={createApplicationOpen ? 'application-open' : 'application-closed'}
-                projectId={project.id}
-                open={createApplicationOpen}
-                onOpenChange={setCreateApplicationOpen}
-            />
-
-            <CreateDatabaseDialog
-                key={createDatabaseOpen ? 'database-open' : 'database-closed'}
-                projectId={project.id}
-                open={createDatabaseOpen}
-                onOpenChange={setCreateDatabaseOpen}
-            />
-
-            <CreateTemplateDialog
-                key={createTemplateOpen ? 'template-open' : 'template-closed'}
-                projectId={project.id}
-                open={createTemplateOpen}
-                onOpenChange={setCreateTemplateOpen}
-            />
 
             <EditServiceDialog
                 key={editing?.id ? `edit-${editing.id}` : 'edit-closed'}

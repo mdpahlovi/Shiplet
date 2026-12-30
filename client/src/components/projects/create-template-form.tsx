@@ -1,11 +1,12 @@
 import { useAppForm } from '@/components/form/form-context'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse } from '@/lib/api'
 import { templatesApi } from '@/lib/api'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 
@@ -34,27 +35,21 @@ const createTemplateSchema = z.object({
     values: z.string(),
 })
 
-export function CreateTemplateDialog({
-    projectId,
-    open,
-    onOpenChange,
-}: {
-    projectId: string
-    open: boolean
-    onOpenChange: (open: boolean) => void
-}) {
+export function CreateTemplateForm({ projectId, namespace }: { projectId: string; namespace: string }) {
     const [chartUrl, setChartUrl] = useState('')
-    const queryClient = useQueryClient()
+    const navigate = useNavigate()
 
     const createMutation = useMutation({
         mutationFn: templatesApi.create,
-        onSuccess: async (response) => {
-            await queryClient.invalidateQueries({ queryKey: ['services', projectId] })
-            onOpenChange(false)
+        onSuccess: (response) => {
             toast.add({
                 type: 'success',
                 title: 'Template created',
                 description: response.data.message,
+            })
+            void navigate({
+                to: '/projects/$namespace',
+                params: { namespace },
             })
         },
         onError: (error: ErrorResponse) => {
@@ -92,7 +87,7 @@ export function CreateTemplateDialog({
     } = useQuery({
         queryKey: ['template-values', chartUrl],
         queryFn: () => templatesApi.values(chartUrl),
-        enabled: open && Boolean(chartUrl),
+        enabled: Boolean(chartUrl),
         retry: false,
         staleTime: 5 * 60 * 1000,
     })
@@ -109,20 +104,20 @@ export function CreateTemplateDialog({
     }, [chartUrl, chartValues])
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle>Create Template</DialogTitle>
-                    <DialogDescription>Deploy a Helm chart template into this project.</DialogDescription>
-                </DialogHeader>
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        void form.handleSubmit()
-                    }}
-                    className="flex min-w-0 flex-col gap-4"
-                >
+        <form
+            onSubmit={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                void form.handleSubmit()
+            }}
+        >
+            <Card>
+                <CardHeader>
+                    <CardTitle>Create Template</CardTitle>
+                    <CardDescription>Deploy a Helm chart template into this project.</CardDescription>
+                </CardHeader>
+
+                <CardContent className="gap-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                         <form.AppField name="name">
                             {(field) => <field.FormInput label="Service Name" placeholder="e.g. Open WebUI" />}
@@ -171,23 +166,29 @@ export function CreateTemplateDialog({
                                         placeholder="# Custom Helm values (YAML)"
                                         wrap="off"
                                         spellCheck={false}
-                                        className="max-h-80 resize-none overflow-auto font-mono text-xs md:text-xs"
+                                        className="max-h-[60vh] min-h-64 resize-none overflow-auto font-mono text-xs md:text-xs"
                                     />
                                 )}
                             </form.AppField>
                         )
                     ) : null}
+                </CardContent>
 
-                    <DialogFooter>
-                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
-                            Cancel
-                        </Button>
-                        <form.AppForm>
-                            <form.FormSubmit label="Create Template" />
-                        </form.AppForm>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+                <CardFooter className="border-border justify-end gap-2 border-t">
+                    <Button
+                        variant="muted"
+                        nativeButton={false}
+                        render={
+                            <Link to="/projects/$namespace" params={{ namespace }}>
+                                Cancel
+                            </Link>
+                        }
+                    />
+                    <form.AppForm>
+                        <form.FormSubmit label="Create Template" />
+                    </form.AppForm>
+                </CardFooter>
+            </Card>
+        </form>
     )
 }

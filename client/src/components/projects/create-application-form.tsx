@@ -1,6 +1,6 @@
 import { useAppForm } from '@/components/form/form-context'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { toast } from '@/components/ui/toast'
 import type { ErrorResponse, GitProvider } from '@/lib/api'
@@ -62,29 +62,19 @@ function isProviderReady(provider: GitProvider): boolean {
     }
 }
 
-export function CreateApplicationDialog({
-    projectId,
-    open,
-    onOpenChange,
-}: {
-    projectId: string
-    open: boolean
-    onOpenChange: (open: boolean) => void
-}) {
+export function CreateApplicationForm({ projectId, namespace }: { projectId: string; namespace: string }) {
     const navigate = useNavigate()
 
     const { data: providersData, isLoading: providersLoading } = useQuery({
         queryKey: ['git-providers'],
         queryFn: gitProvidersApi.list,
-        enabled: open,
     })
     const readyProviders = (providersData?.data.data ?? []).filter(isProviderReady)
 
     const createMutation = useMutation({
         mutationFn: applicationsApi.create,
-        onSuccess: async (response) => {
+        onSuccess: (response) => {
             const created = response.data.data
-            onOpenChange(false)
             toast.add({
                 type: 'success',
                 title: 'Application created',
@@ -141,14 +131,14 @@ export function CreateApplicationDialog({
     const { data: reposData, isLoading: reposLoading } = useQuery({
         queryKey: ['git-repositories', gitProviderId],
         queryFn: () => gitProvidersApi.repositories(gitProviderId),
-        enabled: open && Boolean(gitProviderId),
+        enabled: Boolean(gitProviderId),
     })
     const repos = reposData?.data.data ?? []
 
     const { data: branchesData, isLoading: branchesLoading } = useQuery({
         queryKey: ['git-branches', gitProviderId, repository],
         queryFn: () => gitProvidersApi.branches(gitProviderId, repository),
-        enabled: open && Boolean(gitProviderId) && Boolean(repository),
+        enabled: Boolean(gitProviderId) && Boolean(repository),
     })
     const branches = branchesData?.data.data ?? []
 
@@ -168,37 +158,36 @@ export function CreateApplicationDialog({
     }))
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle>Deploy Application</DialogTitle>
-                    <DialogDescription>Build and deploy an application from Git into this project.</DialogDescription>
-                </DialogHeader>
+        <form
+            onSubmit={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                void form.handleSubmit()
+            }}
+        >
+            <Card>
+                <CardHeader>
+                    <CardTitle>Deploy Application</CardTitle>
+                    <CardDescription>Build and deploy an application from Git into this project.</CardDescription>
+                </CardHeader>
 
-                {!providersLoading && readyProviders.length === 0 ? (
-                    <div className="bg-muted/50 flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm">
-                        <span className="text-muted-foreground">Connect a Git provider before deploying an application.</span>
-                        <Button
-                            variant="outline"
-                            size="xs"
-                            nativeButton={false}
-                            render={
-                                <Link to="/settings" onClick={() => onOpenChange(false)}>
-                                    Settings
-                                </Link>
-                            }
-                        />
-                    </div>
-                ) : null}
+                <CardContent className="gap-4">
+                    {!providersLoading && readyProviders.length === 0 ? (
+                        <div className="bg-muted/50 flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm">
+                            <span className="text-muted-foreground">Connect a Git provider before deploying an application.</span>
+                            <Button
+                                variant="outline"
+                                size="xs"
+                                nativeButton={false}
+                                render={
+                                    <Link to="/settings" search={{ tab: 'git' }}>
+                                        Settings
+                                    </Link>
+                                }
+                            />
+                        </div>
+                    ) : null}
 
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        void form.handleSubmit()
-                    }}
-                    className="flex flex-col gap-4"
-                >
                     <div className="grid gap-4 sm:grid-cols-2">
                         <form.AppField name="name">
                             {(field) => <field.FormInput label="Service Name" placeholder="e.g. Frontend" />}
@@ -282,7 +271,7 @@ export function CreateApplicationDialog({
                             return (
                                 <Field data-invalid={isInvalid}>
                                     <FieldLabel>Build Tool</FieldLabel>
-                                    <div role="radiogroup" aria-label="Build Tool" className="grid grid-cols-2 gap-2">
+                                    <div role="radiogroup" aria-label="Build Tool" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                         {BUILD_TOOL_OPTIONS.map((option) => {
                                             const selected = field.state.value === option.value
                                             return (
@@ -338,17 +327,23 @@ export function CreateApplicationDialog({
                     <form.AppField name="description">
                         {(field) => <field.FormTextarea label="Description" placeholder="Optional notes about this application" />}
                     </form.AppField>
+                </CardContent>
 
-                    <DialogFooter>
-                        <Button type="button" variant="muted" onClick={() => onOpenChange(false)}>
-                            Cancel
-                        </Button>
-                        <form.AppForm>
-                            <form.FormSubmit label="Build & Deploy" />
-                        </form.AppForm>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+                <CardFooter className="border-border justify-end gap-2 border-t">
+                    <Button
+                        variant="muted"
+                        nativeButton={false}
+                        render={
+                            <Link to="/projects/$namespace" params={{ namespace }}>
+                                Cancel
+                            </Link>
+                        }
+                    />
+                    <form.AppForm>
+                        <form.FormSubmit label="Build & Deploy" />
+                    </form.AppForm>
+                </CardFooter>
+            </Card>
+        </form>
     )
 }
