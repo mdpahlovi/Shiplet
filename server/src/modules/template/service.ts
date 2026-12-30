@@ -5,6 +5,7 @@ import { service } from "../../database/schema";
 import type { Actor } from "../../lib/access";
 import { BadRequest } from "../../lib/errors";
 import { assertProjectExists, assertReleaseNameAvailable, assertValidReleaseName, slugify, toPublicService } from "../service/service";
+import { fetchChartValues } from "./chart";
 import type { TemplateModel } from "./model";
 
 const CHART_URL_PROTOCOLS = new Set(["oci:", "https:"]);
@@ -29,7 +30,35 @@ export function assertValidChartUrl(rawUrl: string): string {
     return trimmed;
 }
 
+export function assertValidValuesYaml(rawValues: string): string {
+    if (!rawValues.trim()) return "";
+
+    let parsed: unknown;
+    try {
+        parsed = Bun.YAML.parse(rawValues);
+    } catch {
+        throw new BadRequest("Values must be valid YAML");
+    }
+
+    if (parsed !== null && parsed !== undefined && (typeof parsed !== "object" || Array.isArray(parsed))) {
+        throw new BadRequest("Values YAML must be a key-value mapping");
+    }
+
+    return rawValues;
+}
+
 export abstract class Template {
+    static async values(body: TemplateModel["valuesBody"]) {
+        const chart = assertValidChartUrl(body.chart);
+        const data = await fetchChartValues(chart);
+
+        return {
+            success: true,
+            message: data.values ? "Chart values fetched successfully" : "Chart has no values.yaml",
+            data,
+        };
+    }
+
     static async create(actor: Actor, body: TemplateModel["createBody"]) {
         const project = await assertProjectExists(actor, body.projectId);
 
@@ -37,6 +66,7 @@ export abstract class Template {
         const releaseName = slugify(name);
         assertValidReleaseName(releaseName);
         assertValidChartUrl(body.chart);
+        assertValidValuesYaml(body.values);
 
         await assertReleaseNameAvailable(project.id, releaseName);
 

@@ -17,4 +17,14 @@ export const template = new Elysia({ name: "template", prefix: "api/templates" }
             summary: "Create a template service",
             description: "Creates a template service in a project.",
         },
+    })
+    .post("/values", ({ body }) => Template.values(body), {
+        auth: true,
+        body: TemplateModel.valuesBody,
+        response: { 200: TemplateModel.valuesResponse, 400: errorResponse },
+        detail: {
+            tags: ["Template"],
+            summary: "Fetch chart values",
+            description: "Downloads the Helm chart from an oci:// or https:// URL and returns its default values.yaml.",
+        },
     });
