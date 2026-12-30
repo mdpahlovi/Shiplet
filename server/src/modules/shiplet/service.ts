@@ -46,7 +46,15 @@ function summarizeNode(node: V1Node) {
 }
 
 export abstract class Shiplet {
-    static async getResource(_actor: Actor) {
+    static async getResource(actor: Actor) {
+        if (!(await isOrganizationManager(actor))) {
+            return {
+                success: true,
+                message: "Shiplet resources retrieved successfully",
+                data: { pods: [] },
+            };
+        }
+
         const pods = await Instance.list(namespace, release);
 
         return {

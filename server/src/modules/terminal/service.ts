@@ -9,6 +9,7 @@ import { openExecSession, openSshSession, type TerminalSink } from "./session";
 async function resolvePodTarget(actor: Actor, serviceId?: string) {
     if (serviceId) {
         const row = await Service.find(actor, serviceId);
+        await assertCanManage(actor, row.userId);
         return { namespace: row.namespace, release: row.releaseName };
     }
     if (!(await isOrganizationManager(actor))) {

@@ -21,7 +21,7 @@ import { podStatusBadgeClass, resolveContainerSelection, resolvePodSelection, re
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { Terminal } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 export const Route = createFileRoute('/__main/terminal')({
     component: TerminalPage,
@@ -58,7 +58,7 @@ function TerminalPage() {
         queryKey: ['services', '', 1],
         queryFn: () => servicesApi.list({ limit: 60 }),
     })
-    const services = servicesData?.data.data ?? []
+    const services = useMemo(() => (servicesData?.data.data ?? []).filter((service) => service.canManage), [servicesData])
 
     const { data: serviceResourceData, isLoading: serviceResourcesLoading } = useQuery({
         queryKey: ['service-resource', selectedServiceId],
@@ -88,7 +88,7 @@ function TerminalPage() {
         queryKey: ['servers', '', 1],
         queryFn: () => serversApi.list({ limit: 60 }),
     })
-    const servers = serversData?.data.data ?? []
+    const servers = useMemo(() => (serversData?.data.data ?? []).filter((server) => server.canManage), [serversData])
 
     useEffect(() => {
         setSelectedServerId((prev) => resolveServerSelection(prev, servers))
