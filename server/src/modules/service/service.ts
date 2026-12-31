@@ -8,7 +8,8 @@ import { batch, cluster, ignore } from "../../lib/kubernetes";
 import { Domain } from "../application/domain";
 import { Workload } from "../application/workload";
 import { Backup } from "../database/backup";
-import { Chart } from "../database/chart";
+import { Chart as DatabaseChart } from "../database/chart";
+import { Chart as TemplateChart } from "../template/chart";
 import { Instance } from "./instance";
 import type { ServiceModel } from "./model";
 
@@ -224,8 +225,10 @@ export abstract class Service {
             await Workload.remove(existing.namespace, existing.releaseName);
             await Domain.cleanup(existing.namespace, existing.releaseName);
         } else if (existing.kind === "database") {
-            await Chart.remove(existing.namespace, existing.releaseName);
+            await DatabaseChart.remove(existing.namespace, existing.releaseName);
             await Backup.cleanup(existing.namespace, existing.releaseName);
+        } else if (existing.kind === "template") {
+            await TemplateChart.remove(existing.namespace, existing.releaseName);
         }
 
         await db.delete(service).where(eq(service.id, id));
@@ -241,7 +244,11 @@ export abstract class Service {
             const deployment = await Workload.find(row.namespace, row.releaseName);
             status = deploymentStatus(deployment);
         } else if (row.kind === "database") {
-            const chart = await Chart.find(row.namespace, row.releaseName);
+            const chart = await DatabaseChart.find(row.namespace, row.releaseName);
+            const job = await helmJobOf(row.namespace, chart);
+            status = chartStatus(chart, job);
+        } else if (row.kind === "template") {
+            const chart = await TemplateChart.find(row.namespace, row.releaseName);
             const job = await helmJobOf(row.namespace, chart);
             status = chartStatus(chart, job);
         }

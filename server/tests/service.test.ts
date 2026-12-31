@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../src/database";
-import { chartSource, project, service } from "../src/database/schema";
+import { project, service } from "../src/database/schema";
 import { createTestUser, request, type TestUser } from "./helpers";
 
 async function seedProject(owner: TestUser, name = "Test Project") {
@@ -18,19 +18,6 @@ async function seedProject(owner: TestUser, name = "Test Project") {
         userId: owner.id,
     });
     return { id, namespace };
-}
-
-async function seedChartSource(owner: TestUser, name = "Bitnami") {
-    const id = nanoid();
-    await db.insert(chartSource).values({
-        id,
-        name,
-        type: "helm",
-        url: "https://charts.bitnami.com/bitnami",
-        organizationId: owner.organizationId,
-        userId: owner.id,
-    });
-    return id;
 }
 
 describe("service API", () => {
@@ -103,7 +90,6 @@ describe("service API", () => {
                 kind: "application",
                 origin: "created",
                 releaseName: "web-api",
-                chartSourceId: null,
                 projectId,
                 userId: member.id,
                 canManage: true,
@@ -115,8 +101,7 @@ describe("service API", () => {
             expect(row.releaseName).toBe("web-api");
         });
 
-        it("accepts explicit releaseName, kind, description, and organization chartSourceId", async () => {
-            const chartId = await seedChartSource(manager);
+        it("accepts explicit releaseName, kind, and description", async () => {
             const res = await request("POST", "/api/services/", {
                 cookie: manager.cookie,
                 body: {
@@ -125,7 +110,6 @@ describe("service API", () => {
                     description: "Primary Postgres instance",
                     kind: "database",
                     releaseName: "main-pg-1",
-                    chartSourceId: chartId,
                 },
             });
 
@@ -136,7 +120,6 @@ describe("service API", () => {
                 kind: "database",
                 origin: "created",
                 releaseName: "main-pg-1",
-                chartSourceId: chartId,
                 projectId,
             });
         });
@@ -177,7 +160,7 @@ describe("service API", () => {
             expect(otherProject.status).toBe(200);
         });
 
-        it("returns 404 for unknown or foreign projects and chart sources", async () => {
+        it("returns 404 for unknown or foreign projects", async () => {
             const missingProject = await request("POST", "/api/services/", {
                 cookie: manager.cookie,
                 body: { projectId: "does-not-exist", name: "Orphan" },
@@ -189,13 +172,6 @@ describe("service API", () => {
                 body: { projectId: foreignProjectId, name: "Forbidden" },
             });
             expect(foreignProject.status).toBe(404);
-
-            const foreignChartId = await seedChartSource(outsider, "Foreign Chart");
-            const foreignChart = await request("POST", "/api/services/", {
-                cookie: manager.cookie,
-                body: { projectId, name: "Bad Chart", releaseName: "bad-chart", chartSourceId: foreignChartId },
-            });
-            expect(foreignChart.status).toBe(404);
         });
     });
 

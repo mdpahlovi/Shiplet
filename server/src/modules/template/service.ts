@@ -1,34 +1,14 @@
-import { getTableColumns, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
-import { service } from "../../database/schema";
-import type { Actor } from "../../lib/access";
-import { BadRequest } from "../../lib/errors";
+import { project, service, template } from "../../database/schema";
+import { assertCanManage, type Actor } from "../../lib/access";
+import { BadRequest, NotFound } from "../../lib/errors";
 import { assertProjectExists, assertReleaseNameAvailable, assertValidReleaseName, slugify, toPublicService } from "../service/service";
-import { fetchChartValues } from "./chart";
+import { Chart } from "./chart";
 import type { TemplateModel } from "./model";
-
-const CHART_URL_PROTOCOLS = new Set(["oci:", "https:"]);
-
-export function assertValidChartUrl(rawUrl: string): string {
-    const trimmed = rawUrl.trim();
-    if (!trimmed || /\s/.test(trimmed)) {
-        throw new BadRequest("Chart URL must be a valid oci:// or https:// URL");
-    }
-
-    let parsed: URL;
-    try {
-        parsed = new URL(trimmed);
-    } catch {
-        throw new BadRequest("Chart URL must be a valid oci:// or https:// URL");
-    }
-
-    if (!CHART_URL_PROTOCOLS.has(parsed.protocol) || !parsed.hostname) {
-        throw new BadRequest("Chart URL must be a valid oci:// or https:// URL");
-    }
-
-    return trimmed;
-}
+import { parseChartUrl } from "./source";
+import { fetchChartValues } from "./values";
 
 export function assertValidValuesYaml(rawValues: string): string {
     if (!rawValues.trim()) return "";
@@ -48,9 +28,36 @@ export function assertValidValuesYaml(rawValues: string): string {
 }
 
 export abstract class Template {
+    static async find(actor: Actor, id: string) {
+        const [row] = await db
+            .select({
+                namespace: project.namespace,
+                kind: service.kind,
+                release: service.releaseName,
+                userId: service.userId,
+                template,
+            })
+            .from(service)
+            .innerJoin(project, eq(service.projectId, project.id))
+            .leftJoin(template, eq(template.serviceId, service.id))
+            .where(and(eq(service.id, id), eq(project.organizationId, actor.organizationId)))
+            .limit(1);
+
+        if (!row) throw new NotFound("Service not found");
+        if (row.kind !== "template") throw new BadRequest("Service is not a template");
+        if (!row.template) throw new NotFound("Template details not found");
+
+        return {
+            namespace: row.namespace,
+            release: row.release,
+            userId: row.userId,
+            template: row.template,
+        };
+    }
+
     static async values(body: TemplateModel["valuesBody"]) {
-        const chart = assertValidChartUrl(body.chart);
-        const data = await fetchChartValues(chart);
+        const source = parseChartUrl(body.chart);
+        const data = await fetchChartValues(source);
 
         return {
             success: true,
@@ -65,29 +72,99 @@ export abstract class Template {
         const name = body.name.trim();
         const releaseName = slugify(name);
         assertValidReleaseName(releaseName);
-        assertValidChartUrl(body.chart);
-        assertValidValuesYaml(body.values);
+
+        const source = parseChartUrl(body.chart);
+        const values = assertValidValuesYaml(body.values);
 
         await assertReleaseNameAvailable(project.id, releaseName);
 
         const id = nanoid();
-        const [row] = await db
-            .insert(service)
-            .values({
-                id,
-                name,
-                description: body.description?.trim() ?? "",
-                kind: "template",
-                releaseName,
-                projectId: project.id,
-                userId: actor.userId,
-            })
-            .returning({ ...getTableColumns(service), namespace: sql<string>`${project.namespace}` });
+        await Chart.deploy({
+            namespace: project.namespace,
+            release: releaseName,
+            source,
+            values,
+        });
+
+        try {
+            const row = await db.transaction(async (tx) => {
+                const [created] = await tx
+                    .insert(service)
+                    .values({
+                        id,
+                        name,
+                        description: body.description?.trim() ?? "",
+                        kind: "template",
+                        releaseName,
+                        projectId: project.id,
+                        userId: actor.userId,
+                    })
+                    .returning({ ...getTableColumns(service), namespace: sql<string>`${project.namespace}` });
+
+                await tx.insert(template).values({ serviceId: id, chart: source.url, values });
+
+                return created;
+            });
+
+            return {
+                success: true,
+                message: "Template service created successfully",
+                data: toPublicService(row, true),
+            };
+        } catch (error) {
+            await Chart.remove(project.namespace, releaseName).catch(() => {});
+            throw error;
+        }
+    }
+
+    static async get(actor: Actor, id: string) {
+        const row = await Template.find(actor, id);
+
+        const source = parseChartUrl(row.template.chart);
+        const chart = await fetchChartValues(source).catch(() => ({ values: "" }));
 
         return {
             success: true,
-            message: "Template service created successfully",
-            data: toPublicService(row, true),
+            message: "Template retrieved successfully",
+            data: { ...row.template, defaultValues: chart.values },
+        };
+    }
+
+    static async update(actor: Actor, id: string, body: TemplateModel["updateBody"]) {
+        const existing = await Template.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        const values = assertValidValuesYaml(body.values);
+
+        await db.update(template).set({ values }).where(eq(template.serviceId, id));
+
+        existing.template.values = values;
+        existing.template.updatedAt = new Date();
+
+        const source = parseChartUrl(existing.template.chart);
+        const chart = await fetchChartValues(source).catch(() => ({ values: "" }));
+
+        return {
+            success: true,
+            message: "Template updated successfully",
+            data: { ...existing.template, defaultValues: chart.values },
+        };
+    }
+
+    static async deploy(actor: Actor, id: string) {
+        const row = await Template.find(actor, id);
+        await assertCanManage(actor, row.userId);
+
+        await Chart.deploy({
+            namespace: row.namespace,
+            release: row.release,
+            source: parseChartUrl(row.template.chart),
+            values: row.template.values,
+        });
+
+        return {
+            success: true,
+            message: "Template deployment started",
         };
     }
 }

@@ -1,6 +1,5 @@
 export * from "./application";
 export * from "./auth";
-export * from "./chart-source";
 export * from "./database";
 export * from "./deployment";
 export * from "./git-provider";
@@ -12,3 +11,4 @@ export * from "./s3-backup";
 export * from "./server";
 export * from "./service";
 export * from "./ssh-key";
+export * from "./template";

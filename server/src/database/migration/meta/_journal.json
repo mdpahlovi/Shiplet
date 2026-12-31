@@ -120,6 +120,13 @@
       "when": 1798094837656,
       "tag": "0016_steep_jean_grey",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798700546597,
+      "tag": "0017_sharp_lifeguard",
+      "breakpoints": true
     }
   ]
 }

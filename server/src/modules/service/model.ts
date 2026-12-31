@@ -14,7 +14,6 @@ const service = t.Object({
     origin,
     namespace: t.String(),
     releaseName: t.String(),
-    chartSourceId: t.Nullable(t.String()),
     projectId: t.String(),
     userId: t.String(),
     canManage: t.Boolean(),
