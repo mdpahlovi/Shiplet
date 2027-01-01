@@ -179,7 +179,7 @@ export function DatabaseView({
 }: {
     service: Service
     onDeleted: () => void
-    tab: string
+    tab: string | null
     onTabChange: (tab: string) => void
 }) {
     const queryClient = useQueryClient()
@@ -531,7 +531,7 @@ export function DatabaseView({
                             <CardHeader>
                                 <CardTitle className="text-destructive">Danger Zone</CardTitle>
                                 <CardDescription>
-                                    Deleting this database permanently destroys its persistent volume and data.
+                                    Deleting this database permanently destroys its data, backups, and persistent volumes.
                                 </CardDescription>
                                 <CardAction>
                                     <Button variant="destructive" size="sm" className="my-1" onClick={() => setDeleteOpen(true)}>
@@ -550,8 +550,8 @@ export function DatabaseView({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete {service.name}?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            All tables, keys and persistent volumes for <code className="font-mono">{service.releaseName}</code> will be
-                            permanently erased.
+                            All data, backups, and persistent volumes for <code className="font-mono">{service.releaseName}</code> will be
+                            permanently deleted.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

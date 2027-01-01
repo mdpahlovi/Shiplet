@@ -7,7 +7,7 @@ import type { ErrorResponse } from '@/lib/api'
 import { templatesApi } from '@/lib/api'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { z } from 'zod'
 
 const CHART_URL_PROTOCOLS = new Set(['oci:', 'https:'])
@@ -42,14 +42,15 @@ export function CreateTemplateForm({ projectId, namespace }: { projectId: string
     const createMutation = useMutation({
         mutationFn: templatesApi.create,
         onSuccess: (response) => {
+            const created = response.data.data
             toast.add({
                 type: 'success',
                 title: 'Template created',
                 description: response.data.message,
             })
             void navigate({
-                to: '/projects/$namespace',
-                params: { namespace },
+                to: '/projects/$namespace/$release',
+                params: { namespace: created.namespace, release: created.releaseName },
             })
         },
         onError: (error: ErrorResponse) => {
@@ -92,16 +93,6 @@ export function CreateTemplateForm({ projectId, namespace }: { projectId: string
         staleTime: 5 * 60 * 1000,
     })
     const chartValues = valuesData?.data.data
-
-    useEffect(() => {
-        if (!chartUrl) {
-            form.setFieldValue('values', '')
-            return
-        }
-        if (chartValues !== undefined) {
-            form.setFieldValue('values', chartValues.values)
-        }
-    }, [chartUrl, chartValues])
 
     return (
         <form

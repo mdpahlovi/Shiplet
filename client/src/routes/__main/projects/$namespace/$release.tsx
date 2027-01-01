@@ -1,22 +1,26 @@
 import { PageHeader } from '@/components/layout/page-header'
 import { ApplicationView } from '@/components/services/application-view'
 import { DatabaseView } from '@/components/services/database-view'
+import { TemplateView } from '@/components/services/template-view'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
-import type { ErrorResponse } from '@/lib/api'
-import { applicationsApi, servicesApi } from '@/lib/api'
+import type { ErrorResponse, Service } from '@/lib/api'
+import { applicationsApi, servicesApi, templatesApi } from '@/lib/api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { Rocket } from 'lucide-react'
 import { z } from 'zod'
 
 const VALID_TABS = ['general', 'environment', 'domains', 'deployments', 'connection', 'instance', 'logs', 'backups', 'advanced'] as const
-const APP_TABS = new Set<string>(['general', 'environment', 'domains', 'deployments', 'instance', 'logs', 'advanced'])
-const DB_TABS = new Set<string>(['connection', 'instance', 'logs', 'backups', 'advanced'])
-
 type ServiceTab = (typeof VALID_TABS)[number]
+
+const TABS_BY_KIND = new Map<Service['kind'], Set<string>>([
+    ['application', new Set(['general', 'environment', 'domains', 'deployments', 'instance', 'logs', 'advanced'])],
+    ['database', new Set(['connection', 'instance', 'logs', 'backups', 'advanced'])],
+    ['template', new Set(['general', 'environment', 'domains', 'instance', 'logs', 'advanced'])],
+])
 
 const serviceSearchSchema = z.object({
     tab: z.enum(VALID_TABS).optional().catch(undefined),
@@ -39,8 +43,8 @@ function ServiceDetailPage() {
     })
     const service = serviceData?.data.data
 
-    const defaultTab = service?.kind === 'application' ? 'general' : 'connection'
-    const validTabs = service?.kind === 'application' ? APP_TABS : DB_TABS
+    const validTabs = (service && TABS_BY_KIND.get(service.kind)) ?? new Set<string>()
+    const defaultTab = validTabs.values().next().value ?? null
     const tab = search.tab && validTabs.has(search.tab) ? search.tab : defaultTab
 
     function setTab(nextTab: string) {
@@ -52,10 +56,21 @@ function ServiceDetailPage() {
     }
 
     const deployMutation = useMutation({
-        mutationFn: (serviceId: string) => applicationsApi.deploy(serviceId),
-        onSuccess: async (response, serviceId) => {
-            await queryClient.invalidateQueries({ queryKey: ['service-deployments', serviceId] })
-            setTab('deployments')
+        mutationFn: (service: Service) => {
+            if (service.kind === 'application') {
+                return applicationsApi.deploy(service.id)
+            } else {
+                return templatesApi.deploy(service.id)
+            }
+        },
+        onSuccess: async (response, service) => {
+            if (service.kind === 'application') {
+                await queryClient.invalidateQueries({ queryKey: ['service-deployments', service.id] })
+                setTab('deployments')
+            } else {
+                await queryClient.invalidateQueries({ queryKey: ['service-resource', service.id] })
+                setTab('instance')
+            }
             toast.add({
                 type: 'success',
                 title: 'Deployment started',
@@ -98,8 +113,8 @@ function ServiceDetailPage() {
                 title={service.name}
                 subtitle={service.description || `Manage this ${service.kind} service.`}
                 actions={
-                    service.kind === 'application' && service.canManage ? (
-                        <Button onClick={() => deployMutation.mutate(service.id)} disabled={deployMutation.isPending}>
+                    service.kind !== 'database' && service.canManage ? (
+                        <Button onClick={() => deployMutation.mutate(service)} disabled={deployMutation.isPending}>
                             {deployMutation.isPending ? <Spinner data-icon="inline-start" /> : <Rocket data-icon="inline-start" />}
                             {deployMutation.isPending ? 'Deploying...' : 'Deploy'}
                         </Button>
@@ -121,7 +136,14 @@ function ServiceDetailPage() {
                     tab={tab}
                     onTabChange={setTab}
                 />
-            ) : null}
+            ) : (
+                <TemplateView
+                    service={service}
+                    onDeleted={() => void navigate({ to: '/projects/$namespace', params: { namespace } })}
+                    tab={tab}
+                    onTabChange={setTab}
+                />
+            )}
         </>
     )
 }

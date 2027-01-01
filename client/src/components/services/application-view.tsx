@@ -84,7 +84,7 @@ export function ApplicationView({
 }: {
     service: Service
     onDeleted: () => void
-    tab: string
+    tab: string | null
     onTabChange: (tab: string) => void
 }) {
     const queryClient = useQueryClient()
@@ -401,7 +401,7 @@ export function ApplicationView({
                             <CardHeader>
                                 <CardTitle className="text-destructive">Danger Zone</CardTitle>
                                 <CardDescription>
-                                    Deleting this application permanently destroys its Deployment, Service, credentials, and build jobs.
+                                    Deleting this application permanently destroys its deployments, domains and environment variables.
                                 </CardDescription>
                                 <CardAction>
                                     <Button variant="destructive" size="sm" className="my-1" onClick={() => setDeleteOpen(true)}>
@@ -420,8 +420,8 @@ export function ApplicationView({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete {service.name}?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            All deployments, build history, and running instances for{' '}
-                            <code className="font-mono">{service.releaseName}</code> will be permanently deleted.
+                            All deployments, domains and environment variables for <code className="font-mono">{service.releaseName}</code>{' '}
+                            will be permanently deleted.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

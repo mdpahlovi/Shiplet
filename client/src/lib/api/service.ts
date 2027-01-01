@@ -13,7 +13,6 @@ export type Service = {
     origin: ServiceOrigin
     namespace: string
     releaseName: string
-    chartSourceId: string | null
     projectId: string
     userId: string
     canManage: boolean

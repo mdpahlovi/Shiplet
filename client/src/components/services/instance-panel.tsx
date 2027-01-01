@@ -33,8 +33,8 @@ const INSTANCE_COPY: Record<ServiceKind, { error: string; empty: string }> = {
         empty: 'No running or pending pods were found for this database.',
     },
     template: {
-        error: 'Unable to load pods for this service.',
-        empty: 'No running or pending pods were found for this service.',
+        error: 'Unable to load pods for this template.',
+        empty: 'No running or pending pods were found for this template.',
     },
 }
 
