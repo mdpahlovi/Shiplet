@@ -37,6 +37,23 @@ const pods = t.Object({
     initContainers: t.Array(t.String()),
 });
 
+const services = t.Object({
+    name: t.String(),
+    type: t.String(),
+    clusterIp: t.Nullable(t.String()),
+    externalIp: t.Nullable(t.String()),
+    ports: t.Array(
+        t.Object({
+            name: t.Nullable(t.String()),
+            port: t.Number(),
+            targetPort: t.Nullable(t.Union([t.Number(), t.String()])),
+            nodePort: t.Nullable(t.Number()),
+            protocol: t.String(),
+        }),
+    ),
+    createdAt: t.Nullable(t.Date()),
+});
+
 export const ServiceModel = {
     kind,
     origin,
@@ -73,7 +90,7 @@ export const ServiceModel = {
     resourceResponse: t.Object({
         success: t.Boolean(),
         message: t.String(),
-        data: t.Object({ status: t.String(), pods: t.Array(pods) }),
+        data: t.Object({ status: t.String(), pods: t.Array(pods), services: t.Array(services) }),
     }),
     listResponse: t.Object({
         success: t.Boolean(),

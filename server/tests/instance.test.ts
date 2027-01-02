@@ -5,6 +5,7 @@ import { db } from "../src/database";
 import { project, service } from "../src/database/schema";
 import { NotFound } from "../src/lib/errors";
 import { core } from "../src/lib/kubernetes";
+import { Workload } from "../src/modules/application/workload";
 import { Instance } from "../src/modules/service/instance";
 import { createTestUser, request, type TestUser } from "./helpers";
 
@@ -103,6 +104,133 @@ describe("Instance.restart", () => {
 
         await expect(Instance.restart("proj-ns", "web", "missing")).rejects.toThrow(NotFound);
         expect(deleteSpy).not.toHaveBeenCalled();
+    });
+});
+
+describe("Instance.services", () => {
+    const spies: Array<{ mockRestore(): void }> = [];
+
+    afterEach(() => {
+        while (spies.length > 0) {
+            spies.pop()?.mockRestore();
+        }
+    });
+
+    it("lists release services with kubectl-matching columns and structured ports", async () => {
+        const createdAt = new Date("2027-01-02T09:00:00.000Z");
+        const listSpy = spyOn(core, "listNamespacedService").mockResolvedValue({
+            items: [
+                {
+                    metadata: {
+                        name: "demo-web",
+                        creationTimestamp: createdAt,
+                    },
+                    spec: {
+                        type: "ClusterIP",
+                        clusterIP: "10.43.12.34",
+                        clusterIPs: ["10.43.12.34"],
+                        ports: [{ name: "http", port: 80, targetPort: "http", protocol: "TCP" }],
+                    },
+                },
+                {
+                    metadata: {
+                        name: "demo-headless",
+                        creationTimestamp: createdAt,
+                    },
+                    spec: {
+                        clusterIP: "None",
+                        ports: [{ port: 6379, targetPort: 6379 }],
+                    },
+                },
+                {
+                    metadata: {
+                        name: "demo-lb-pending",
+                        creationTimestamp: createdAt,
+                    },
+                    spec: {
+                        type: "LoadBalancer",
+                        clusterIP: "10.43.12.99",
+                        ports: [{ name: "https", port: 443, targetPort: 8443, nodePort: 31443, protocol: "TCP" }],
+                    },
+                },
+                {
+                    metadata: {
+                        name: "demo-lb-ready",
+                    },
+                    spec: {
+                        type: "LoadBalancer",
+                        clusterIP: "10.43.12.100",
+                        externalIPs: ["203.0.113.20"],
+                        ports: [],
+                    },
+                    status: {
+                        loadBalancer: {
+                            ingress: [{ ip: "203.0.113.10" }, { hostname: "lb.example.com" }],
+                        },
+                    },
+                },
+                {
+                    metadata: {
+                        name: "demo-ext",
+                    },
+                    spec: {
+                        type: "ExternalName",
+                        clusterIP: "",
+                        externalName: "api.example.com",
+                    },
+                },
+            ],
+        } as any);
+        spies.push(listSpy);
+
+        const result = await Instance.services("template-test", "demo");
+
+        expect(listSpy).toHaveBeenCalledWith({
+            namespace: "template-test",
+            labelSelector: "app.kubernetes.io/instance=demo",
+        });
+        expect(result).toEqual([
+            {
+                name: "demo-web",
+                type: "ClusterIP",
+                clusterIp: "10.43.12.34",
+                externalIp: null,
+                ports: [{ name: "http", port: 80, targetPort: "http", nodePort: null, protocol: "TCP" }],
+                createdAt,
+            },
+            {
+                name: "demo-headless",
+                type: "ClusterIP",
+                clusterIp: "None",
+                externalIp: null,
+                ports: [{ name: null, port: 6379, targetPort: 6379, nodePort: null, protocol: "TCP" }],
+                createdAt,
+            },
+            {
+                name: "demo-lb-pending",
+                type: "LoadBalancer",
+                clusterIp: "10.43.12.99",
+                externalIp: "<pending>",
+                ports: [{ name: "https", port: 443, targetPort: 8443, nodePort: 31443, protocol: "TCP" }],
+                createdAt,
+            },
+            {
+                name: "demo-lb-ready",
+                type: "LoadBalancer",
+                clusterIp: "10.43.12.100",
+                externalIp: "203.0.113.10,lb.example.com,203.0.113.20",
+                ports: [],
+                createdAt: null,
+            },
+            {
+                name: "demo-ext",
+                type: "ExternalName",
+                clusterIp: null,
+                externalIp: "api.example.com",
+                ports: [],
+                createdAt: null,
+            },
+        ]);
     });
 });
 
@@ -209,5 +337,70 @@ describe("POST /api/services/:id/pods/:podName/restart", () => {
         });
         expect(managerRes.status).toBe(200);
         expect(managerRes.body.success).toBe(true);
+    });
+});
+
+describe("GET /api/services/:id/resource", () => {
+    let manager: TestUser;
+    let namespace: string;
+    let serviceId: string;
+    const spies: Array<{ mockRestore(): void }> = [];
+
+    beforeAll(async () => {
+        manager = await createTestUser();
+        const proj = await seedProject(manager, "Resource Project");
+        namespace = proj.namespace;
+        serviceId = await seedService(manager, proj.id, "resource-app");
+    });
+
+    afterEach(() => {
+        while (spies.length > 0) {
+            spies.pop()?.mockRestore();
+        }
+    });
+
+    it("returns status, pods, and services for the release", async () => {
+        const createdAt = new Date("2027-01-02T09:00:00.000Z");
+        spies.push(
+            spyOn(Workload, "find").mockResolvedValue(undefined),
+            spyOn(core, "listNamespacedPod").mockResolvedValue({ items: [] } as any),
+            spyOn(core, "listNamespacedService").mockResolvedValue({
+                items: [
+                    {
+                        metadata: { name: "resource-app", creationTimestamp: createdAt },
+                        spec: {
+                            type: "ClusterIP",
+                            clusterIP: "10.43.1.2",
+                            ports: [{ name: "http", port: 80, targetPort: 3000, protocol: "TCP" }],
+                        },
+                    },
+                ],
+            } as any),
+        );
+
+        const res = await request("GET", `/api/services/${serviceId}/resource`, { cookie: manager.cookie });
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({
+            success: true,
+            message: "Service resources retrieved successfully",
+            data: {
+                status: "Missing",
+                pods: [],
+                services: [
+                    {
+                        name: "resource-app",
+                        type: "ClusterIP",
+                        clusterIp: "10.43.1.2",
+                        externalIp: null,
+                        ports: [{ name: "http", port: 80, targetPort: 3000, nodePort: null, protocol: "TCP" }],
+                        createdAt: createdAt.toISOString(),
+                    },
+                ],
+            },
+        });
+        expect(core.listNamespacedService).toHaveBeenCalledWith({
+            namespace,
+            labelSelector: "app.kubernetes.io/instance=resource-app",
+        });
     });
 });

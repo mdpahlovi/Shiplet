@@ -47,7 +47,7 @@ export const service = new Elysia({ name: "service", prefix: "api/services" })
         detail: {
             tags: ["Service"],
             summary: "Get service runtime resources",
-            description: "Lists Kubernetes pods and containers running for a service.",
+            description: "Lists Kubernetes pods, containers, and services running for a service.",
         },
     })
     .post("/:id/pods/:podName/restart", (ctx) => Service.restartPod(getActor(ctx), ctx.params.id, ctx.params.podName), {

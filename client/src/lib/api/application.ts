@@ -73,7 +73,7 @@ export type UpdateEnvPayload = {
     values: ServiceEnvVar[]
 }
 
-export type ServiceDomain = {
+export type ApplicationDomain = {
     id: string
     host: string
     path: string
@@ -83,7 +83,7 @@ export type ServiceDomain = {
     createdAt: string
 }
 
-export type DomainPayload = {
+export type ApplicationDomainPayload = {
     host: string
     path: string
     port: number
@@ -97,10 +97,11 @@ export const applicationsApi = {
     update: (id: string, payload: UpdateApplicationPayload) => axios.put<AxiosResponse<ApplicationConfig>>(`/applications/${id}`, payload),
     getEnv: (id: string) => axios.get<AxiosResponse<ServiceEnvVar[]>>(`/applications/${id}/env`),
     updateEnv: (id: string, payload: UpdateEnvPayload) => axios.put<AxiosResponse<ServiceEnvVar[]>>(`/applications/${id}/env`, payload),
-    domains: (id: string) => axios.get<AxiosResponse<ServiceDomain[]>>(`/applications/${id}/domains`),
-    createDomain: (id: string, payload: DomainPayload) => axios.post<AxiosResponse<ServiceDomain>>(`/applications/${id}/domains`, payload),
-    updateDomain: (id: string, domainId: string, payload: DomainPayload) =>
-        axios.put<AxiosResponse<ServiceDomain>>(`/applications/${id}/domains/${domainId}`, payload),
+    domains: (id: string) => axios.get<AxiosResponse<ApplicationDomain[]>>(`/applications/${id}/domains`),
+    createDomain: (id: string, payload: ApplicationDomainPayload) =>
+        axios.post<AxiosResponse<ApplicationDomain>>(`/applications/${id}/domains`, payload),
+    updateDomain: (id: string, domainId: string, payload: ApplicationDomainPayload) =>
+        axios.put<AxiosResponse<ApplicationDomain>>(`/applications/${id}/domains/${domainId}`, payload),
     deleteDomain: (id: string, domainId: string) => axios.delete<AxiosResponse<void>>(`/applications/${id}/domains/${domainId}`),
     deploy: (id: string) => axios.post<AxiosResponse<ServiceDeployment>>(`/applications/${id}/deploy`),
     deployments: (id: string) => axios.get<AxiosResponse<ServiceDeployment[]>>(`/applications/${id}/deployments`),

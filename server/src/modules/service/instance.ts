@@ -1,4 +1,4 @@
-import type { V1Container, V1Pod, V1PodCondition } from "@kubernetes/client-node";
+import type { V1Container, V1Pod, V1PodCondition, V1Service } from "@kubernetes/client-node";
 import { NotFound } from "../../lib/errors";
 import { cluster, core, streamPodLogs } from "../../lib/kubernetes";
 
@@ -164,6 +164,50 @@ function summarizePod(pod: V1Pod) {
     };
 }
 
+function resolveServiceExternalIp(service: V1Service, type: string): string | null {
+    const externalIps = (service.spec?.externalIPs ?? []).filter(Boolean);
+
+    switch (type) {
+        case "ClusterIP":
+        case "NodePort":
+            return externalIps.length ? externalIps.join(",") : null;
+        case "LoadBalancer": {
+            const lbIps: string[] = [];
+            for (const ingress of service.status?.loadBalancer?.ingress ?? []) {
+                const value = ingress.ip || ingress.hostname;
+                if (value && !lbIps.includes(value)) {
+                    lbIps.push(value);
+                }
+            }
+            const combined = [...lbIps, ...externalIps.filter((ip) => !lbIps.includes(ip))];
+            return combined.length ? combined.join(",") : "<pending>";
+        }
+        case "ExternalName":
+            return service.spec?.externalName || null;
+        default:
+            return null;
+    }
+}
+
+function summarizeService(service: V1Service) {
+    const type = service.spec?.type || "ClusterIP";
+
+    return {
+        name: service.metadata?.name ?? "",
+        type,
+        clusterIp: service.spec?.clusterIPs?.[0] || service.spec?.clusterIP || null,
+        externalIp: resolveServiceExternalIp(service, type),
+        ports: (service.spec?.ports ?? []).map((p) => ({
+            name: p.name || null,
+            port: p.port,
+            targetPort: p.targetPort || null,
+            nodePort: p.nodePort || null,
+            protocol: p.protocol || "TCP",
+        })),
+        createdAt: validDate(service.metadata?.creationTimestamp),
+    };
+}
+
 export abstract class Instance {
     static async list(namespace: string, release: string) {
         const { items } = await cluster(() =>
@@ -216,6 +260,17 @@ export abstract class Instance {
                 name: podName,
             }),
         );
+    }
+
+    static async services(namespace: string, release: string) {
+        const { items } = await cluster(() =>
+            core.listNamespacedService({
+                namespace,
+                labelSelector: instanceSelectorOf(release),
+            }),
+        );
+
+        return items.map(summarizeService);
     }
 
     static async logs(

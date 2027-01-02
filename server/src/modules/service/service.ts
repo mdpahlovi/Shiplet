@@ -253,12 +253,15 @@ export abstract class Service {
             status = chartStatus(chart, job);
         }
 
-        const pods = await Instance.list(row.namespace, row.releaseName);
+        const [pods, services] = await Promise.all([
+            Instance.list(row.namespace, row.releaseName),
+            Instance.services(row.namespace, row.releaseName),
+        ]);
 
         return {
             success: true,
             message: "Service resources retrieved successfully",
-            data: { status, pods },
+            data: { status, pods, services },
         };
     }
 

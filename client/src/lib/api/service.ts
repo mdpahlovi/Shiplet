@@ -56,9 +56,27 @@ export type ServicePod = {
     initContainers: string[]
 }
 
+export type ServicePort = {
+    name: string | null
+    port: number
+    targetPort: number | string | null
+    nodePort: number | null
+    protocol: string
+}
+
+export type KubernetesService = {
+    name: string
+    type: string
+    clusterIp: string | null
+    externalIp: string | null
+    ports: ServicePort[]
+    createdAt: string | null
+}
+
 export type ServiceResource = {
     status: string
     pods: ServicePod[]
+    services: KubernetesService[]
 }
 
 export const servicesApi = {
