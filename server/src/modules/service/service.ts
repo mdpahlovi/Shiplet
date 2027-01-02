@@ -5,11 +5,12 @@ import { project, service } from "../../database/schema";
 import { assertCanManage, isOrganizationManager, type Actor } from "../../lib/access";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors";
 import { batch, cluster, ignore } from "../../lib/kubernetes";
-import { Domain } from "../application/domain";
+import { Domain as ApplicationDomain } from "../application/domain";
 import { Workload } from "../application/workload";
 import { Backup } from "../database/backup";
 import { Chart as DatabaseChart } from "../database/chart";
 import { Chart as TemplateChart } from "../template/chart";
+import { Domain as TemplateDomain } from "../template/domain";
 import { Instance } from "./instance";
 import type { ServiceModel } from "./model";
 
@@ -223,12 +224,13 @@ export abstract class Service {
 
         if (existing.kind === "application") {
             await Workload.remove(existing.namespace, existing.releaseName);
-            await Domain.cleanup(existing.namespace, existing.releaseName);
+            await ApplicationDomain.cleanup(existing.namespace, existing.releaseName);
         } else if (existing.kind === "database") {
             await DatabaseChart.remove(existing.namespace, existing.releaseName);
             await Backup.cleanup(existing.namespace, existing.releaseName);
         } else if (existing.kind === "template") {
             await TemplateChart.remove(existing.namespace, existing.releaseName);
+            await TemplateDomain.cleanup(existing.namespace, existing.releaseName);
         }
 
         await db.delete(service).where(eq(service.id, id));

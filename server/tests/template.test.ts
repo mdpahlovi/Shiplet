@@ -1,8 +1,10 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { ApiException } from "@kubernetes/client-node";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../src/database";
 import { project, service, template } from "../src/database/schema";
+import { core, custom, networking } from "../src/lib/kubernetes";
 import { buildChartSpec, Chart } from "../src/modules/template/chart";
 import { parseChartUrl } from "../src/modules/template/source";
 import { extractChartFiles, pickLatestVersion, readChartValues } from "../src/modules/template/values";
@@ -399,6 +401,354 @@ describe("template API", () => {
                 source: parseChartUrl("oci://ghcr.io/org/charts/manager"),
                 values: "replicaCount: 1\n",
             });
+        });
+    });
+
+    describe("template domains (/api/templates/:id/domains)", () => {
+        let managerTemplateId: string;
+        let memberTemplateId: string;
+        let appServiceId: string;
+        const spies: Array<{ mockRestore(): void }> = [];
+
+        beforeAll(async () => {
+            const mRes = await request("POST", "/api/templates/", {
+                cookie: manager.cookie,
+                body: {
+                    projectId,
+                    name: "Domain Manager Chart",
+                    chart: "oci://ghcr.io/org/charts/web",
+                    values: "",
+                },
+            });
+            managerTemplateId = mRes.body.data.id;
+
+            const uRes = await request("POST", "/api/templates/", {
+                cookie: member.cookie,
+                body: {
+                    projectId,
+                    name: "Domain Member Chart",
+                    chart: "oci://ghcr.io/org/charts/blog",
+                    values: "",
+                },
+            });
+            memberTemplateId = uRes.body.data.id;
+
+            appServiceId = nanoid();
+            await db.insert(service).values({
+                id: appServiceId,
+                name: "Domain App Service",
+                description: "",
+                kind: "application",
+                releaseName: "domain-app-service",
+                projectId,
+                userId: manager.id,
+            });
+        });
+
+        afterEach(() => {
+            while (spies.length > 0) {
+                spies.pop()?.mockRestore();
+            }
+        });
+
+        it("enforces authentication, authorization, kind checks, and schema validation", async () => {
+            const validBody = {
+                host: "blog.example.com",
+                path: "/",
+                service: "domain-member-chart-web",
+                port: 80,
+                https: true,
+                stripPath: false,
+            };
+
+            const unauth = await request("GET", `/api/templates/${memberTemplateId}/domains`);
+            expect(unauth.status).toBe(401);
+
+            const forbiddenCreate = await request("POST", `/api/templates/${managerTemplateId}/domains`, {
+                cookie: member.cookie,
+                body: validBody,
+            });
+            expect(forbiddenCreate.status).toBe(403);
+
+            const forbiddenUpdate = await request("PUT", `/api/templates/${managerTemplateId}/domains/ing-1`, {
+                cookie: member.cookie,
+                body: validBody,
+            });
+            expect(forbiddenUpdate.status).toBe(403);
+
+            const forbiddenDelete = await request("DELETE", `/api/templates/${managerTemplateId}/domains/ing-1`, {
+                cookie: member.cookie,
+            });
+            expect(forbiddenDelete.status).toBe(403);
+
+            const wrongKind = await request("GET", `/api/templates/${appServiceId}/domains`, { cookie: manager.cookie });
+            expect(wrongKind.status).toBe(400);
+
+            const foreign = await request("GET", `/api/templates/${managerTemplateId}/domains`, { cookie: outsider.cookie });
+            expect(foreign.status).toBe(404);
+
+            const invalidBody = await request("POST", `/api/templates/${memberTemplateId}/domains`, {
+                cookie: member.cookie,
+                body: { host: "not a domain", path: "no-slash", service: "Invalid_Name", port: 70000, https: true, stripPath: false },
+            });
+            expect(invalidBody.status).toBe(422);
+        });
+
+        it("rejects missing, foreign-release, ExternalName, or non-TCP target services", async () => {
+            const readServiceSpy = spyOn(core, "readNamespacedService");
+            spies.push(readServiceSpy);
+
+            // 1. Missing service in cluster
+            readServiceSpy.mockRejectedValueOnce(new ApiException(404, "Not Found", JSON.stringify({ message: "services not found" }), {}));
+            const missingRes = await request("POST", `/api/templates/${memberTemplateId}/domains`, {
+                cookie: member.cookie,
+                body: { host: "blog.example.com", path: "/", service: "missing-svc", port: 80, https: false, stripPath: false },
+            });
+            expect(missingRes.status).toBe(400);
+            expect(missingRes.body.message).toContain('Service "missing-svc" was not found');
+
+            // 2. Sibling service belonging to a different release in the same project namespace
+            readServiceSpy.mockResolvedValueOnce({
+                metadata: { name: "domain-manager-chart", labels: { "app.kubernetes.io/instance": "domain-manager-chart" } },
+                spec: { type: "ClusterIP", ports: [{ port: 80, protocol: "TCP" }] },
+            } as any);
+            const siblingRes = await request("POST", `/api/templates/${memberTemplateId}/domains`, {
+                cookie: member.cookie,
+                body: { host: "blog.example.com", path: "/", service: "domain-manager-chart", port: 80, https: false, stripPath: false },
+            });
+            expect(siblingRes.status).toBe(400);
+            expect(siblingRes.body.message).toContain("was not found in this template");
+
+            // 3. ExternalName service
+            readServiceSpy.mockResolvedValueOnce({
+                metadata: { name: "ext-svc", labels: { "app.kubernetes.io/instance": "domain-member-chart" } },
+                spec: { type: "ExternalName", externalName: "ext.example.com", ports: [{ port: 80, protocol: "TCP" }] },
+            } as any);
+            const extRes = await request("POST", `/api/templates/${memberTemplateId}/domains`, {
+                cookie: member.cookie,
+                body: { host: "blog.example.com", path: "/", service: "ext-svc", port: 80, https: false, stripPath: false },
+            });
+            expect(extRes.status).toBe(400);
+            expect(extRes.body.message).toContain("ExternalName");
+
+            // 4. UDP-only or wrong port
+            readServiceSpy.mockResolvedValueOnce({
+                metadata: { name: "dns-svc", labels: { "app.kubernetes.io/instance": "domain-member-chart" } },
+                spec: { type: "ClusterIP", ports: [{ port: 53, protocol: "UDP" }] },
+            } as any);
+            const udpRes = await request("POST", `/api/templates/${memberTemplateId}/domains`, {
+                cookie: member.cookie,
+                body: { host: "blog.example.com", path: "/", service: "dns-svc", port: 53, https: false, stripPath: false },
+            });
+            expect(udpRes.status).toBe(400);
+            expect(udpRes.body.message).toContain("does not expose TCP port 53");
+        });
+
+        it("creates, lists, updates, and deletes Shiplet-managed template Ingresses without touching Services", async () => {
+            const createdAt = new Date("2027-01-02T12:00:00.000Z");
+            const storedIngresses: any[] = [];
+
+            const readServiceSpy = spyOn(core, "readNamespacedService").mockResolvedValue({
+                metadata: { name: "blog-ghost", labels: { "app.kubernetes.io/instance": "domain-member-chart" } },
+                spec: {
+                    type: "ClusterIP",
+                    ports: [
+                        { name: "http", port: 2368, protocol: "TCP" },
+                        { name: "admin", port: 3001, protocol: "TCP" },
+                    ],
+                },
+            } as any);
+            const deleteServiceSpy = spyOn(core, "deleteNamespacedService").mockResolvedValue({} as any);
+            const createServiceSpy = spyOn(core, "createNamespacedService").mockResolvedValue({} as any);
+
+            const chartFindSpy = spyOn(Chart, "find").mockResolvedValue({
+                metadata: { name: "domain-member-chart", uid: "chart-uid-123" },
+            } as any);
+            const getClusterObjSpy = spyOn(custom, "getClusterCustomObject").mockResolvedValue({ metadata: { name: "letsencrypt-prod" } });
+            const getNamespacedObjSpy = spyOn(custom, "getNamespacedCustomObject").mockRejectedValue(
+                new ApiException(404, "Not Found", JSON.stringify({ message: "not found" }), {}),
+            );
+            const createMiddlewareSpy = spyOn(custom, "createNamespacedCustomObject").mockResolvedValue({});
+            const deleteMiddlewareSpy = spyOn(custom, "deleteNamespacedCustomObject").mockResolvedValue({});
+
+            const listIngressesSpy = spyOn(networking, "listNamespacedIngress").mockImplementation((async () => ({
+                items: [...storedIngresses],
+            })) as any);
+            const createIngressSpy = spyOn(networking, "createNamespacedIngress").mockImplementation((async ({ body }: any) => {
+                const created = {
+                    ...body,
+                    metadata: { ...body.metadata, uid: "ing-uid-1", resourceVersion: "1", creationTimestamp: createdAt },
+                };
+                storedIngresses.push(created);
+                return created;
+            }) as any);
+            const readIngressSpy = spyOn(networking, "readNamespacedIngress").mockImplementation((async ({ name }: any) => {
+                const found = storedIngresses.find((i) => i.metadata?.name === name);
+                if (!found) throw new ApiException(404, "Not Found", JSON.stringify({ message: "not found" }), {});
+                return found;
+            }) as any);
+            const replaceIngressSpy = spyOn(networking, "replaceNamespacedIngress").mockImplementation((async ({ name, body }: any) => {
+                const idx = storedIngresses.findIndex((i) => i.metadata?.name === name);
+                const updated = {
+                    ...body,
+                    metadata: { ...body.metadata, uid: "ing-uid-1", resourceVersion: "2", creationTimestamp: createdAt },
+                };
+                storedIngresses[idx] = updated;
+                return updated;
+            }) as any);
+            const deleteIngressSpy = spyOn(networking, "deleteNamespacedIngress").mockImplementation((async ({ name }: any) => {
+                const idx = storedIngresses.findIndex((i) => i.metadata?.name === name);
+                if (idx !== -1) storedIngresses.splice(idx, 1);
+                return {};
+            }) as any);
+            const deleteCollectionIngressSpy = spyOn(networking, "deleteCollectionNamespacedIngress").mockResolvedValue({} as any);
+
+            spies.push(
+                readServiceSpy,
+                deleteServiceSpy,
+                createServiceSpy,
+                chartFindSpy,
+                getClusterObjSpy,
+                getNamespacedObjSpy,
+                createMiddlewareSpy,
+                deleteMiddlewareSpy,
+                listIngressesSpy,
+                createIngressSpy,
+                readIngressSpy,
+                replaceIngressSpy,
+                deleteIngressSpy,
+                deleteCollectionIngressSpy,
+            );
+
+            // Create domain with HTTPS + stripPath
+            const createRes = await request("POST", `/api/templates/${memberTemplateId}/domains`, {
+                cookie: member.cookie,
+                body: {
+                    host: "blog.example.com",
+                    path: "/app",
+                    service: "blog-ghost",
+                    port: 2368,
+                    https: true,
+                    stripPath: true,
+                },
+            });
+            expect(createRes.status).toBe(200);
+            expect(createRes.body.data).toMatchObject({
+                host: "blog.example.com",
+                path: "/app",
+                service: "blog-ghost",
+                port: 2368,
+                https: true,
+                stripPath: true,
+            });
+            const domainId = createRes.body.data.id;
+
+            // Verify Ingress labels, HelmChart ownerReference, backend service, and Traefik middleware
+            expect(storedIngresses[0].metadata.labels).toEqual({
+                "app.kubernetes.io/instance": "domain-member-chart",
+            });
+            expect(storedIngresses[0].metadata.ownerReferences).toEqual([
+                {
+                    apiVersion: "helm.cattle.io/v1",
+                    kind: "HelmChart",
+                    name: "domain-member-chart",
+                    uid: "chart-uid-123",
+                    controller: true,
+                    blockOwnerDeletion: true,
+                },
+            ]);
+            expect(storedIngresses[0].spec.rules[0].http.paths[0].backend.service).toEqual({
+                name: "blog-ghost",
+                port: { number: 2368 },
+            });
+            expect(createMiddlewareSpy).toHaveBeenCalledTimes(1);
+            expect(createServiceSpy).not.toHaveBeenCalled();
+
+            // Duplicate (host, path) returns 409
+            const conflictRes = await request("POST", `/api/templates/${memberTemplateId}/domains`, {
+                cookie: member.cookie,
+                body: {
+                    host: "blog.example.com",
+                    path: "/app",
+                    service: "blog-ghost",
+                    port: 3001,
+                    https: false,
+                    stripPath: false,
+                },
+            });
+            expect(conflictRes.status).toBe(409);
+
+            // List domains uses Shiplet-managed labelSelector
+            const listRes = await request("GET", `/api/templates/${memberTemplateId}/domains`, { cookie: member.cookie });
+            expect(listRes.status).toBe(200);
+            expect(listRes.body.data).toHaveLength(1);
+            expect(listRes.body.data[0]).toMatchObject({
+                id: domainId,
+                host: "blog.example.com",
+                path: "/app",
+                service: "blog-ghost",
+                port: 2368,
+                https: true,
+                stripPath: true,
+            });
+            expect(listIngressesSpy).toHaveBeenCalledWith({
+                namespace: projectNamespace,
+                labelSelector: "app.kubernetes.io/instance=domain-member-chart",
+            });
+
+            // Update domain (change port & path to "/", stripping disabled)
+            const updateRes = await request("PUT", `/api/templates/${memberTemplateId}/domains/${domainId}`, {
+                cookie: member.cookie,
+                body: {
+                    host: "admin.blog.example.com",
+                    path: "/",
+                    service: "blog-ghost",
+                    port: 3001,
+                    https: false,
+                    stripPath: true,
+                },
+            });
+            expect(updateRes.status).toBe(200);
+            expect(updateRes.body.data).toMatchObject({
+                id: domainId,
+                host: "admin.blog.example.com",
+                path: "/",
+                service: "blog-ghost",
+                port: 3001,
+                https: false,
+                stripPath: false,
+            });
+            expect(deleteMiddlewareSpy).toHaveBeenCalledTimes(1);
+
+            // Rejects modifying an Ingress belonging to another release
+            storedIngresses.push({
+                metadata: {
+                    name: "other-release-ingress",
+                    labels: { "app.kubernetes.io/instance": "other-release" },
+                },
+            });
+            const otherDeleteRes = await request("DELETE", `/api/templates/${memberTemplateId}/domains/other-release-ingress`, {
+                cookie: member.cookie,
+            });
+            expect(otherDeleteRes.status).toBe(404);
+
+            // Delete template domain
+            const deleteRes = await request("DELETE", `/api/templates/${memberTemplateId}/domains/${domainId}`, {
+                cookie: member.cookie,
+            });
+            expect(deleteRes.status).toBe(200);
+            expect(deleteIngressSpy).toHaveBeenCalledWith({ namespace: projectNamespace, name: domainId });
+            expect(deleteServiceSpy).not.toHaveBeenCalled();
+
+            // Deleting the template service cleans up Ingresses without deleting Services
+            const removeTemplateRes = await request("DELETE", `/api/services/${memberTemplateId}`, { cookie: member.cookie });
+            expect(removeTemplateRes.status).toBe(200);
+            expect(deleteCollectionIngressSpy).toHaveBeenCalledWith({
+                namespace: projectNamespace,
+                labelSelector: "app.kubernetes.io/instance=domain-member-chart",
+                propagationPolicy: "Background",
+            });
+            expect(deleteServiceSpy).not.toHaveBeenCalled();
         });
     });
 });

@@ -2,10 +2,11 @@ import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "../../database";
 import { project, service, template } from "../../database/schema";
-import { assertCanManage, type Actor } from "../../lib/access";
+import { assertCanManage, getOrganizationOwnerEmail, type Actor } from "../../lib/access";
 import { BadRequest, NotFound } from "../../lib/errors";
 import { assertProjectExists, assertReleaseNameAvailable, assertValidReleaseName, slugify, toPublicService } from "../service/service";
 import { Chart } from "./chart";
+import { Domain } from "./domain";
 import type { TemplateModel } from "./model";
 import { parseChartUrl } from "./source";
 import { fetchChartValues } from "./values";
@@ -165,6 +166,57 @@ export abstract class Template {
         return {
             success: true,
             message: "Template deployment started",
+        };
+    }
+
+    static async listDomains(actor: Actor, id: string) {
+        const existing = await Template.find(actor, id);
+        const domains = await Domain.list(existing.namespace, existing.release);
+
+        return {
+            success: true,
+            message: "Domains retrieved successfully",
+            data: domains,
+        };
+    }
+
+    static async createDomain(actor: Actor, id: string, body: TemplateModel["createDomainBody"]) {
+        const existing = await Template.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        const ownerEmail = await getOrganizationOwnerEmail(actor.organizationId);
+        const created = await Domain.create(existing.namespace, existing.release, body, ownerEmail);
+
+        return {
+            success: true,
+            message: "Domain created successfully",
+            data: created,
+        };
+    }
+
+    static async updateDomain(actor: Actor, id: string, domainId: string, body: TemplateModel["updateDomainBody"]) {
+        const existing = await Template.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        const ownerEmail = await getOrganizationOwnerEmail(actor.organizationId);
+        const updated = await Domain.update(existing.namespace, existing.release, domainId, body, ownerEmail);
+
+        return {
+            success: true,
+            message: "Domain updated successfully",
+            data: updated,
+        };
+    }
+
+    static async deleteDomain(actor: Actor, id: string, domainId: string) {
+        const existing = await Template.find(actor, id);
+        await assertCanManage(actor, existing.userId);
+
+        await Domain.remove(existing.namespace, existing.release, domainId);
+
+        return {
+            success: true,
+            message: "Domain deleted successfully",
         };
     }
 }
